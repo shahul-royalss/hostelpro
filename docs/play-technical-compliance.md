@@ -185,7 +185,8 @@ transport libraries.
   2026-09-12 it is removed EXPLICITLY (`tools:node="remove"`) rather than merely left out, because
   a dependency's manifest can merge one in and its presence would contradict the Data safety form
 - no `READ_PHONE_STATE` (the full-scope one)
-- no `QUERY_ALL_PACKAGES`. The manifest's `<queries>` names the `upi` scheme, so that the phone can open the
+- no `QUERY_ALL_PACKAGES`. The manifest's `<queries>` names the `upi` scheme and four payment apps (PhonePe,
+  Google Pay, Paytm, BHIM), so that the phone can show and open the
   UPI app a payer picks. The app keeps no list of installed apps (`docs/data-safety.md` §3.4)
 
 ### How this table was checked, and how to check it again

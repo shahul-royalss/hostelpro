@@ -426,9 +426,16 @@ class _PaySheetState extends State<_PaySheet> {
     if (_opening) return;
     _opening = true;
     String? note;
+    var byId = _byId;
     try {
-      if (_byId) await Clipboard.setData(ClipboardData(text: widget.way.upi));
-      if (!await UpiApps.open(app.package, _byId ? null : _link)) note = 'That app did not open. Choose another one.';
+      var open = !byId && await UpiApps.open(app.package, _link);
+      if (!open) {
+        // No filled-in link for this ID, or the app does not take it: copy the ID and just open the app.
+        byId = true;
+        await Clipboard.setData(ClipboardData(text: widget.way.upi));
+        open = await UpiApps.open(app.package, null);
+      }
+      if (!open) note = 'That app did not open. Choose another one.';
     } on PlatformException {
       note = 'Could not copy. Type the UPI ID in your payment app.';
     } finally {
@@ -437,8 +444,10 @@ class _PaySheetState extends State<_PaySheet> {
     if (!mounted) return;
     setState(() {
       _note = note;
+      if (note != null) return;
+      _byId = byId;
       // Already there when they come back from the payment app.
-      if (note == null) _step = _Step.ask;
+      _step = _Step.ask;
     });
   }
 

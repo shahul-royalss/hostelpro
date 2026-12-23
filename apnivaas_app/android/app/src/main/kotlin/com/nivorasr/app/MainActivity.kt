@@ -129,23 +129,29 @@ class MainActivity : FlutterFragmentActivity() {
     /** The apps that answer `upi://pay`, with their own names and icons. The list never leaves the phone. */
     private fun upiApps(): List<Map<String, Any>> = try {
         val pay = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
+        // Not filtered by ActivityInfo.enabled: that is only what the other app's manifest says. Payment
+        // apps switch their UPI screen on after registration, so the check hid every real one. The query
+        // leaves out what is switched off.
         @Suppress("DEPRECATION")
-        packageManager.queryIntentActivities(pay, PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo }
-            .filter { it.exported && it.enabled && it.applicationInfo.enabled && it.packageName != packageName }
-            .distinctBy { it.packageName }
-            .mapNotNull { info ->
+        val ready = packageManager.queryIntentActivities(pay, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo }.filter { it.exported }.map { it.packageName }
+        // One that does not take UPI links yet can still be opened to pay a UPI ID.
+        val known = listOf("com.phonepe.app", "com.google.android.apps.nbu.paisa.user", "net.one97.paytm", "in.org.npci.upiapp")
+            .filter { packageManager.getLaunchIntentForPackage(it) != null }
+        (ready + known).distinct().filter { it != packageName }
+            .mapNotNull { pkg ->
                 try {
+                    val info = packageManager.getApplicationInfo(pkg, 0)
                     val picture = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
-                    info.applicationInfo.loadIcon(packageManager).apply { setBounds(0, 0, 144, 144) }.draw(Canvas(picture))
+                    info.loadIcon(packageManager).apply { setBounds(0, 0, 144, 144) }.draw(Canvas(picture))
                     val icon = ByteArrayOutputStream()
                     picture.compress(Bitmap.CompressFormat.PNG, 100, icon)
                     mapOf(
-                        "package" to info.packageName,
-                        "name" to info.applicationInfo.loadLabel(packageManager).toString(),
+                        "package" to pkg,
+                        "name" to info.loadLabel(packageManager).toString(),
                         "icon" to icon.toByteArray(),
                     )
-                } catch (_: RuntimeException) {
+                } catch (_: Exception) {
                     null
                 }
             }
@@ -201,8 +207,8 @@ class MainActivity : FlutterFragmentActivity() {
             }
             @Suppress("DEPRECATION")
             val handlers = packageManager.queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY)
-            if (handlers.none { it.activityInfo.exported && it.activityInfo.enabled &&
-                    it.activityInfo.applicationInfo.enabled && it.activityInfo.packageName != packageName &&
+            // As in upiApps(): no look at ActivityInfo.enabled.
+            if (handlers.none { it.activityInfo.exported && it.activityInfo.packageName != packageName &&
                     (target == null || it.activityInfo.packageName == target) }) return false
             startActivity(if (target == null) Intent.createChooser(view, "Pay with") else view)
             true

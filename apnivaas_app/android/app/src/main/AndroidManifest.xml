@@ -236,7 +236,12 @@
             <data android:mimeType="text/plain"/>
         </intent>
 
-        <!-- Only resolve UPI payment handlers for the PayU hosted checkout. -->
+        <!-- The payment apps a tenant can choose from. The four most used are named because one that is
+             not set up for UPI links yet can still be opened to pay a UPI ID. -->
+        <package android:name="com.phonepe.app"/>
+        <package android:name="com.google.android.apps.nbu.paisa.user"/>
+        <package android:name="net.one97.paytm"/>
+        <package android:name="in.org.npci.upiapp"/>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="upi" android:host="pay"/>

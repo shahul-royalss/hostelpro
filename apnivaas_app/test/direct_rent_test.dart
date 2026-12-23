@@ -110,6 +110,7 @@ Future<void> _pump(
     {'package': 'com.phonepe.app', 'name': 'PhonePe', 'icon': null},
   ],
   bool opens = true,
+  bool linkOpens = true,
   double owed = 6200,
   Size size = const Size(390, 1400),
   double text = 1,
@@ -121,7 +122,7 @@ Future<void> _pump(
     if (call.method == 'apps') return apps;
     final a = call.arguments as Map;
     _phone.add('open ${a['package']} ${a['link']}');
-    return opens;
+    return opens && (linkOpens || a['link'] == null);
   });
   messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
     if (call.method == 'Clipboard.setData') _phone.add('copy ${(call.arguments as Map)['text']}');
@@ -163,6 +164,20 @@ Future<void> _tap(WidgetTester t, String text) async {
 }
 
 void main() {
+  // A payment app that does not take the filled-in link still opens, with the UPI ID copied.
+  testWidgets('a refused link falls back to the UPI ID in the same app', (t) async {
+    await _pump(t, _Repo(way: _business), const Scaffold(body: SingleChildScrollView(child: PayNowButton(amount: 6200, periodMonth: '2026-12'))), linkOpens: false);
+    await t.tap(find.text('Pay ₹6,200'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('PhonePe'));
+    await t.pumpAndSettle();
+    expect(_phone, hasLength(3));
+    expect(_phone[0], startsWith('open com.phonepe.app upi://pay?pa=q123@ybl'));
+    expect(_phone.sublist(1), ['copy q123@ybl', 'open com.phonepe.app null']);
+    expect(find.text('Did you pay?'), findsOneWidget);
+    expect(find.text('1. Paste the UPI ID'), findsOneWidget);
+  });
+
   group('the link', () {
     test('is percent-encoded, with two decimals and a readable @', () {
       expect(
