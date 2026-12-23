@@ -45,7 +45,7 @@ In this order. Each step works with the version before it, and nothing is delete
    make `https://apnivaas.vercel.app` the Site URL. Until then password-reset links open the old address, which
    passes them on (`redirects()` in `next.config.ts`).
 2. Save a copy of the old payment tables outside the repository.
-3. Database: `2026-12-23-payu-payments.sql`, `2026-12-23-workspace-kinds.sql`, `2026-12-23-legal-version-payu.sql`.
+3. Database: `2026-12-23-payu-payments.sql`, `2026-12-23-workspace-kinds.sql`, `2026-12-23-legal-version-payu.sql`, `2026-12-23-payu-backup-read.sql`.
    Each has a `.down.sql` that undoes it.
 4. Functions: `payu-checkout`, `payu-worker`, `payu-admin`, `payu-return` (`--no-verify-jwt`), `mobile-auth`,
    `owner-create-staff`, `warden-register-student`, `sa-create-owner`.

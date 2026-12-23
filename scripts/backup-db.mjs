@@ -52,29 +52,65 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
  *
  */
 export const EXPECTED_TABLES = [
+  "account_deletions",
   "announcements",
+  "app_releases",
   "audit_log",
   "beds",
+  "checkout_requests",
   "complaint_events",
   "complaints",
+  "demo_requests",
   "expenses",
+  "external_identities",
   "fee_payments",
   "floors",
+  "hostel_join_requests",
+  "hostel_upi_settings",
   "hostels",
   "leaves",
+  "legal_acceptances",
+  "legal_versions",
   "menus",
   "notifications",
-  "revenues",
-  "rooms",
-  "security_alerts",
   "payu_payments",
   "payu_payouts",
   "payu_routes",
+  "pg_reviews",
+  "platform_plans",
+  "push_devices",
+  "revenues",
+  "rooms",
+  "security_alerts",
+  "staff_hostel_access",
+  "staff_join_requests",
   "students",
   "subscriptions",
   "tasks",
+  "user_documents",
   "users",
   "visitors",
+];
+
+/**
+ * The tables of the payment gateways used before PayU. db/migrations/2026-12-23-retire-old-gateways.sql
+ * drops them. They are backed up while they exist, and nobody misses them afterwards.
+ */
+export const LEAVING_TABLES = [
+  "collect_upi_orders",
+  "direct_upi_adjustments",
+  "direct_upi_attempts",
+  "direct_upi_bank_credits",
+  "direct_upi_receipts",
+  "owner_payment_accounts",
+  "owner_settlements",
+  "payment_claims",
+  "payment_intents",
+  "payment_refunds",
+  "payment_webhook_events",
+  "rent_payments",
+  "rent_refunds",
+  "subscription_payments",
 ];
 
 /**
@@ -112,15 +148,30 @@ export const RESTORE_ORDER = [
   { table: "announcements" },
   { table: "menus" },
   { table: "notifications" },
+  { table: "platform_plans" },
+  { table: "hostel_upi_settings" },
   { table: "payu_routes" },
   { table: "payu_payouts" },
   { table: "payu_payments" },
   { table: "audit_log" },
   { table: "security_alerts" },
+  { table: "legal_versions" },
+  { table: "legal_acceptances" },
+  { table: "staff_hostel_access" },
+  { table: "user_documents" },
+  { table: "external_identities" },
+  { table: "hostel_join_requests" },
+  { table: "staff_join_requests" },
+  { table: "checkout_requests" },
+  { table: "pg_reviews" },
+  { table: "demo_requests" },
+  { table: "push_devices" },
+  { table: "account_deletions" },
+  { table: "app_releases" },
 ];
 
 /** Tables whose id is a bigserial/identity — their sequence must be re-seeded after a restore. */
-export const SEQUENCE_TABLES = ["audit_log", "security_alerts"];
+export const SEQUENCE_TABLES = ["audit_log", "security_alerts", "legal_acceptances"];
 
 export const FILE_MAGIC = Buffer.from("HPB1", "ascii");
 export const FORMAT = "hostelpro-logical-backup";
@@ -399,7 +450,7 @@ async function main() {
 
   const live = await discoverTables(url, serviceKey);
   const missing = EXPECTED_TABLES.filter((t) => !live.includes(t)); // in manifest, gone from the DB
-  const added = live.filter((t) => !EXPECTED_TABLES.includes(t)); // in the DB, not yet reviewed
+  const added = live.filter((t) => !EXPECTED_TABLES.includes(t) && !LEAVING_TABLES.includes(t)); // in the DB, not yet reviewed
   log(`  discovered ${live.length} table(s) via PostgREST`);
 
   // Dump parents before children. PostgREST gives no cross-table snapshot, so a row
