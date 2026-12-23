@@ -6,12 +6,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/pg_profile.dart';
 import '../../../data/people_providers.dart' show signedUrlProvider;
 import '../../../data/repositories/pg_profile_repository.dart' show pgMediaBucket;
 import '../../../shared/clay/clay.dart';
-import '../../../core/i18n/i18n.dart';
 
 /// A pg-media photo through a short signed URL, or [bytes] picked on this phone. Draws
 /// [fallback] while loading, when refused, or when there is nothing to show.
@@ -103,8 +103,8 @@ class RatingLine extends StatelessWidget {
     final style = (dense ? t.textTheme.bodySmall : t.textTheme.bodyMedium)
         ?.copyWith(color: t.colorScheme.onSurfaceVariant);
     final avg = ratingLabel(average);
-    if (avg == null || count == 0) return Text('No reviews yet', style: style);
-    final words = '$avg · ${count == 1 ? '1 review' : '$count reviews'}';
+    if (avg == null || count == 0) return Text(context.tr('No reviews yet'), style: style);
+    final words = '$avg · ${context.tr(count == 1 ? '1 review' : '$count reviews')}';
     return Semantics(
       label: 'Rated $avg out of 5 from ${count == 1 ? '1 review' : '$count reviews'}',
       excludeSemantics: true,

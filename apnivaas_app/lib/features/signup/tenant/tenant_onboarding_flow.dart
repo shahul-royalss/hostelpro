@@ -1,6 +1,6 @@
-/// A tenant's onboarding until a PG takes them in (docs/self-signup-onboarding-spec.md, Flow 4):
+/// Onboarding for the person who pays, until an owner accepts them:
 ///
-///     Your details  →  Find your PG  →  Request to join  →  Waiting for <PG> to accept
+///     Your details  →  Find yours  →  Request to join  →  Waiting for <name> to accept
 ///
 /// `st_my_join_request` decides where to start, on launch and again whenever the app comes
 /// back to the foreground. An accepted request re-reads the profile: `users.hostel_id` is set
@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/signup.dart';
 import '../../../data/repositories/signup_repository.dart';
@@ -110,7 +111,7 @@ class _TenantOnboardingFlowState extends ConsumerState<TenantOnboardingFlow> {
         ),
       TenantStage.waiting => WaitingScreen(
           key: const ValueKey('waiting'),
-          hostelName: _pendingName ?? 'your PG',
+          hostelName: _pendingName ?? context.tr('the owner'),
           refreshing: _refreshing,
           error: _loadError,
           onRefresh: _refresh,
@@ -181,13 +182,14 @@ class _WaitingScreenState extends ConsumerState<WaitingScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel your request?'),
-        content: Text('${widget.hostelName} will no longer see it. You can ask another PG.'),
+        title: Text(ctx.tr('Cancel your request?')),
+        content: Text(ctx.tr('{name} will no longer see it. You can ask another owner.',
+            {'name': widget.hostelName})),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep it')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(ctx.tr('Keep it'))),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Cancel request'),
+            child: Text(ctx.tr('Cancel request')),
           ),
         ],
       ),
@@ -234,16 +236,16 @@ class _WaitingScreenState extends ConsumerState<WaitingScreen> {
           header: true,
           liveRegion: true,
           child: Text(
-            'Waiting for ${widget.hostelName} to accept',
+            context.tr('Waiting for {name} to accept', {'name': widget.hostelName}),
             textAlign: TextAlign.center,
             style: t.textTheme.headlineSmall,
           ),
         ),
         const SizedBox(height: Space.xs),
         Text(
-          widget.message ??
-              'Your request has been sent. We will let you know as soon as they answer — you '
-                  'can close the app.',
+          context.tr(widget.message ??
+              'Your request has been sent. We will let you know as soon as they answer. You can '
+                  'close the app.'),
           textAlign: TextAlign.center,
           style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
@@ -258,7 +260,7 @@ class _WaitingScreenState extends ConsumerState<WaitingScreen> {
         Center(
           child: TextButton(
             onPressed: _cancelling || widget.refreshing ? null : _cancel,
-            child: Text(_cancelling ? 'Cancelling…' : 'Cancel request'),
+            child: Text(context.tr(_cancelling ? 'Cancelling…' : 'Cancel request')),
           ),
         ),
       ],

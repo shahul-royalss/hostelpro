@@ -27,25 +27,7 @@
 # io.flutter.**.
 
 # ── Generic and annotation metadata ──────────────────────────────────────────
-# Kept for every library that reflects over types at runtime. This line arrived with Razorpay's
-# checkout SDK, which is back in the app (razorpay_flutter; see the Razorpay block below), and it
-# would stay even without it: Signature and InnerClasses are what let any library recover a
-# generic type after minification, and dropping them is the kind of change that only fails in a
-# release build.
-#
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
-
-# ── Razorpay checkout ──────────────────────────────────────────────────────
-# The SDK builds its payment screens REFLECTIVELY. Minified, the screens come up blank and the
-# only symptom is a resident staring at an empty sheet with their rent unpaid — a failure that
-# appears in release builds and never in debug, which is why these rules ship with the plugin
-# rather than being added after someone reports it.
--keep class com.razorpay.** { *; }
--keep class proguard.annotation.** { *; }
--dontwarn com.razorpay.**
--keepclassmembers class * {
-    @proguard.annotation.Keep *;
-}
 
 # ── Supabase / OkHttp / Kotlin serialization ────────────────────────────────
 # Response bodies are deserialised by name. Obfuscated field names deserialise to null, which

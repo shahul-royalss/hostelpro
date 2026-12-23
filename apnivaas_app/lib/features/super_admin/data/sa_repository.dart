@@ -53,6 +53,7 @@ abstract interface class SaHostelControls {
   Future<HostelStatus> setHostelStatus(String hostelId, HostelStatus status);
 
   /// public.sa_cancel_subscription. Returns how many current periods were cancelled.
+  Future<String> grantAccess(String hostelId, DateTime end);
   Future<int> cancelSubscription(String hostelId, String reason);
 
   /// public.sa_rename_hostel. Returns the name as stored.
@@ -119,10 +120,11 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
     String? search,
     SubscriptionState? subState,
     HostelStatus? hostelStatus,
+    String? category,
   }) =>
       guard(() async {
         final bounds = rangeFor(page, pageSize);
-        var query = db.rpc('rpc_sa_hostels');
+        var query = db.from('sa_workspace_subscriptions').select();
 
         final needle = sanitizeSearch(search ?? '');
         if (needle.isNotEmpty) {
@@ -133,10 +135,11 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
             'address.ilike.*$needle*',
           );
         }
+        if (category != null) query = query.eq('workspace_category', category);
         if (subState != null) query = query.eq('sub_state', subState.wire);
         if (hostelStatus != null) query = query.eq('hostel_status', hostelStatus.wire);
 
-        final data = await query.range(bounds.from, bounds.to);
+        final data = await query.order('created_at', ascending: false).order('hostel_id', ascending: false).range(bounds.from, bounds.to);
         return PagedResult.fromOverfetch(
           rpcRows(data, 'rpc_sa_hostels')
               .map(SaHostelRow.fromJson)
@@ -239,39 +242,6 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
   // WHERE THE RENT SETTLES
   // ───────────────────────────────────────────────────────────────────────────
 
-  /// A direct read of the two settlement columns, not a field on rpc_sa_hostels.
-  ///
-  /// That RPC is consumed by the list, the detail screen and the exports, and widening it for
-  /// one card would have made every one of those carry a linked account id they have no use
-  /// for. Two columns for one hostel is a cheaper read than the row it would have joined onto.
-  Future<SaPayout> payoutFor(String hostelId) => guard(() async {
-        final data = await db
-            .from('hostels')
-            .select('razorpay_account_id, razorpay_direct_for_owner, owner_user_id')
-            .eq('id', hostelId)
-            .maybeSingle();
-        return data == null ? const SaPayout() : SaPayout.fromJson(data);
-      });
-
-  /// public.sa_set_hostel_payout_account(p_hostel_id, p_account_id, p_direct).
-  ///
-  /// AN RPC RATHER THAN AN UPDATE, for the same reason acknowledgeAlert is: this field decides
-  /// where money goes. The function re-checks is_super_admin() server-side, refuses the two
-  /// modes together, validates the `acc_` shape, and records the change in the audit trail —
-  /// none of which a table UPDATE from the client would do.
-  Future<void> setPayout(
-    String hostelId, {
-    String? accountId,
-    bool direct = false,
-  }) =>
-      guard(() async {
-        await db.rpc('sa_set_hostel_payout_account', params: {
-          'p_hostel_id': hostelId,
-          'p_account_id': accountId,
-          'p_direct': direct,
-        });
-      });
-
   // ───────────────────────────────────────────────────────────────────────────
   // HOSTEL CONTROLS — suspend, cancel, rename
   // ───────────────────────────────────────────────────────────────────────────
@@ -297,6 +267,15 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
   ///
   /// [guard]: a second call finds nothing left to cancel and says so in its own P0001 sentence,
   /// which is a better answer after a timeout than "we cannot tell whether that worked".
+  @override
+  Future<String> grantAccess(String hostelId, DateTime end) => guard(() async {
+    final result = await db.rpc('sa_renew_subscription', params: {
+      'p_hostel_id': hostelId, 'p_new_end_date': end.toIso8601String().split('T').first,
+      'p_amount': 0, 'p_notes': 'Access granted by super admin',
+    });
+    return result as String;
+  });
+
   @override
   Future<int> cancelSubscription(String hostelId, String reason) => guard(() async {
         final data = await db.rpc('sa_cancel_subscription', params: {

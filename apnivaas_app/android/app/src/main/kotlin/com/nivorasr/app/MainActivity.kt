@@ -2,6 +2,7 @@ package com.nivorasr.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,23 +13,28 @@ import java.util.Locale
 
 // A FragmentActivity because local_auth's BiometricPrompt needs one (round 3 app lock).
 class MainActivity : FlutterFragmentActivity() {
-    private var pendingPay: MethodChannel.Result? = null
+    private var restoreAuthenticatorIme = false
+    private val truecaller = TruecallerSignIn(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // UPI (R9, R4.3): open a UPI app with a upi://pay intent and hand back its response
-        // string. Only upi://pay is accepted, so this channel can never open a browser or any
-        // other link. The response is a hint; the server never trusts it.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/upi")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/authenticator-ime")
             .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "installed" -> {
-                        val wanted = call.argument<List<String>>("packages") ?: emptyList()
-                        result.success(wanted.filter { canPay(it) })
-                    }
-                    "pay" -> pay(call.argument<String>("uri"), call.argument<String>("package"), result)
-                    else -> result.notImplemented()
+                if (call.method != "showWhenWindowFocused") result.notImplemented()
+                else {
+                    restoreAuthenticatorIme = true
+                    showAuthenticatorIme()
+                    result.success(null)
                 }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/truecaller")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "authorize") truecaller.authorize(result) else result.notImplemented()
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/payu")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openUpi") result.notImplemented()
+                else result.success(openPayuUpi((call.arguments as? Map<*, *>)?.get("uri") as? String))
             }
         // Round 6: the Play Store and Google Maps, as apps. "openStore" opens this app's own
         // listing in the Play Store app and "openMap" a geo: pin in a maps app. Neither builds an
@@ -104,47 +110,68 @@ class MainActivity : FlutterFragmentActivity() {
         return false
     }
 
-    private fun payIntent(pkg: String?): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")).apply { if (pkg != null) setPackage(pkg) }
-
-    private fun canPay(pkg: String): Boolean =
-        pkg.matches(Regex("^[a-zA-Z0-9._]{3,100}$")) &&
-            payIntent(pkg).resolveActivity(packageManager) != null
-
-    private fun pay(raw: String?, pkg: String?, result: MethodChannel.Result) {
-        val uri = Uri.parse(raw ?: "")
-        if (uri.scheme != "upi" || uri.host != "pay" || (pkg != null && !canPay(pkg))) {
-            result.success(mapOf("opened" to false))
-            return
+    // The hosted checkout supplies the payment details. A successful launch says
+    // nothing about payment status, which must be verified on the server.
+    private fun openPayuUpi(raw: String?): Boolean {
+        if (raw.isNullOrBlank() || raw.length > 8192 || raw.any { it.isISOControl() }) return false
+        var target: String? = null
+        val link = when {
+            raw.startsWith("upi://pay?") -> raw
+            raw.startsWith("intent://pay?") && raw.endsWith(";end") -> {
+                // Extract only the UPI scheme and target package. Never launch a
+                // supplied Android Intent, component, flag, extra or fallback URL.
+                val marker = "#Intent;"
+                if (!raw.contains(marker)) return false
+                val attributes = raw.substringAfter(marker).removeSuffix(";end").split(';')
+                if (attributes.filter { it.startsWith("scheme=") }.singleOrNull() != "scheme=upi") return false
+                val pkg = attributes.filter { it.startsWith("package=") }.singleOrNull()
+                    ?.removePrefix("package=") ?: return false
+                if (pkg.length > 255 || !pkg.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z][a-zA-Z0-9_]*)+"))) return false
+                target = pkg
+                "upi:" + raw.substringBefore(marker).removePrefix("intent:")
+            }
+            else -> return false
         }
-        val view = Intent(Intent.ACTION_VIEW, uri).apply { if (pkg != null) setPackage(pkg) }
-        if (view.resolveActivity(packageManager) == null) {
-            result.success(mapOf("opened" to false))
-            return
-        }
-        // A second tap while a UPI app is still open settles the first call without a response.
-        pendingPay?.success(mapOf("opened" to true))
-        pendingPay = result
-        try {
-            val launch = if (pkg != null) view else Intent.createChooser(view, "Pay with")
+        return try {
+            val uri = Uri.parse(link)
+            if (uri.encodedAuthority != "pay" || !uri.encodedPath.isNullOrEmpty() || uri.fragment != null ||
+                uri.getQueryParameters("pa").singleOrNull().isNullOrBlank()) return false
+            val view = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                if (target != null) setPackage(target)
+            }
             @Suppress("DEPRECATION")
-            startActivityForResult(launch, UPI_REQUEST)
-        } catch (e: ActivityNotFoundException) {
-            pendingPay = null
-            result.success(mapOf("opened" to false))
+            val handlers = packageManager.queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY)
+            if (handlers.none { it.activityInfo.exported && it.activityInfo.enabled &&
+                    it.activityInfo.applicationInfo.enabled && it.activityInfo.packageName != packageName &&
+                    (target == null || it.activityInfo.packageName == target) }) return false
+            startActivity(if (target == null) Intent.createChooser(view, "Pay with") else view)
+            true
+        } catch (_: RuntimeException) {
+            false
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != UPI_REQUEST) return
-        val response = data?.getStringExtra("response")?.take(2000)
-        pendingPay?.success(mapOf("opened" to true, "response" to response))
-        pendingPay = null
+    private fun showAuthenticatorIme() {
+        val view = currentFocus ?: window.decorView
+        if (!restoreAuthenticatorIme || !view.hasWindowFocus()) return
+        restoreAuthenticatorIme = false
+        androidx.core.view.WindowCompat.getInsetsController(window, view)
+            .show(androidx.core.view.WindowInsetsCompat.Type.ime())
     }
 
-    companion object {
-        private const val UPI_REQUEST = 4207
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) showAuthenticatorIme()
+    }
+
+    override fun onStop() {
+        restoreAuthenticatorIme = false
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        truecaller.cancel()
+        super.onDestroy()
     }
 }

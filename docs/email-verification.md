@@ -31,12 +31,12 @@ If `com.srnivora.app://verify-email` is on the list from before 2026-09-13, remo
 longer asks for it, and no build that did was ever released.
 
 **Does Site URL still matter? No — leave it alone.** It is already
-`https://hostelpro-three.vercel.app` (measured 2026-09-01, see §3), which is correct, and this
+`https://apnivaas.vercel.app` (measured 2026-09-01, see §3), which is correct, and this
 release does not need it changed. Site URL now only decides where a *browser* lands when it
 cannot open the deep link — the fallback in §4.2 — and where GoTrue sends a redirect it has
 refused. Both are already pointing at a page that loads.
 
-Do **not** add a wildcard (`com.nivorasr.app://**`, or `https://hostelpro-three.vercel.app/**`).
+Do **not** add a wildcard (`com.nivorasr.app://**`, or `https://apnivaas.vercel.app/**`).
 The allow-list is what stops an emailed one-time token being redirected somewhere an attacker
 chose. One exact entry is all this needs.
 
@@ -345,7 +345,7 @@ Vercel deploys on push. Confirm with:
 
 ```bash
 git ls-files app/verify-email/          # must now list confirmed/page.tsx
-curl -s -o /dev/null -w '%{http_code}\n' https://hostelpro-three.vercel.app/verify-email/confirmed
+curl -s -o /dev/null -w '%{http_code}\n' https://apnivaas.vercel.app/verify-email/confirmed
 ```
 
 `200` means it is live. `307` means the middleware change did not go with it — `/verify-email`
@@ -353,7 +353,7 @@ must be in `PUBLIC_PATHS`, because the browser opening a link from an inbox is a
 signed into the web app, and behind the session gate every confirmation lands on `/login`
 looking like a failure.
 
-**Option B — do nothing.** The redirect lands on `https://hostelpro-three.vercel.app`, which
+**Option B — do nothing.** The redirect lands on `https://apnivaas.vercel.app`, which
 returns 200 and is a real page. No 404, no error. This is strictly better than what the owner
 photographed and costs nothing.
 

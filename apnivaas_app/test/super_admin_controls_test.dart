@@ -160,6 +160,9 @@ class _FakeControls implements SaHostelControls {
   }
 
   @override
+  Future<String> grantAccess(String hostelId, DateTime end) async => 'granted';
+
+  @override
   Future<int> cancelSubscription(String hostelId, String reason) async {
     await _enter('cancel:$hostelId:$reason');
     return 1;
@@ -243,7 +246,6 @@ Future<_Harness> _pumpDetail(
     saSubscriptionHistoryProvider.overrideWith((ref, id) => readHistory()),
     hostelProvider.overrideWith((ref, id) => null),
     hostelStatsProvider.overrideWith((ref, query) => null),
-    saPayoutProvider.overrideWith((ref, id) => const SaPayout()),
     saHostelControlsProvider.overrideWithValue(h.controls),
   ];
 

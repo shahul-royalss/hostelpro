@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolveLoginEmail, sleep, STUDENT_LOGIN_DOMAIN } from "@/lib/utils";
 import { ROLE_HOME, type UserRole } from "@/lib/roles";
+import { SITE_URL } from "@/lib/site-url";
 import { changePasswordSchema, loginSchema } from "@/lib/validators/auth";
 import { fail, ok, type ActionResult } from "@/lib/types";
 import { getSessionUser, errorMessage } from "@/lib/permissions";
@@ -287,8 +288,7 @@ export async function completePasswordReset(_prev: ActionResult | null, formData
 function appOrigin(): string {
   const candidates = [
     process.env.NEXT_PUBLIC_APP_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
-    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
+    process.env.NODE_ENV === "production" && SITE_URL,
   ];
   for (const candidate of candidates) {
     if (!candidate) continue;

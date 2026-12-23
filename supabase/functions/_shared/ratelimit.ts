@@ -68,25 +68,6 @@ export const LIMITS = {
   mfaVerifyPerIp: { max: 240, windowSeconds: 300 },
 
   /**
-   * ORDER CREATION, per student per hour.
-   *
-   * rz_open_intent already refuses an eleventh intent in an hour — but it is called at step 6
-   * of razorpay-order, and createOrder() is step 5. So the floor was checked AFTER a real order
-   * already existed in the merchant account. Looping the endpoint minted unlimited orphaned
-   * live orders: no intent row will ever claim them, they sit in the owner's dashboard, and
-   * Razorpay's own per-merchant API limits eventually throttle the WHOLE account — at which
-   * point residents of every hostel tap Pay and are told payments are unavailable.
-   *
-   * Six, not ten. The database floor stays at ten and this sits under it deliberately, so the
-   * refusal comes from here — before Razorpay is ever called — and the DB floor becomes the
-   * backstop it was written to be rather than the only line.
-   *
-   * A student paying rent legitimately opens one order, maybe two if the first sheet is
-   * dismissed. Six an hour is already generous for the honest case.
-   */
-  paymentOrderPerUser: { max: 6, windowSeconds: 3600 },
-
-  /**
    * SELF SIGN-UP (mobile-auth google/facebook/truecaller with a persona), spent only when an
    * account is about to be CREATED, on top of the login keys every attempt already spends.
    * Per IP: the CGNAT reasoning of loginPerIp, scaled to how rarely one person creates an
@@ -96,10 +77,6 @@ export const LIMITS = {
    */
   signupPerIp: { max: 30, windowSeconds: 3600 },
   signupPerIdentifier: { max: 3, windowSeconds: 86400 },
-
-  /** Plan payments (subscription-order): orders per owner per hour, and verify calls. */
-  subscriptionOrderPerUser: { max: 6, windowSeconds: 3600 },
-  subscriptionVerifyPerUser: { max: 30, windowSeconds: 3600 },
 } as const satisfies Record<string, RateLimitSpec>;
 
 /** Mirrors LIMITS.accountCreatePerUser in lib/rate-limit.ts. */

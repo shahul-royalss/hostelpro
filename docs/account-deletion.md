@@ -45,7 +45,7 @@ delete their own row:
 | | Where | File |
 |---|---|---|
 | In-app | Student → **More → My details**, below "Change password" | `app/student/profile/page.tsx` → `components/account/delete-account-card.tsx` |
-| Public web URL | `https://hostelpro-three.vercel.app/legal/account-deletion` | `app/legal/account-deletion/page.tsx` |
+| Public web URL | `https://apnivaas.vercel.app/legal/account-deletion` | `app/legal/account-deletion/page.tsx` |
 | Server action | `requestAccountDeletion()` / `getMyDeletionRequest()` | `lib/actions/account.ts` |
 | App RPCs | `request_account_deletion()` / `my_account_deletion_request()` | `db/migrations/2026-09-13-account-deletion-request-rpc.sql` |
 | App screen | "Delete my account and data" — resident Profile tab; staff profile sheet | `apnivaas_app/lib/features/legal/account_deletion.dart` |
@@ -269,7 +269,7 @@ npm run dev
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3000/legal/account-deletion    # expect 200
 
 # Production, with no cookies at all
-curl -s -o /dev/null -w '%{http_code}\n' https://hostelpro-three.vercel.app/legal/account-deletion
+curl -s -o /dev/null -w '%{http_code}\n' https://apnivaas.vercel.app/legal/account-deletion
 ```
 
 A `307` means the path stopped being public — check `PUBLIC_PATHS` in

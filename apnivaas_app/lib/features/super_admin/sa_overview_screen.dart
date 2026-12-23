@@ -7,6 +7,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../../data/repositories/payments_repository.dart' show payOverviewProvider;
 import '../../shared/clay/clay.dart';
 import '../../shared/glass/glass.dart';
 import '../auth/verify_email_screen.dart';
@@ -16,6 +17,7 @@ import 'create/create_wizard_screen.dart';
 import 'data/sa_models.dart';
 import 'data/sa_providers.dart';
 import 'sa_deletions_screen.dart';
+import 'sa_rent_payments_screen.dart';
 import 'sa_signups_screen.dart';
 import 'widgets/sa_ui.dart';
 import '../common/refresh_all.dart';
@@ -118,11 +120,16 @@ class SaOverviewScreen extends ConsumerWidget {
                 value == null ? const SaNotPermitted() : _Platform(stats: value),
           ),
           const SaSectionRule(),
+          // The three lists somebody has to work through, together. They used to be scattered
+          // between the charts.
+          const _Band(label: 'Manage'),
+          const _PaymentsEntry(),
+          const SaSignupsEntry(),
+          const SaDeletedAccountsEntry(),
+          const SaSectionRule(),
           const _Band(label: 'Onboarding'),
           const _Onboarding(),
           // Round 3: one list of self sign-ups with their trials and demos, and the deletions.
-          const SaSignupsEntry(),
-          const SaDeletedAccountsEntry(),
           const SaSectionRule(),
           const _Band(label: 'Security'),
           const _Security(),
@@ -597,4 +604,29 @@ class _Band extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SectionHeader(title: label, padding: const EdgeInsets.only(bottom: Space.sm));
+}
+
+/// Payments, saying what is waiting when something is: a payment to look at, rent to pass on.
+class _PaymentsEntry extends ConsumerWidget {
+  const _PaymentsEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final o = ref.watch(payOverviewProvider).value;
+    final waiting = [
+      if (o != null && o.attention > 0) '${o.attention} to look at',
+      if (o != null && o.toSendPaise > 0) '${money(o.toSendPaise / 100)} to send to owners',
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+      child: ListRowCard(
+        icon: ClayIcons.routePayment,
+        title: 'Payments',
+        subtitle: waiting.isEmpty
+            ? 'Rent and plans paid online, and where the rent goes'
+            : waiting.join(' · '),
+        onTap: () => Navigator.of(context).push(SaRentPaymentsScreen.all()),
+      ),
+    );
+  }
 }

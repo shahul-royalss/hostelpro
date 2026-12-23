@@ -4,13 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../core/i18n/i18n.dart';
 import '../../data/models/models.dart';
+import '../../data/models/payments.dart' show OnlinePayment;
 import '../../data/models/stay.dart' show monthBeforeCheckIn;
 import '../../data/providers.dart';
-import '../../shared/clay/clay.dart' show SectionHeader;
+import '../../data/repositories/payments_repository.dart' show myOnlinePaymentsProvider;
+import '../../shared/clay/clay.dart' show SectionHeader, StatusChip, StatusTone;
+import '../../shared/glass/glass.dart' show FlatSurface;
 import '../../shared/illustrations.dart';
 import 'student_providers.dart';
 import 'widgets/common.dart';
+import 'widgets/format.dart' show dayLabel, monthLabel, rupees;
 import 'widgets/rent.dart';
 
 /// Rent: what is owed this month, every month that came before, and the receipt for each.
@@ -21,13 +26,12 @@ import 'widgets/rent.dart';
 ///   public.fee_payments    — the history, via `studentFeeHistoryProvider`. The select policy
 ///                            admits `student_id = app.current_student_id()`, so this is the
 ///                            resident's own history and no one else's.
-///   public.payment_refunds — money that went BACK, via `studentRefundsProvider`. A child table
-///                            rather than a column, because a month can be refunded twice; the
-///                            same select-policy shape, so again their own rows only.
+///   public.rent_refunds     — money that went BACK, via `studentRefundsProvider`.
+///   public.st_payu_payments — the resident's own online payments, with PayU's reference.
 ///
 /// ═══ WHY THE REFUND READ CANNOT BLOCK THIS SCREEN ═══
-/// `rz_reverse_fee` subtracts a processed refund from `fee_payments.amount_paid`, and the
-/// status trigger then recomputes PAID into PARTLY PAID. A resident seeing that with no
+/// The server subtracts a refund from `fee_payments.amount_paid`, and the status trigger then
+/// recomputes PAID into PARTLY PAID. A resident seeing that with no
 /// explanation concludes the app lost their money — which is the entire reason the refund read
 /// exists. But it is a THIRD read decorating the first two, so it is taken as
 /// `.value ?? RefundIndex.empty` and never given a loading state, a retry or an error of its
@@ -167,6 +171,7 @@ class _Fees extends ConsumerWidget {
               );
             },
           ),
+          const _OnlinePayments(),
         ],
       ),
     );
@@ -181,5 +186,73 @@ class _Fees extends ConsumerWidget {
       if (row.periodMonth == periodMonth) return row;
     }
     return null;
+  }
+}
+
+/// What the resident paid in the app, with the reference PayU knows it by. Hidden until there is one.
+class _OnlinePayments extends ConsumerStatefulWidget {
+  const _OnlinePayments();
+  @override
+  ConsumerState<_OnlinePayments> createState() => _OnlinePaymentsState();
+}
+
+class _OnlinePaymentsState extends ConsumerState<_OnlinePayments> {
+  bool _all = false;
+
+  static (String, StatusTone) _status(OnlinePayment p) => switch (p.state) {
+        'captured' when p.refundedPaise > 0 => ('Refunded', StatusTone.neutral),
+        'captured' when p.refundState == 'requested' || !p.posted => ('Coming back to you', StatusTone.info),
+        'captured' => ('Paid', StatusTone.success),
+        'closed' => ('Not paid', StatusTone.neutral),
+        _ => ('Waiting for the bank', StatusTone.warning),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = ref.watch(myOnlinePaymentsProvider).value ?? const <OnlinePayment>[];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final t = Theme.of(context);
+    final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: Space.xl),
+        SectionHeader(title: context.tr('Paid in the app')),
+        const SizedBox(height: Space.sm),
+        for (final p in _all ? rows : rows.take(3)) ...[
+          FlatSurface(
+            borderRadius: Radii.rSurface,
+            padding: const EdgeInsets.all(Space.md),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(monthLabel(p.month), style: t.textTheme.titleMedium),
+                      Text(
+                        [
+                          if (p.paidAt ?? p.openedAt case final day?) dayLabel(day),
+                          if (p.payuId != null) 'PayU ${p.payuId}',
+                        ].join(' · '),
+                        style: muted,
+                      ),
+                      const SizedBox(height: Space.xs),
+                      StatusChip(label: context.tr(_status(p).$1), tone: _status(p).$2),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                Text(rupees(p.paise / 100), style: t.textTheme.titleMedium),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.xs),
+        ],
+        if (!_all && rows.length > 3)
+          TextButton(onPressed: () => setState(() => _all = true), child: Text(context.tr('Show all'))),
+      ],
+    );
   }
 }

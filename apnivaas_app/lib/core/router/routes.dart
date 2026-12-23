@@ -3,6 +3,7 @@
 library;
 
 /// "Who are you?" — Owner / Tenant / Staff. Public: reachable without a session.
+const roleRoute = '/start/role';
 const startRoute = '/start';
 
 /// Create your account (Google; Facebook and Truecaller when configured). Public.

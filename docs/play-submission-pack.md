@@ -2,18 +2,17 @@
 
 Everything that has to be typed, pasted or ticked in Play Console, with the reasoning behind each
 answer. **Every answer here was derived from the code**, not assumed: `db/schema.sql`,
-`db/migrations/2026-08-24-payments.sql`, `lib/storage.ts`, `package.json`, `app/`, and the verified
+`lib/storage.ts`, `package.json`, `app/`, and the verified
 artifact report in [`play-technical-compliance.md`](./play-technical-compliance.md).
 
 Where another document disagrees with this one, check which was derived more recently. For the Data
 safety answers that is [`data-safety.md`](./data-safety.md) (§2). §10 records corrections to older
 documents.
 
-> **Revised 24 August 2026: the app now takes payments.** Student rent can be paid in-app through
-> Razorpay (`db/migrations/2026-08-24-payments.sql`, [`payments.md`](./payments.md)). That changes
-> the store listing (§1), four Data safety rows (§2), one content-rating answer (§3) and the
-> reasoning behind the Financial features declaration (§5). The legal pages that contradicted it
-> were corrected on 2026-09-02 (§7.1).
+> **Revised 23 December 2026: PayU is the only payment provider** ([`payments.md`](./payments.md)). The Data
+> safety answers now live only in [`data-safety.md`](./data-safety.md), and the steps for a release in
+> [`play-store-release-guide.md`](./play-store-release-guide.md). The rest of this pack was written for
+> version 1.0.0 and is dated where it matters.
 >
 > **Revised 2026-09-13: the legal text those answers need is live on the web.** The Data safety
 > answers changed on 2026-09-13 (§2.4) rely on legal version 2026-09-13, which is recorded in
@@ -103,619 +102,10 @@ better fit for a property-management tool), a **support email address**, and opt
 and phone number. The support email is public once the listing is live, so use a real, monitored
 address, not a personal one.
 
-### 1.2 Retired: the web-app (TWA) listing
-
-> **Retired 2026-09-13. Do not paste anything from this subsection.** It was written for the TWA,
-> under the title `Apnivaas: PG & Hostel Manager`, and went with the
-> `public/store/` screenshots. It offers residents leave requests and complaint photos, which the
-> Android app does not have, and its ABOUT ONLINE PAYMENT paragraph predates the 2026-09-13
-> correction to User payment info in §2.4.
-
-Character counts below were **re-measured** on 24 August 2026 by counting the actual strings with
-`String.prototype.length`, not estimated. All three are pure ASCII, so nothing double-counts against
-a UTF-16 limit.
-
-> **Re-count after any rename.** The counts in this section were wrong once before: they were
-> measured under an earlier name of a different length, and nobody re-ran them after the rename.
-> The app-name counts below were re-measured for Apnivaas on 2026-10-14; the longer blocks were
-> not, so count them again before pasting. A stale count is harmless in one direction and a
-> rejected paste in the other.
-
-#### App name — limit 30
-
-```
-Apnivaas: PG & Hostel Manager
-```
-
-**29 / 30 characters** — one to spare. If Console objects for any reason, the shorter fallback:
-
-```
-Apnivaas - PG Management
-```
-
-**24 / 30 characters.**
-
-The bare `Apnivaas` (8 characters) is also available, but it wastes the strongest ranking surface in
-the whole listing — nobody searches for "Apnivaas"; they search for "hostel management app" and
-"PG management".
-
-#### Short description — limit 80
-
-Now that residents can pay from the app, the short description should say so: it is the single
-strongest differentiator against every other PG-management listing, and it is the line a store
-visitor actually reads.
-
-```
-Rooms, beds, fees, complaints, mess menu - and rent paid from the app.
-```
-
-**70 / 80 characters.**
-
-Alternative, if the emphasis should be on the operator rather than the feature list:
-
-```
-Run your PG: beds, fees, complaints, mess menus - and rent paid online.
-```
-
-**71 / 80 characters.**
-
-Note the ASCII hyphen rather than an en dash. Play accepts Unicode, but the short description is
-rendered in a lot of surfaces at a lot of font sizes and a plain hyphen never surprises anyone.
-
-#### Full description — limit 4000
-
-**3,837 / 4,000 characters.** 163 characters of headroom. Re-count before pasting if anything is
-edited:
-
-```sh
-node -e "console.log(require('fs').readFileSync(process.argv[1],'utf8').replace(/\r\n/g,'\n').replace(/\n+$/,'').length)" desc.txt
-```
-
-```
-Apnivaas is a complete management system for paying-guest accommodations and hostels. Rooms and beds, monthly fees, online rent payment, complaints, leave requests, the visitor register and the mess menu all live in one place, so the owner, the manager, the warden and the resident are finally looking at the same information.
-
-Built for how a PG actually runs. The owner sees the whole property. The manager runs the money and the kitchen. The warden runs the floor. The resident sees only their own room, fees and requests - nobody is handed a spreadsheet they were not meant to see.
-
-ROOMS AND BEDS
-- Lay out floors, rooms and beds once, then allocate residents to a specific bed
-- Live occupancy: which beds are free, which are taken, and by whom
-- Move a resident between beds, or vacate them and free the bed the same moment
-
-FEES AND RENT PAYMENT
-- A monthly ledger per resident: amount due, amount paid, paid or partial or unpaid
-- Residents pay this month's rent from their phone by UPI, card, net banking or wallet
-- The amount comes from their own ledger, so it is exactly what is outstanding
-- The ledger updates itself once payment is confirmed
-- Wardens still record cash, UPI or bank transfers taken at the desk
-- Attach a receipt image or PDF to any payment
-- See at a glance who has not paid this month, and for how many months
-
-COMPLAINTS
-- Residents raise complaints under food, cleaning, maintenance, wi-fi, roommate or other
-- Attach a photo so the warden sees the problem before walking over
-- Track each one from open to in progress to resolved, with a resolution note
-
-LEAVE REQUESTS
-- Pending leave requests wait on the warden's desk and are approved or rejected with one tap
-- The resident is notified of the outcome
-
-VISITOR REGISTER
-- The warden sees at a glance who is still in the building, and signs them out
-
-MESS MENU
-- Publish a weekly menu for breakfast, lunch, snacks and dinner, on every resident's home screen
-
-NOTICES AND TASKS
-- Post announcements to everyone, or only to staff, or only to residents
-- Assign tasks to staff and track them to done
-
-EXPENSES, REVENUE AND REPORTS
-- Record groceries, staff costs, electricity, water and maintenance
-- Track income from fees, mess and other sources, with charts of where the month went
-
-BUILT FOR PRIVACY
-Residents' phone numbers, guardian contacts, addresses and ID documents are some of the most sensitive data a small business holds. Apnivaas treats them that way.
-- Every property is isolated at the database level; one hostel's staff can never read another's records
-- Photos, ID documents and receipts sit in private storage behind links that expire in minutes
-- Encrypted in transit, two-factor authentication available, every privileged action audited
-- No advertising, no advertising identifier, no analytics or tracking SDKs of any kind
-
-ABOUT ONLINE PAYMENT
-Rent is collected by Razorpay, a licensed Indian payment gateway. Card numbers and UPI IDs are entered on Razorpay's own secure screen and are never seen or stored by Apnivaas, which keeps only the amount, the date, the Razorpay reference and the method. Apnivaas holds no balance and sells no digital goods in the app.
-
-HOW ACCOUNTS WORK - PLEASE READ BEFORE INSTALLING
-Apnivaas has no public sign-up, and this is deliberate. You cannot create an account by downloading the app. A hostel owner is set up by the Apnivaas administrator; the owner creates the manager and warden accounts; the warden registers residents. Residents then sign in with the phone number their warden registered.
-
-If your hostel does not use Apnivaas yet, there is nothing for you to sign in to. Ask your hostel owner or warden first.
-
-REQUIREMENTS
-An internet connection, and an account created for you by your hostel. Updates arrive through Google Play.
-
-Want Apnivaas at your property? Get in touch through the website.
-```
-
-**Why the "HOW ACCOUNTS WORK" section is not optional.** An app that cannot be signed into is the
-classic one-star review and the classic policy complaint. Saying plainly, in the listing, that there
-is no public sign-up sets the expectation before the install and gives a reviewer the context for
-§6. It is also the honest answer to "minimum functionality": Apnivaas is a real product with a
-gated audience, not a broken app.
-
-**What replaced "WHAT THIS APP DOES NOT DO", and why it had to go.** The previous listing carried a
-paragraph beginning *"It does not process payments… Money is never taken, held or moved through this
-app."* **That is no longer true**, and shipping it would have been a false statement in the store
-listing itself — the kind a reviewer can disprove by tapping one button, and the kind that reads as
-deliberate rather than stale.
-
-The replacement, "ABOUT ONLINE PAYMENT", does the same job honestly and answers the three questions
-a reviewer will actually have:
-
-- **Who takes the money** — Razorpay, a licensed Indian gateway, named out loud. The listing and the
-  privacy policy must name the same processor (§7.1).
-- **What Apnivaas can see** — the amount, the date, the reference and the method. Not the card, not
-  the UPI ID. This is the plain-language version of the Data safety answer in §2.4, and it is the
-  sentence that stops "your app takes card payments" becoming a review thread.
-- **That nothing digital is being sold** — which is the whole basis for not using Google Play
-  Billing (§5). One clause in the listing pre-empts the single most likely rejection question.
-
-The reassurance the old paragraph was really there to give survives, one section higher: the FEES
-AND RENT PAYMENT list still says wardens record cash, UPI and bank transfers taken at the desk, so
-nobody reads "online payment" as "you must now pay through an app".
-
-The listing assets table and the category and support-email note that used to close this section
-now live in §1.1, with the current files.
-
----
-
 ## 2. Data safety form
 
-The highest-risk section in the entire submission. Everything below was read out of `db/schema.sql`,
-`db/migrations/2026-08-24-payments.sql` and `lib/storage.ts`, and for the Android app out of
-`apnivaas_app/` (its `pubspec.yaml`, manifest, payment screen and push service).
-
-> **The answer sheet in Console order is [`data-safety.md`](./data-safety.md), and where the two
-> disagree, it wins.** It is the one to have open while ticking. It was last re-derived from the
-> code on 2026-09-13, and it reasons in full about rows this section only summarises, such as the
-> refund table and push notifications (its §3.5). This section is the reasoning behind the payment
-> and ID answers. If you change an answer, change it in both.
->
-> **Three answers changed on 2026-09-13:** User payment info and Installed apps are now Yes, and App
-> interactions gains App functionality as a purpose (§2.4). They rely on legal version 2026-09-13,
-> which was live on the web by 20:53 IST on 2026-09-13 and reaches the app with versionCode 6, so
-> submit them together with versionCode 6, after re-checking that the live policy still carries
-> that text (§7.1).
-
-### 2.1 First, the three definitions that decide every answer
-
-Get these wrong and every row is wrong.
-
-**"Collected"** means transmitted off the user's device. All of this app's data lives on a server, so
-anything a user types or uploads is collected. There is no on-device-only data to exclude.
-
-That includes data an SDK inside the app sends to its own vendor.
-[Play's Data safety guidance](https://support.google.com/googleplay/android-developer/answer/10787469)
-counts user data "transmitted off device from your app by libraries and/or SDKs used in your app" as
-collected, whether it goes to the developer or to a third-party server. This is why the Razorpay SDK
-in the Android app changes three rows (§2.4).
-
-**"Shared" does NOT mean "leaves your building."** Play defines sharing as transferring data to a
-**third party** — someone who uses it for their own purposes. It explicitly **excludes transfers to a
-service provider** that processes data on your behalf, on your instructions.
-
-> **Supabase, Vercel, Razorpay and Google are service providers, not third parties.** Supabase and
-> Vercel host the database, the auth system, the private storage buckets and the application.
-> Razorpay collects a rent payment against an order Apnivaas created, and reports the result back.
-> Google, through Firebase Cloud Messaging, receives each phone's registration token and each
-> notification's title and body in order to deliver it
-> (`supabase/functions/push-send/index.ts:169-176`). All four process data solely to run Apnivaas,
-> under Apnivaas's instructions. Per Play's definition this is **not sharing**, and the answer to "Is
-> this data shared?" is **No** for every single row in the table below.
-
-This trips people up because it feels dishonest to answer "not shared" when the data plainly sits on
-Supabase's servers. It is not dishonest — it is the answer the form is asking for. Ticking "shared"
-would tell users that Apnivaas passes their residents' phone numbers and ID scans to outside
-parties for those parties' own use. That is false, it would contradict the privacy policy, and it
-invites a review question that cannot be answered from the schema. The place to disclose Supabase and
-Vercel is the **privacy policy**, as named sub-processors — which is exactly what
-[`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §7 does.
-
-**Razorpay is the new one, and it is the one a reviewer may push on.** The full argument —
-including the counter-argument that Razorpay is a regulated entity with statutory duties of its
-own — is in [`data-safety.md`](./data-safety.md) §4. The short version: a service provider having
-its own legal obligations does not make it a third party; the Play question is about a recipient
-using the data for **its own commercial purposes**, which Razorpay does not. Answering "No" is only
-safe because the privacy policy names it, which it has done since 2026-09-02 (§7.1). The sentences
-about what its checkout handles inside the Android app are in legal version 2026-09-13. They have
-been live on the web since 2026-09-13 and reach the app with versionCode 6 (§7.1).
-
-Collected and shared are separate questions. What the Android app's Razorpay SDK sends to Razorpay
-is collected (see "Collected" above), and it is still not shared, for the same service-provider
-reason.
-
-GitHub holds source code only and never resident data, so it is not a recipient at all.
-
-**"Processed ephemerally"** means held in memory for the request and never written down. **Nothing in
-Apnivaas is ephemeral** — it is a record-keeping product; persistence is the point. Answer **No**
-everywhere, including for `audit_log.ip`. Nulling IP at 90 days is retention, not ephemerality.
-
-### 2.2 The table
-
-Purposes use Play's own vocabulary: *App functionality*, *Account management*, *Fraud prevention,
-security and compliance*. **Analytics, Advertising or marketing, Personalization and Developer
-communications are never selected** — verified on both clients. The web app's `package.json` has
-**34** production dependencies and contains no analytics, telemetry, error-reporting,
-session-replay or ad SDK. The Android app, which is what the form describes, declares no analytics,
-crash-reporting or ad package in `apnivaas_app/pubspec.yaml` (its Firebase packages are `firebase_core`
-and `firebase_messaging`, lines 85-86), and `apnivaas_app/pubspec.lock` resolves none. Its manifest
-removes the advertising-ID permission explicitly
-(`apnivaas_app/android/app/src/main/AndroidManifest.xml:53`), and the permission dump and AD_ID check
-of the versionCode 4 artifacts found no AD_ID (technical report §2). Those artifacts were built for
-the abandoned `com.srnivora.app` listing. The upload is now versionCode 6, and both checks have to be
-run on it. Any rebuild needs them run again.
-
-The count moved from 31 to 34 with the payment feature. In the web app, the one that matters,
-`razorpay`, is a **server-side API client**: `lib/razorpay.ts` opens with `import "server-only"`, so
-importing it from a client component is a build error and it can never reach the browser. Razorpay
-Checkout — the part that does run in a browser — is not a dependency at all; it is fetched from
-`checkout.razorpay.com` on the tap that starts a payment, and only on `/student` (§2.9).
-
-**The Android app is different, and on 2026-09-13 that changed three rows.** It bundles Razorpay's
-native Android Checkout SDK (`razorpay_flutter` at `apnivaas_app/pubspec.yaml:67`; the versionCode 4
-AAB's dex holds `com/razorpay` classes and its manifest declares `com.razorpay.CheckoutActivity`) and
-opens it in-process from
-`apnivaas_app/lib/features/payments/pay_rent.dart`. It is not a web iframe. While a payment is open,
-that SDK handles the card or UPI details the payer types and detects which UPI apps are installed.
-Under the definition in §2.1 that data is collected by the app, even though none of it reaches
-Apnivaas's servers. The SDK is a payment SDK, not an analytics one, so the purposes excluded above stay
-excluded.
-
-**Push notifications, added 2026-09-12, changed one more row.** The app registers the phone's
-Firebase Cloud Messaging token in `public.push_devices`
-(`apnivaas_app/lib/core/notify/push_service.dart:195-200`), and `supabase/functions/push-send/index.ts`
-sends it to Google with each notification's title and body. The token is a device identifier held
-to deliver notifications, so **Device or other IDs** gains **App functionality** as a purpose
-([`data-safety.md`](./data-safety.md) §3.5). Push starts only behind the consent gate, once the
-person has agreed to the Terms and Privacy Policy: on launch for someone who agreed earlier, or the
-moment someone agrees (`apnivaas_app/lib/features/legal/consent_gate.dart:93-95` and `:166`). That is
-when Android 13 and later shows the system notification-permission dialog, and a refusal still
-registers the token: `start()` calls `_askPermission()` and then `_registerToken()` whatever the
-answer (`push_service.dart:117-118`; the reason is in the comment at `:180-182`). Delivery to a
-real phone has not been proven yet.
-
-| Play data type | Collected | Shared | Ephemeral | Required / optional | Purpose | Where it lives in the code |
-|---|---|---|---|---|---|---|
-| **Personal info › Name** | **Yes** | No | No | **Required** | App functionality, Account management | `students.full_name` (NOT NULL), `users.full_name` (NOT NULL), `students.guardian_name`, `visitors.visitor_name` (NOT NULL). **Also leaves the app**: sent to Razorpay Checkout as `prefill.name` (§2.9) |
-| **Personal info › Email address** | **Yes** | No | No | Optional | App functionality, Account management | `users.email`, `students.email` (both nullable). Staff sign in by email; **students sign in by phone**, mapped to a synthetic email in Supabase Auth. **Also leaves the app** as `prefill.email` (§2.9) |
-| **Personal info › Phone number** | **Yes** | No | No | **Required** | App functionality, Account management | `students.phone` (NOT NULL — it is the student's login identifier), `students.guardian_phone`, `users.phone`, `visitors.visitor_phone`. **Also leaves the app** as `prefill.contact` (§2.9) |
-| **Personal info › Address** | **Yes** | No | No | Optional | App functionality | `students.permanent_address` (nullable), `hostels.address` |
-| **Personal info › User IDs** | **Yes** | No | No | **Required** | App functionality, Account management, Fraud prevention & security | Supabase Auth `uid`, `users.id`, `students.id`, `hostel_id`, role. Plus `payment_intents.razorpay_order_id` and `razorpay_payment_id` — Razorpay's own transaction identifiers, stored on our side |
-| **Personal info › Other info** | **Yes** | No | No | Optional | App functionality | `students.id_proof_type` — the *kind* of government ID a resident holds. See §2.3 |
-| Personal info › Race and ethnicity | No | — | — | — | — | No such column exists |
-| Personal info › Political or religious beliefs | No | — | — | — | — | No such column exists |
-| Personal info › Sexual orientation | No | — | — | — | — | No such column exists |
-| **Financial info › Purchase history** | **Yes** | No | No | **Required** | App functionality, **Fraud prevention, security and compliance** | `fee_payments` (`amount_due`, `amount_paid`, `status`, `paid_on`, `mode`, `notes`), `students.monthly_fee`, **every column of `public.payment_intents`** (§2.4) and every column of `public.payment_refunds` (`db/migrations/2026-09-02-payment-refunds.sql`, listed in [`data-safety.md`](./data-safety.md) §3.1). Fraud prevention is a genuine second purpose: `razorpay_payment_id` is held under a unique index precisely so one payment can never credit twice |
-| **Financial info › User payment info** | **Yes** | No | No | Optional | App functionality, Fraud prevention, security and compliance | **Changed 2026-09-13; this row used to say "Do not tick".** On Android, Razorpay's Checkout SDK runs inside the app and handles the card and UPI details the payer types, and Play counts what an SDK sends off the device as collected (§2.1). Optional because paying online is optional. Apnivaas stores none of it. See §2.4 |
-| Financial info › Credit score | No | — | — | — | — | No such column exists |
-| Financial info › Other financial info | No | — | — | — | — | Outstanding balances are disclosed under Purchase history |
-| **Photos and videos › Photos** | **Yes** | No | No | Optional | App functionality | `students.photo_url`, `students.id_proof_url` — in the Android app a warden adds a new resident's photo and ID proof at registration, from the camera or the photo picker (`apnivaas_app/lib/features/warden/actions/register_student_sheet.dart:116-117`, `:324-339`). `fee_payments`/`expenses` receipts. `complaints.photo_url` (web only: the Android resident app has no photo field, `apnivaas_app/lib/features/student/raise_complaint_sheet.dart:28-30`) is written only by the web app (`lib/actions/student.ts:63`): the Android resident app has no complaint photo field (`apnivaas_app/lib/features/student/raise_complaint_sheet.dart:28-30`) and files a complaint without one (`:78-84`). Buckets `student-docs`, `complaint-photos`, `receipts` — all **private** |
-| Photos and videos › Videos | No | — | — | — | — | `lib/storage.ts` `ALLOWED` permits only `image/jpeg`, `image/png`, `image/webp`, `application/pdf`. No video type is accepted |
-| **Files and docs** | **Yes** | No | No | Optional | App functionality | Same buckets: `application/pdf` is accepted for `student-docs` and `receipts`, so an ID proof or a receipt uploaded as a PDF is a document, not a photo. See §2.3 |
-| **App activity › App interactions** | **Yes** | No | No | **Required** | App functionality, Fraud prevention, security and compliance | `audit_log` (`action`, `target_type`, `target_id`, `actor_user_id`, `at`), `security_alerts`. Now includes ten payment events — `payment.order.created`, `payment.captured`, `payment.credited`, `payment.failed`, `payment.webhook.rejected`, `payment.reconcile.required`, and the four refund events `payment.refund.pending`, `payment.refund.processed`, `payment.refund.failed`, `payment.refund.reversed` (`lib/audit.ts:38-49`). **App functionality added 2026-09-13**, alongside the existing purpose, for the checkout interactions the in-app Razorpay SDK handles to complete a payment (§2.4) |
-| **App activity › Other user-generated content** | **Yes** | No | No | Optional | App functionality | `complaints.title`/`description`/`resolution_note`, `complaint_events.note`, `leaves.decision_note` (a warden's approve or reject note, written from the Android warden app, `apnivaas_app/lib/features/warden/data/warden_repository.dart:484-491`), `announcements.body`, `tasks.description`, `fee_payments.notes`, `expenses.note`, `visitors.relation`. `leaves.reason` (web only: residents cannot file leave in the Android app, where wardens read and decide it, `apnivaas_app/lib/features/warden/data/warden_repository.dart:452-499`) is typed only on the web, where residents file leave (`app/student/leave/page.tsx`, `lib/actions/student.ts:86`); the Android app has no resident leave feature, and its only `leaves` access is the warden's list and decision (`warden_repository.dart:452-499`) |
-| App activity › In-app search history | No | — | — | — | — | Not recorded |
-| **App activity › Installed apps** | **Yes** | No | No | Optional | App functionality | **Changed 2026-09-13; this row used to say No** on the grounds that the manifest has no `QUERY_ALL_PACKAGES`, which is still true. Razorpay's SDK detects installed UPI apps to offer them at checkout, through the `upi` intent declared in `<queries>` in `apnivaas_app/android/app/src/main/AndroidManifest.xml`. See §2.4 |
-| **Device or other IDs** | **Yes** | No | No | **Required** | App functionality, Fraud prevention, security and compliance | **`public.push_devices.token`, the Firebase Cloud Messaging registration token, since 2026-09-12** (App functionality; see the push paragraph above). `audit_log.ip`, `audit_log.user_agent`, `security_alerts.ip`, plus Vercel access logs (Fraud prevention). In the web app, Razorpay Checkout runs its own device/session telemetry inside its iframe; on Android the SDK runs in-process, so any device data it sends during a payment is collected by the app and belongs on this row (§2.9). See §2.5 |
-| Location (approximate / precise) | **No** | — | — | — | — | No location permission in the manifest; IP is **never** used for geolocation anywhere in the code. See §2.5 |
-| Messages (email / SMS / in-app) | **No** | — | — | — | — | See §2.6 |
-| Health and fitness | **No** | — | — | — | — | See §2.7 |
-| **App info and performance › Crash logs** | **No** | — | — | — | — | No crash reporter of any kind. Android Vitals data is collected by Google Play itself, not by the developer, and does not need declaring |
-| App info and performance › Diagnostics | No | — | — | — | — | No telemetry SDK |
-| Audio files | No | — | — | — | — | No audio MIME type accepted |
-| Calendar | No | — | — | — | — | No calendar access |
-| Contacts | No | — | — | — | — | No `READ_CONTACTS`; guardian and visitor phone numbers are typed in by staff, not read from the device address book |
-| Web browsing history | No | — | — | — | — | Not recorded |
-
-### 2.3 Government ID — read this before answering
-
-**Play's Data safety form has no "Government ID" data type.** There is no box to tick. That is a gap
-in the form, not permission to stay quiet, and Apnivaas holds exactly this kind of document:
-`students.id_proof_type` plus a scan at `students.id_proof_url` in the private `student-docs` bucket.
-[`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §4.4 calls it "the highest-value
-data in the system", and it is right.
-
-Declare it in three places:
-
-1. **Photos** — an ID scanned as JPEG/PNG/WEBP.
-2. **Files and docs** — the same ID uploaded as a PDF. Both paths are open in `lib/storage.ts`, so
-   both types must be ticked. Most people tick only Photos and miss this.
-3. **Personal info › Other info** — `id_proof_type` is a structured personal attribute (which
-   government ID a person holds) that is neither a photo nor a file.
-
-Then say so explicitly in the privacy policy, in plain words: *this app stores identity documents.*
-The Data safety form's vocabulary is too coarse for it; the policy is where the honest sentence goes.
-
-Two live recommendations from the retention document, both of which reduce this exposure and neither
-of which requires a schema change:
-
-- Prefer a non-Aadhaar ID, or a **masked** Aadhaar. `id_proof_type` is an unconstrained `text`
-  column, so nothing currently stops a warden uploading a full Aadhaar copy, which UIDAI guidance
-  restricts.
-- Consider storing **only the type and last four digits** and leaving `id_proof_url` null. That
-  removes the single highest-consequence asset in the product, and the schema already supports it.
-
-### 2.4 Financial info — the answer that matters most, now that money moves
-
-**This section was rewritten on 24 August 2026, and corrected again on 2026-09-13.** Before 24 August
-it said there was "no payment gateway, no PSP integration and no webhook anywhere in the codebase".
-**There now is all three.** The 24 August rewrite still answered User payment info **No**, because
-Razorpay's card form ran in a web iframe the app could not see. That is true of the web app and not
-of the Android app, where the form is Razorpay's native SDK running inside the app, so the answer is
-now **Yes**. The storage facts below did not change. What changed is that not storing payment data
-no longer means not collecting it. Getting it wrong in either direction is bad: claiming you store
-card data invites scrutiny you do not need, and understating collection is a violation.
-
-#### What is actually stored
-
-`public.payment_intents` (`db/migrations/2026-08-24-payments.sql` §2), column for column:
-
-```
-id                  uuid
-hostel_id           uuid  -> hostels(id)   on delete cascade
-student_id          uuid  -> students(id)  on delete cascade
-period_month        text  'YYYY-MM'
-amount_paise        bigint           integer minor units; money is never a float on this path
-currency            text  check (currency = 'INR')
-razorpay_order_id   text  'order_' + base62
-razorpay_payment_id text  'pay_'   + base62, null until capture
-method              text  'upi' | 'card' | 'netbanking' | 'wallet' ...   display only
-status              enum  'created' | 'captured' | 'failed' | 'expired'
-failure_reason      text  provider-generated, left(..., 200)
-captured_at         timestamptz
-credited_at         timestamptz
-created_by          uuid  -> users(id)
-created_at          timestamptz
-updated_at          timestamptz
-```
-
-**An amount, a currency, two Razorpay reference ids, and a method string.** Plus the existing
-`fee_payments`, whose `mode` remains a three-value enum:
-
-```sql
-create type public.payment_mode as enum ('cash','upi','bank');
-```
-
-**What is not there, and cannot be:** no card number, no expiry, no CVV, no cardholder name, no UPI
-VPA, no bank account or IFSC, no token, no vault reference. There is no column for any of them and
-no code path that would have one to write. Two facts make that verifiable rather than asserted:
-
-1. **Nothing else is even parsed.** `app/api/webhooks/razorpay/route.ts` reads, off a
-   signature-verified delivery, the `event` name and seven fields from `payload.payment.entity`:
-   `id`, `order_id`, `amount`, `currency`, `method`, `error_description`, `error_reason`. On refund
-   events it also reads six from `payload.refund.entity`, none of them an instrument (`id`,
-   `payment_id`, `amount`, `currency`, `error_description`, `speed_processed`; read at
-   `route.ts:265-285`, and [`data-safety.md`](./data-safety.md) §3.1). Everything else Razorpay sends is
-   discarded with the rest of the parsed object.
-2. **Nothing can write the table from outside.** RLS is on with a **SELECT policy only**, plus
-   `revoke insert, update, delete on public.payment_intents from anon, authenticated`. Every write
-   goes through a `security definer` function, and the three settlement ones re-check
-   `app.is_service_role()` in their own bodies.
-
-`failure_reason` is the only free-text column, and the text is Razorpay's own, capped at 200
-characters — "Payment failed due to insufficient funds", not anything a user typed.
-
-#### The answers
-
-**Financial info › User payment info → Yes. Collected, not shared, optional; purposes App
-functionality and Fraud prevention, security and compliance.**
-
-> **This used to say "No. Still do not tick it."** The reasoning was that the card and UPI fields
-> belonged to Razorpay's document, rendered in an iframe on `checkout.razorpay.com` (hence the
-> `frame-src` grant in `lib/security-headers.ts`), so the app never saw a keystroke and could not
-> collect what it could not access. That describes the web app. The Android app opens Razorpay's
-> native Checkout SDK in its own process (`apnivaas_app/lib/features/payments/pay_rent.dart`; the
-> versionCode 4 AAB declares `com.razorpay.CheckoutActivity`), and Play counts data an SDK in the app sends off the device
-> as collected by the app, whoever receives it (§2.1). Corrected 2026-09-13.
-
-Play's "User payment info" is information about a user's financial accounts, such as a card number.
-While a payment is open, the SDK handles exactly that: the card or UPI details the payer types, which
-it sends to Razorpay. So:
-
-- **Collected: Yes.** An SDK inside the app transmits it off the device.
-- **Shared: No.** Razorpay is a service provider completing a payment Apnivaas started (§2.1).
-- **Optional.** A resident can pay the warden at the desk instead, and most hostels cannot take
-  online payment at all (§5).
-- **Purposes: App functionality** (taking the payment) **and Fraud prevention, security and
-  compliance** (the checks a payment goes through).
-
-**What did not change: Apnivaas stores none of it.** The column list above has no field for a card, a
-UPI ID or a bank account. That is worth saying in the privacy policy, but it is a storage fact, and
-the Data safety question is about collection.
-
-**Financial info › Purchase history → Yes, and it now covers more than the fee ledger.** A record of
-transactions that occurred is exactly what `fee_payments` + `payment_intents` are. Add *Fraud
-prevention, security and compliance* as a second purpose: `razorpay_payment_id` is stored under a
-unique partial index specifically so the same payment can never credit twice.
-
-**Other financial info stays No.** Play defines it as salary, debts and similar. An outstanding rent
-balance is a transaction record, disclosed under Purchase history.
-
-#### The other two rows the SDK changed
-
-**App activity › Installed apps → Yes. Collected, not shared, optional; purpose App
-functionality.** The SDK builds its list of UPI apps (GPay, PhonePe, Paytm) by resolving the `upi`
-intent that `apnivaas_app/android/app/src/main/AndroidManifest.xml` declares in `<queries>`. The
-earlier answer, No because there is no `QUERY_ALL_PACKAGES`, looked only at the app's own code and
-missed the SDK. Optional for the same reason as above.
-
-**App activity › App interactions → add App functionality** alongside the existing Fraud prevention
-purpose, for the checkout interactions the SDK handles to complete a payment. The audit-log
-reasoning for the existing purpose is unchanged.
-
-#### When these answers change again
-
-This heading used to read *When "User payment info" flips to Yes*, and named the trigger as a card,
-UPI or bank field rendered by our own form. The trigger turned out to be an SDK inside the app, which
-the Android build already had. These three answers now follow that SDK. If the Android app ever stops
-bundling it, check them against whatever replaces it rather than flipping them back by default.
-
-### 2.5 IP address and user agent
-
-`audit_log` stores `ip` and `user_agent` on every privileged action, and `security_alerts.ip` on
-every detection. Both are persisted, not ephemeral, and Vercel keeps its own access logs.
-
-**Declare this under "Device or other IDs", purpose "Fraud prevention, security and compliance."**
-The same row carries the FCM registration token for **App functionality** (§2.2), so the row
-declares both purposes.
-Google's guidance is that identifiers should be declared according to how they are actually used, and
-an IP plus user-agent pair retained for 90 days is a device-linked identifier held for security. It
-is required rather than optional, because a user cannot switch it off.
-
-**Do not declare Location.** Google's guidance is specifically that IP must be declared as location
-*where it is used to determine location*. Searched the codebase: it is not. IP is written to the
-audit trail and used for rate limiting, and `lib/rate-limit.ts` hashes its keys so no clear IP is
-even stored there. There is no geolocation lookup, no region inference and no location feature in the
-product.
-
-The 90-day nulling of `ip`/`user_agent`
-([`logging-and-monitoring.md`](./logging-and-monitoring.md) §4) is good retention hygiene and worth
-stating in the privacy policy, but it does **not** make the data ephemeral for Data safety purposes.
-Ephemeral means never written down at all.
-
-### 2.6 Messages — why "No", and when to reconsider
-
-Complaints, resolution notes, announcements and leave reasons are text that moves between residents
-and staff. Play's "Messages" category is aimed at messaging content — emails, SMS, chat. This is
-threaded record-keeping on a work item, not a chat feature, and Play's own guidance puts content
-users create into **App activity › Other user-generated content**, where the table declares it.
-
-Recommendation: **Messages = No.** But it is a judgement call, not a fact, so record the reasoning
-(this section) and know that ticking "Other in-app messages" as well is defensible and costs nothing
-if the reviewer sees it differently.
-
-**This is a different question from the content-rating one in §3**, where the answer *is* yes.
-Content rating asks whether users can interact and exchange content — they can. Data safety asks
-whether the app collects messaging content as a data type. Answering them differently is correct, not
-inconsistent.
-
-### 2.7 Health — why "No", with an honest caveat
-
-The app has no health feature and no health column. `leaves.reason` is free text, and
-[`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §4.1 flags that leave reasons
-"routinely contain sensitive context" — a resident writing "hospital, mother's surgery" has put
-health information into the system.
-
-That does not make this a health app, and ticking "Health info" would misdescribe the product: the
-app does not solicit, structure or process health data. **Answer No**, and mitigate at the source —
-guidance to wardens not to record medical detail, and ideally a short hint under the reason field.
-Incidental free-text content is a data-minimisation problem, not a Data safety declaration.
-
-### 2.8 Security practices section
-
-| Question | Answer | Evidence |
-|---|---|---|
-| Is all user data encrypted in transit? | **Yes** | TLS to Vercel and to Supabase throughout; HSTS and a nonce-based CSP set in `middleware.ts`; `apnivaas_app/android/app/src/main/AndroidManifest.xml` sets neither `usesCleartextTraffic` nor a `networkSecurityConfig`, so cleartext HTTP is blocked by the API-28+ default |
-| Do you provide a way for users to request that their data be deleted? | **Yes** | The in-app "Delete my account and data" request and the deletion request URL in §7, backed by the erasure runbook in [`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §6.3. Be aware of what you are claiming — see the caveat below |
-| Has your app been independently reviewed against a global security standard? | **No** | `SECURITY.md` is a thorough internal review. It is not a third-party audit, and claiming otherwise in Console is a misrepresentation |
-| Committed to follow the Play Families Policy? | **No** | Not a children's app — see §4 |
-
-**The deletion caveat, stated plainly.** Deletion is a *request*, confirmed and then carried out,
-not an instant erase ([`account-deletion.md`](./account-deletion.md) §1 explains why). There are two
-ways to file one, and Play asks for both. **In the Android app**, "Delete my account and data" files
-it: residents open it from the Profile tab (`apnivaas_app/lib/features/student/profile_screen.dart:160`),
-staff by tapping their picture at the top left
-(`apnivaas_app/lib/features/shell/staff_profile_sheet.dart:139`). A second tap within 30 days returns
-the request already on file and files nothing new
-(`apnivaas_app/lib/features/legal/account_deletion.dart:83-84`). **On the web**, anyone can ask through
-`/legal/account-deletion`. Three things must be true before ticking Yes:
-
-1. `/legal/account-deletion` is live, loads without error, names the app, and gives a working way to
-   ask (a form or a monitored email address). Since legal version 2026-09-13 went live on
-   2026-09-13, the page also describes the in-app route (§7.1).
-2. Someone actually answers. The runbook at §6.3 of the retention document is marked
-   **"written, not executed"** — it has never been run against production. Dry-run it on a Supabase
-   branch before the first real request arrives, not after.
-3. **The page tells the truth about payment records**, which now exist. See §2.10.
-
-### 2.9 What actually leaves the app for Razorpay
-
-More than nothing, so answer it honestly if asked.
-
-| Sent | From | What it is |
-|---|---|---|
-| `amount`, `currency: "INR"` | `orders.create()` in `lib/actions/payments.ts` | The server's figure, derived from the student's own ledger. `createRentOrder()` takes no arguments — there is no amount for a client to name |
-| `receipt: rent_<YYYY-MM>_<first 8 chars of student uuid>_<base36 timestamp>` | same | Deliberately no PII. A truncated UUID is a lookup key for us and meaningless to anyone else |
-| `notes: { purpose: "hostel_rent", period }` | same | For a human reading the Razorpay dashboard. Nothing on the settlement path ever reads it back |
-| `name` (the hostel's name), `description` (`"<Month YYYY> rent"`) | Checkout options, `components/payments/pay-rent-sheet.tsx` | Branding on the modal |
-| `prefill: { name, email, contact }` | same, from `RentOrder.prefill` | **The student's own `full_name`, `email` and `phone`**, so they do not retype them |
-
-So Razorpay receives the payer's name, email and phone. Under Play's definitions that is a transfer
-to a **service provider** (§2.1) — it is **not** "shared" — and the place it gets disclosed is the
-**privacy policy**, which names Razorpay as a sub-processor (§7.1).
-
-That table is the web app's order. On Android, `supabase/functions/razorpay-order` sends the same
-amount, receipt and notes (with `channel: "mobile"` added, `index.ts:281-291`), and for a hostel on
-Route it adds a `transfers` entry. The web's `orders.create()` never sends `transfers`
-(`lib/actions/payments.ts:128-138`); §5 explains why that is latent rather than live.
-
-**Razorpay Checkout's own telemetry**, since a reviewer may notice it. In the **web app**, Checkout
-runs device and session telemetry to `lumberjack.razorpay.com` during a payment. Two bounds:
-
-- **It is not granted `connect-src` in our document.** `lib/security-headers.ts` allows only
-  `https://api.razorpay.com`, with the comment "lumberjack telemetry deliberately NOT granted", so
-  the loader Checkout draws in *our* page cannot reach it.
-- **Inside its own iframe our CSP does not apply** — a cross-origin frame carries its own policy.
-  That telemetry is Razorpay's, serving the payment's own fraud and operational purposes, and
-  **Apnivaas receives none of it.**
-
-**Neither bound exists in the Android app.** There the order is created by
-`supabase/functions/razorpay-order`, the same name, email and phone are passed as `prefill` by
-`_openSheet` in `apnivaas_app/lib/features/payments/pay_rent.dart`, and Razorpay's native SDK runs
-in-process: no CSP and no cross-origin frame. What it handles or sends while a payment is open is
-collected by the app under Play's definition (§2.1), even though Apnivaas receives none of it.
-
-Declaration consequence, **corrected 2026-09-13**. This used to read "no new row", which was the web
-app's answer. For the Android app the SDK accounts for **User payment info** and **Installed apps**
-(both Yes) and for the added **App functionality** purpose on App interactions (§2.4). Device and
-session data it sends stays under the existing *Device or other IDs* row. It is still **not shared**,
-and **Analytics is still not a purpose**.
-
-One more web-app bound worth knowing: the Razorpay CSP grants are **scoped to `/student`** —
-`needsRazorpay()` in `lib/security-headers.ts` returns true only for `/student` and below. No other
-page in the app, including every screen that renders resident PII, can load Checkout at all.
-
-### 2.10 What deletion does to a payment record
-
-Play's deletion question is answered **Yes** and stays Yes. But a deletion page that promises total
-erasure and does not deliver is worse than one that is honest about the boundary, and payment
-records are exactly where that boundary sits.
-
-**Deleted with the resident.** `payment_intents.student_id` is
-`references public.students(id) on delete cascade`, so deleting the student row takes their payment
-intents with it — the same behaviour as `fee_payments`.
-
-**Retained, with the person taken out.** Where the hostel's accounting duty means the ledger must
-survive, the resolution is [`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §6.4:
-**anonymise instead of delete.** `payment_intents` takes that unusually well — look again at the
-column list in §2.4 and note what is absent. **No name, no phone, no email, no address.** UUIDs,
-money, dates, two Razorpay reference ids and a method label. Once `students` and `users` are
-anonymised, the payment rows identify nobody.
-
-**For how long: the same period as the rest of the fee ledger, which is kept indefinitely** — the
-period the published policy states and [`data-retention-and-privacy.md`](./data-retention-and-privacy.md)
-§5.2 records. The hostel's statutory accounting duty is why it is kept, and Apnivaas does not shorten it.
-Do not invent a shorter period for `payment_intents`; it is part of the same financial record as the
-`fee_payments` row it credited, and splitting them leaves a credit with no evidence behind it.
-
-**Abandoned attempts are marked, not removed.** `rz_expire_stale_intents()` moves a `created` row
-that went nowhere to `expired` after a day ([`payments.md`](./payments.md) §7). It marks; it does
-not delete, so an expired row is still a retained record on the schedule above.
-
-**What Apnivaas cannot reach.** Razorpay holds its own record of the transaction under its own
-regulatory retention duty, and an erasure request to Apnivaas cannot touch it. Say so on the deletion
-page, next to the existing honest note about backups
-([`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §6.5).
-
----
-
+Copy the answers from [`data-safety.md`](./data-safety.md). This pack had a second copy of the table, and two
+copies of a legal declaration drift apart.
 ## 3. Content rating questionnaire
 
 The rating is issued by IARC from a questionnaire; Google does not rate the app itself. Answer it
@@ -733,9 +123,9 @@ honestly — an inaccurate rating is grounds for removal.
 | Horror or fear themes | No | None |
 | **Do users interact or exchange content or information?** | **Yes** | Complaints, resolution notes, notices and tasks flow between residents and staff, and wardens decide leave requests. Answer yes even though the content never leaves the tenant — the question is about capability, not reach |
 | Can users share their current location with other users? | No | No location capability of any kind |
-| Is unrestricted internet access provided (an open browser)? | No | The Android app is a Flutter build with no browser and no address bar. `apnivaas_app/pubspec.yaml` declares no WebView or `url_launcher` dependency, but `supabase_flutter` depends on `url_launcher`, so it is resolved transitively (`apnivaas_app/pubspec.lock:1191-1206`), and `url_launcher_android` 6.3.32 declares a non-exported `io.flutter.plugins.urllauncher.WebViewActivity` in its plugin manifest, which is merged into the app's. Nothing in `apnivaas_app/lib` calls `launchUrl`, so nothing opens it, and the answer stays No. This used to cite the TWA's `autoVerify` binding to `hostelpro-three.vercel.app`; the TWA is retired |
+| Is unrestricted internet access provided (an open browser)? | No | The Android app is a Flutter build with no browser and no address bar. `apnivaas_app/pubspec.yaml` declares no WebView or `url_launcher` dependency, but `supabase_flutter` depends on `url_launcher`, so it is resolved transitively (`apnivaas_app/pubspec.lock:1191-1206`), and `url_launcher_android` 6.3.32 declares a non-exported `io.flutter.plugins.urllauncher.WebViewActivity` in its plugin manifest, which is merged into the app's. Nothing in `apnivaas_app/lib` calls `launchUrl`, so nothing opens it, and the answer stays No. This used to cite the TWA's `autoVerify` binding to `apnivaas.vercel.app`; the TWA is retired |
 | **Can users purchase digital goods?** | **No** | Rent is a **real-world service** — a bed in a physical building for a calendar month — not a digital good. There is no Play Billing library and no digital product of any kind. If the questionnaire also asks about **real-world** purchases, that one is **Yes**: a resident can pay rent from the app. See §5, which explains why Play requires this to sit outside Play Billing |
-| Does the app share personal information with third parties? | No | Service providers only — Supabase, Vercel, Razorpay and Google (Firebase Cloud Messaging). See §2.1 for why a payment processor is not a third party under this question |
+| Does the app share personal information with third parties? | No | Service providers only — Supabase, Vercel, PayU and Google (Firebase Cloud Messaging). See data-safety.md §4 for why a payment provider is not a third party under this question |
 | Is this a news app? | No | — |
 
 **Expected outcome: Everyone / PEGI 3 / IARC "3+"**, most likely with a mild social-interaction note
@@ -816,117 +206,10 @@ All of these live under **App content** in Play Console.
 | **App access** | **Required — see §6** | The whole app is behind a login |
 | Content guidelines + US export laws acknowledgements | Accept | Standard |
 
-### Payments — the question a reviewer is most likely to ask
+### Payments and financial features
 
-> *"Your app takes money and does not use Google Play Billing. Why is that allowed?"*
-
-**Because hostel rent is a real-world service, and Play's Payments policy requires it to be paid
-outside Play Billing rather than merely permitting it.**
-
-Play's billing requirement applies to **digital goods and services consumed within the app**.
-Payments for **physical goods and real-world services** must use an alternative payment method —
-Play lists exactly this category: physical goods, one-to-one real-world services, transport, food
-delivery, accommodation. Using Play Billing for rent would itself be the violation.
-
-Hostel rent is as real-world as the category gets, and each of these is checkable in the code:
-
-- **The thing bought is a bed in a physical building for a calendar month.** `payment_intents` binds
-  every payment to a `student_id`, a bed-holding resident record, and a `period_month` matching
-  `^\d{4}-(0[1-9]|1[0-2])$`.
-- **It is consumed off-device.** Nothing in the app is unlocked, upgraded or enabled by paying — no
-  code path gates any feature on `payment_intents.status` or `credited_at`. The only thing a
-  successful payment changes is a row in `fee_payments`, which is a ledger entry.
-- **The money is the hostel's, not Apnivaas's.** The app collects what the resident already owes their
-  landlord under a tenancy that exists outside the app. `rz_credit_fee()` credits the ledger by
-  calling the warden's own `wd_record_payment()` — the same function used for a cash payment taken
-  at the desk.
-
-**The contrast, and say it plainly if asked.** An owner paying Apnivaas a platform subscription
-*would* be a digital service consumed in the app, and on Android that is Google Play Billing
-territory. [`payments.md`](./payments.md) puts that flow explicitly out of scope — *"Owners paying
-their platform subscription is a separate flow and is not built here"* — and `public.subscriptions`
-is a record the Apnivaas administrator maintains, with no in-app purchase path. **Keep it that way, or
-bring in Play Billing when it changes.** An in-app "renew your Apnivaas subscription" button charging
-through Razorpay would be a Payments-policy violation on the day it shipped.
-
-### Financial features — still "none", now for a reason
-
-Play's Financial features declaration covers financial **products and services**: lending, banking
-or e-money, insurance, investments, crypto, debt management, money management or planning, tax.
-**None apply.** Select *"My app doesn't provide any financial features."*
-
-The distinction is real rather than a technicality, and it survived the payment feature:
-
-> Apnivaas **collects a payment for its tenant's own service, through a licensed gateway.** It does
-> not **offer a financial product.**
-
-An e-commerce app taking card payments declares no financial feature either, for exactly this
-reason. Apnivaas issues no credit, holds no balance, offers no account, and moves no money between
-people. What it does is create an order for what a resident owes, hand it to Razorpay, and record
-what Razorpay reports.
-
-**Where the rent settles today, verified 2026-09-13.** Two settlement paths exist in code, and the
-database decides which one a hostel gets. `rz_open_intent` and the `razorpay-order` Edge Function
-read the same three columns but not in the same order, so they disagree in one state, a linked
-account plus an out-of-date DIRECT approval; `docs/data-safety.md` §4.1 has the exact conditions. In
-outline:
-
-- **Route.** A hostel with a linked account (`hostels.razorpay_account_id`, an `acc_...`) gets an
-  order carrying `transfers: [{ account: <that account>, amount: <the whole sum>, on_hold: false }]`
-  (`supabase/functions/_shared/razorpay.ts`). **No hostel has a linked account:** read-only SQL on
-  2026-09-13 found `razorpay_account_id` null on all four hostels.
-- **Direct.** A hostel whose `razorpay_direct_for_owner` equals its current `owner_user_id` gets an
-  order with no `transfers`, so the rent settles to the merchant account whose API keys the app
-  uses. **Exactly one hostel, Kushi Hostels, is approved.** The operator confirmed on 2026-09-13 that
-  this merchant account is KYC'd to Kushi Hostels' owner. The approval names the owner, not the
-  hostel: if the hostel changes hands, online payment stops rather than paying the previous owner.
-  On Android the resident sees the "not set up" refusal below, because `razorpay-order` treats an
-  approval naming a previous owner as no approval and refuses with HTTP 409
-  (`supabase/functions/razorpay-order/index.ts:233-243`) before `rz_open_intent` is called (`:307`).
-  `rz_open_intent`'s own message, "Online payment is paused for this hostel while its ownership
-  change is reviewed", is what the web path shows. The same owner's other hostel is not approved.
-- **Neither.** Every other hostel, including the demo PG a reviewer signs into, cannot take online
-  payment at all. On Android, `razorpay-order` refuses with HTTP 409 and "Online payment is not set
-  up for this hostel yet. Please pay your warden directly." before any Razorpay order is created
-  (`index.ts:238-242`). The web's `createRentOrder` refuses too, with the same message from
-  `rz_open_intent`, but only after it has already created a Razorpay order
-  (`lib/actions/payments.ts:128`, then `rz_open_intent` at `:146`).
-
-So the only rent that moves online today goes from Kushi Hostels' residents to an account KYC'd to
-Kushi Hostels' owner. Apnivaas takes no commission out of rent and holds no balance; its own revenue
-is a subscription the owner pays, recorded separately and never through this gateway. The Payment
-Aggregator question the earlier text raised does not arise as things stand.
-
-**A latent defect in the web order path, not fixed.** `createRentOrder` creates the Razorpay order
-before `rz_open_intent` checks the hostel, and its `orders.create()` never sends `transfers`
-(`lib/actions/payments.ts:128-146`). With no hostel on Route, the only effect today is an unpaid
-order left behind whenever it runs for a hostel that cannot take online payment. If a hostel were
-given a linked account, a web payment would settle to the merchant account instead of that linked
-account. It is tracked as a separate code fix, and must be fixed before any hostel goes on Route.
-
-> **On 2026-09-13 (commit `2bad96b`) this paragraph was rewritten to say that "every hostel carries
-> its own linked account"**, under a heading dated 2026-09-06. That described the code, not the data:
-> Route is implemented (its migration arrived in `01b87cf` on 2026-09-06), but no hostel has a linked
-> account, and the one hostel taking online payment does so through the direct path. Corrected the same
-> day. The text before it, from `327b8e2` (2026-08-24), ran the other way (one merchant account, no
-> Route, no transfers, "verified by grep") and warned that settling into Apnivaas's account would be
-> Payment Aggregator territory; it went stale when Route shipped on 2026-09-06.
-
-**Answer one question before a second hostel takes online payment.** Route transfers leave the
-merchant account whose keys the app uses, and today that account is KYC'd to Kushi Hostels' owner,
-not to Apnivaas. Giving another owner's hostel a linked account would therefore pass that owner's rent
-through Kushi Hostels' owner's account on its way. Settle whose account the parent should be first.
-If it becomes Apnivaas's, and Apnivaas then pays hostels, that is Payment Aggregator territory under the
-RBI's PA/PG directions: a different product with a different licence, and a Financial features
-answer that would have to be revisited alongside it.
-
-**Revised 24 August 2026.** The previous version of this section said there was "no gateway, no PSP,
-no webhook, no card vault, and exactly one outbound HTTP call in the entire codebase". That is no
-longer true, and the paragraph it pointed at in the store listing has been replaced (§1). What
-survives is the answer, not the reasoning that used to support it.
-
----
-
+The answers, and why rent is paid outside Google Play Billing, are in
+[`data-safety.md`](./data-safety.md) §5.
 ## 6. App access — the one that blocks review for this app
 
 **Play Console → App content → App access → "All or some functionality is restricted."**
@@ -992,7 +275,7 @@ a real resident's name, phone, guardian details or ID proof. Re-read with read-o
 Hostel **"Demo PG (Play review)"**: one resident, one open and one resolved complaint, and, from the
 2026-09-13 seed (`db/migrations/2026-09-13-demo-pg-play-review-seed.sql`), four months of expenses,
 a week's mess menu (28 meals), three notices in all, a pending and an approved leave, and two
-visitors. **No Razorpay account is linked to it, on purpose.** The warden, resident and owner
+visitors. **Online rent is switched off for it, on purpose.** The warden, resident and owner
 accounts have `must_change_password = false`. Sign in to all four on a phone before every
 submission: a demo account nobody has used since the last release is how a reviewer meets a password
 that has stopped working.
@@ -1047,9 +330,9 @@ after the review completes.
 
 | Where | URL | Status |
 |---|---|---|
-| Store listing → Privacy policy | `https://hostelpro-three.vercel.app/legal/privacy` | **HTTP 200 ✔** since 24 Aug 2026. At 20:53 IST on 2026-09-13 it carried legal version 2026-09-13, the text the Data safety answers rely on, and no longer mentioned 2026-09-12 (§7.1) |
-| App content → Data safety → data deletion | `https://hostelpro-three.vercel.app/legal/account-deletion` | **HTTP 200 ✔** since 24 Aug 2026. At 20:53 IST on 2026-09-13 it carried version 2026-09-13, including the in-app deletion route (§7.1). **The package it names is not live yet.** The page prints `ANDROID_PACKAGE` (`app/legal/account-deletion/page.tsx:142`), which the code sets to `com.nivorasr.app` (`lib/legal-config.ts:96`), but a signed-out GET on 2026-09-14 still found `com.srnivora.app`. Push the change and re-check before §9 step 18 |
-| ~~Digital Asset Links~~ | `https://hostelpro-three.vercel.app/.well-known/assetlinks.json` | **Retired with the TWA.** The file has been an empty list since 2026-10-14, and `com.nivorasr.app` declares no `autoVerify` link, so nothing in this submission depends on it (§9 step 14) |
+| Store listing → Privacy policy | `https://apnivaas.vercel.app/legal/privacy` | **HTTP 200 ✔** since 24 Aug 2026. At 20:53 IST on 2026-09-13 it carried legal version 2026-09-13, the text the Data safety answers rely on, and no longer mentioned 2026-09-12 (§7.1) |
+| App content → Data safety → data deletion | `https://apnivaas.vercel.app/legal/account-deletion` | **HTTP 200 ✔** since 24 Aug 2026. At 20:53 IST on 2026-09-13 it carried version 2026-09-13, including the in-app deletion route (§7.1). **The package it names is not live yet.** The page prints `ANDROID_PACKAGE` (`app/legal/account-deletion/page.tsx:142`), which the code sets to `com.nivorasr.app` (`lib/legal-config.ts:96`), but a signed-out GET on 2026-09-14 still found `com.srnivora.app`. Push the change and re-check before §9 step 18 |
+| ~~Digital Asset Links~~ | `https://apnivaas.vercel.app/.well-known/assetlinks.json` | **Retired with the TWA.** The file has been an empty list since 2026-10-14, and `com.nivorasr.app` declares no `autoVerify` link, so nothing in this submission depends on it (§9 step 14) |
 
 The 307-to-`/login` blocker recorded here on 21 August is **resolved**: `PUBLIC_PATHS` in
 `lib/supabase/middleware.ts` now includes `/legal`, `app/legal/` exists with `privacy`,
@@ -1057,108 +340,13 @@ The 307-to-`/login` blocker recorded here on 21 August is **resolved**: `PUBLIC_
 
 ```sh
 for u in /legal/privacy /legal/account-deletion /legal/terms; do
-  curl -sS -o /dev/null -w "$u -> HTTP %{http_code}\n" "https://hostelpro-three.vercel.app$u"
+  curl -sS -o /dev/null -w "$u -> HTTP %{http_code}\n" "https://apnivaas.vercel.app$u"
 done
 ```
 
-### 7.1 RESOLVED (2026-09-02) — the legal pages predated payments
+### 7.1 What the privacy policy has to say
 
-> **2026-09-13: a new gate, which the table below does not cover, now met on the web.** Legal
-> version **2026-09-13** is in production's `public.legal_versions`, effective 2026-09-12 18:30 UTC.
-> It says that on Android Razorpay's checkout runs inside the app and, while a payment is open, takes
-> the card, UPI or netbanking details typed and checks which UPI apps are installed, and that card
-> and UPI details go to Razorpay, never to Apnivaas. It lists ten Android permissions, says Google
-> receives the registration token and each notification's title and body through Firebase Cloud
-> Messaging, and describes the in-app deletion route (`app/legal/privacy/page.tsx:215`, `:253`,
-> `:260`, `:442`, `:447`, `:618`). The web pages carry it (`lib/legal-config.ts:80`) and are live:
-> commit `4fd41ef`, which moved `LEGAL_VERSION` from 2026-09-12 to 2026-09-13, reached `origin/main`
-> at 20:44 IST on 2026-09-13, and at 20:53 IST the deployed `/legal/privacy` said "currently
-> 2026-09-13", carried the in-app checkout and UPI-app sentences, the ten permissions and the
-> notification title-and-body row, and nowhere mentioned 2026-09-12. The in-app copy
-> (`apnivaas_app/lib/features/legal/legal_documents.dart:46`) reaches users with versionCode 6.
-> **Submit the User payment info, Installed apps and App interactions answers in §2 together with
-> versionCode 6, and on that day check that the live policy still carries that text.** Before the
-> deploy the live policy did not describe what those answers declare, which is exactly the
-> contradiction this section warns about.
->
-> **Status of the 2026-09-02 fixes: fixed and verified rendering locally.** All four
-> contradictions in the table below have been corrected, and the pages additionally gained the
-> consent record, the Google (email)
-> sub-processor, the Singapore hosting region and the current retention periods. See
-> [`legal-consent.md`](./legal-consent.md) for what was built and, in its §6, the list of operator
-> details that still must be confirmed before the URL goes into Console.
->
-> The retention dependency once noted here is closed: `app.apply_retention()` removes complaints and
-> notices at 2 months, as the policy publishes ([`legal-consent.md`](./legal-consent.md) §7 item 1,
-> resolved 2026-09-04).
->
-> The original finding is kept below because it is the reasoning, and because it is the check to
-> re-run whenever a feature changes what the app does with data.
-
-#### The original finding
-
-**A policy that does not match the Data safety form is itself a violation**, and Google fetches the
-policy URL. Three of the four live legal pages currently state the opposite of what §2 declares,
-because they were written before `payment_intents` shipped:
-
-| Page | What it says today | Why that is now false |
-|---|---|---|
-| `/legal/privacy` | *"there is no payment processor, no messaging provider, no analytics vendor…"*, above a three-row sub-processor table | Razorpay is a fourth sub-processor and receives the payer's name, email and phone (§2.9) |
-| `/legal/privacy` | Under **"What is never collected"**: *"No card, bank account or UPI handle. Fee payments happen offline… Apnivaas never takes, holds or moves money."* | Payments no longer happen only offline. The card/UPI half is still true and worth keeping — the *reason* has changed from "we don't take payments" to "Razorpay's form collects them, not ours" |
-| `/legal/account-deletion` | *"There is no advertising network, no analytics service, no payment processor and no email or SMS provider in the picture."* | Same. Its fee-retention table (name removed; the period read 8 years then, and has read "kept indefinitely", matching the privacy policy, since 2026-09-13) covers `payment_intents` by extension — but Razorpay's own retained record is not mentioned (§2.10) |
-| `/legal/terms` §9 | Titled *"Payments are recorded, not processed"*; *"Apnivaas is not a payment service."* | Rent can now be collected in-app |
-
-**All four are now corrected** (2026-09-02) — see the status note at the head of this section. The
-warning that produced them stands as a standing rule: **do not paste the privacy-policy URL into
-Console while any claim on it contradicts the Data safety form.** A reviewer comparing the two finds
-the contradiction in under a minute, and "our docs were stale" is not a defence that Play accepts
-for a legal declaration.
-
-Two further claims were found false during the fix and corrected at the same time, neither of which
-was in the table above:
-
-| Page | What it said | Why it was false |
-|---|---|---|
-| `/legal/privacy` | *"No email or SMS is sent. There is no messaging provider connected"* | The project sends email-verification and password-reset mail through Gmail SMTP. Google is now named as a sub-processor |
-| `/legal/privacy` §9 | The hosting region *"is a configuration setting held by the operator… this page does not guess at it"* | The region is known and recorded in [`server-health.md`](./server-health.md): `ap-southeast-1`, Singapore. The page now states it |
-
-### 7.2 What the privacy policy has to actually say
-
-Drawn from [`data-retention-and-privacy.md`](./data-retention-and-privacy.md), with the payment
-items marked:
-
-- The data in the §2 table, in plain words, including **identity documents** (§2.3).
-- That the hostel operator is the data fiduciary and Apnivaas is the processor (retention doc §2).
-- **Supabase, Vercel, Razorpay and Google named as sub-processors**, with what each does (retention
-  doc §7, which now lists Razorpay and Google).
-- What Razorpay receives (name, email, phone, amount, order id — §2.9) and what it does not send
-  back. **On Android, say both halves together:** Razorpay's checkout runs inside the app and, while
-  a payment is open, takes the card, UPI or netbanking details typed and checks which UPI apps are
-  installed; and those details go to Razorpay, never to Apnivaas. "Never reach Apnivaas" on its own is
-  true of Apnivaas's servers but reads as a denial of the User payment info and Installed apps answers
-  in §2.4. Legal version 2026-09-13 says both (§7.1).
-- Google, through Firebase Cloud Messaging, receiving the registration token and each
-  notification's title and body, and the ten Android permissions the app declares. Also in legal
-  version 2026-09-13.
-- Retention periods (retention doc §5.2), including the 90-day nulling of IP and user agent, and
-  **the payment record kept as long as the fee ledger, which is indefinitely** (§2.10).
-- How to request access, correction and erasure, and that the request goes to the hostel operator.
-- That erased data disappears from backups when those backups age out rather than immediately
-  (retention doc §6.5) — an honest limitation most policies quietly omit — and **NEW:** that
-  Razorpay's own transaction record is outside Apnivaas's reach for the same kind of reason.
-- Contact details for a real, monitored address.
-
-The account-deletion page must **load without error, name the app, and give a working way to ask** —
-a form or a monitored email address. It already explains what is deleted and what is retained
-(financial records survive for the statutory accounting period; the audit trail is held on a
-separate legal basis), which is exactly right, and it names Razorpay's own record among what
-deletion cannot reach ([`data-safety.md`](./data-safety.md) §8 row 3). In legal version 2026-09-13,
-live since 2026-09-13 (§7.1), it also describes the in-app route. A page that
-promises total erasure and then does not deliver is worse than one that is honest about the
-boundary.
-
----
-
+The checks are in [`data-safety.md`](./data-safety.md) §8.
 ## 8. The closed testing requirement
 
 > **Where this stands, confirmed in Play Console on 2026-09-20.** The test is running. The closed
@@ -1256,7 +444,7 @@ roll the closed test out until all of them are complete.
 1. **Confirm legal version 2026-09-13 is live (§7.1), and that the deletion page names the new
    package.** Done on the web: `main` reached `origin/main` at 20:44 IST on 2026-09-13, and at
    20:53 IST both URLs returned HTTP 200 signed out and carried version 2026-09-13. The privacy page
-   had the in-app Razorpay checkout and UPI-app detection, the ten Android permissions and Google's
+   had the in-app checkout, the ten Android permissions and Google's
    part in push. The deletion page had the in-app deletion route. The in-app copy arrives with
    versionCode 6 (step 13). **Not done yet: the package.** `/legal/account-deletion` prints
    `ANDROID_PACKAGE` (`app/legal/account-deletion/page.tsx:142`), which the code now sets to
@@ -1381,16 +569,15 @@ here as the sequence the next release repeats, and as the record of what was dec
     phone (step 6); upload `public/store/icon-512.png`, `dist/store-listing/apnivaas-feature-graphic.png`, the four
     phone screenshots and the four 10-inch tablet screenshots (§1.1); and set the category (Business)
     and a monitored support email.
-16. **Privacy policy URL:** paste `https://hostelpro-three.vercel.app/legal/privacy` after the step 1
-    check confirms the deployed page still carries legal version 2026-09-13 and says that Razorpay's
-    checkout runs inside the Android app, takes the card or UPI details typed and checks which UPI
-    apps are installed. A 200 is necessary and not sufficient.
+16. **Privacy policy URL:** paste `https://apnivaas.vercel.app/legal/privacy` after the step 1
+    check confirms the deployed page carries the current legal version. A 200 is necessary and not
+    sufficient.
 17. **App access (§6):** add the four per-account instruction sets from
     [App access — what to enter in Console](./play-console-submission.md#app-access--what-to-enter-in-console):
     Set 1 Warden, Set 2 Resident, Set 3 Manager and Set 4 Owner, with
     the demo owner's setup key in place of `SETUP KEY`. Type each username and password into
-    Console's own fields. This step used to suggest giving a test card; the demo PG has no Razorpay
-    settlement on purpose, and Set 2 explains the refusal a reviewer sees on tapping Pay. Never give
+    Console's own fields. Online rent is switched off for the demo PG
+    on purpose, and Set 2 explains the refusal a reviewer sees on tapping Pay. Never give
     a Super Admin account, and leave the pre-launch report's test credentials empty.
 18. **Data safety (§2):** work from [`data-safety.md`](./data-safety.md), row by row, and submit it
     in the same release as versionCode 6, after the step 1 check. Take the extra minute on
@@ -1489,17 +676,3 @@ edited there, because it is another author's file.
 
 Everything else in that document — the signing model, the keystore handling, the Digital Asset Links
 mechanics, the middleware trap — was independently re-verified and holds up.
-
-### 10.1 Documents that payments made stale
-
-Recorded here because they are other authors' files, and because a submission answer derived from a
-stale document is how a wrong declaration gets made confidently.
-
-Re-checked 2026-09-13. Four of the five rows this table used to carry are closed and were removed:
-[`data-retention-and-privacy.md`](./data-retention-and-privacy.md) now has a `payment_intents` row
-in §4.1 and lists Razorpay and Google among its §7 sub-processors; the legal pages were corrected on
-2026-09-02 (§7.1); and `THREAT-MODEL.md` no longer claims a single outbound call. One remains:
-
-| Document | What is now stale | Where the right answer is |
-|---|---|---|
-| `.env.example` | Declares `NEXT_PUBLIC_RAZORPAY_KEY_ID` (line 30) | `lib/razorpay.ts` reads **`RAZORPAY_KEY_ID`**, and [`payments.md`](./payments.md) §1 says explicitly that it must *not* be a `NEXT_PUBLIC_` variable. Following `.env.example` produces a permanently dead Pay button. Not a submission blocker; a setup trap |

@@ -6,6 +6,24 @@ Play counts the characters *inside* the tags, not the tags themselves.
 
 ---
 
+## v1.9.0 (versionCode 32) — PayU, sign-up for every kind of property, simpler home screens
+
+Upload `dist/APNIVAAS-1.9.0.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
+only after the database, the server functions and the website of this version are live: the app asks
+everyone once to accept the Terms and Privacy Policy of 23 December 2026, and that needs their row in
+`public.legal_versions`.
+
+```
+<en-US>
+• Pay rent online with PayU; the month turns to paid as soon as the payment is confirmed
+• Owners see each online payment and when the money is sent to them
+• Now also for flats and houses, shops and offices, and societies and groups
+• Simpler home screens for every role, in six languages
+</en-US>
+```
+
+---
+
 ## v1.2.0 (versionCode 8) — the Apnivaas name, the email gate and the one-time Terms screen
 
 `apnivaas_app/pubspec.yaml:19` says `version: 1.2.0+8`. Built on 2026-10-14 by

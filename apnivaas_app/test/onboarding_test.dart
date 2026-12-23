@@ -1,14 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/i18n/i18n.dart';
+import 'package:mobile/core/i18n/language.dart';
 import 'package:mobile/core/theme/theme.dart';
 import 'package:mobile/features/onboarding/onboarding_gate.dart';
 import 'package:mobile/features/onboarding/onboarding_screen.dart';
+import 'package:mobile/features/onboarding/language_screen.dart';
 
 /// The tour is a courtesy, and every test here is about it behaving like one: it must never
 /// stand between somebody and their sign-in form, and it must not come back.
 Widget _host(Widget child) => MaterialApp(theme: ApnivaasTheme.light(), home: child);
 
 const _child = Scaffold(body: Center(child: Text('SIGN IN')));
+
+class _LanguageStorage implements LanguageStorage {
+  _LanguageStorage([this.saved]);
+  AppLanguage? saved;
+  @override
+  Future<AppLanguage?> read() async => saved;
+  @override
+  Future<void> write(AppLanguage language) async => saved = language;
+}
 
 void main() {
   setUp(() {
@@ -21,6 +34,63 @@ void main() {
   });
 
   group('the gate', () {
+    testWidgets('first run shows the swipe tour, then language step one', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      OnboardingGate.seenOverride = () async => false;
+      OnboardingGate.markOverride = () async {};
+      final storage = _LanguageStorage();
+      var movedToRoleChoice = false;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [languageStorageProvider.overrideWithValue(storage)],
+        child: _host(OnboardingGate(
+          afterTour: LanguagePickerScreen(onContinue: (_) => movedToRoleChoice = true),
+          child: LanguageGate(
+            onFirstChoiceDone: (_) => movedToRoleChoice = true,
+            child: _child,
+          ),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.byType(LanguagePickerScreen), findsNothing);
+
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LanguagePickerScreen), findsOneWidget);
+      expect(find.text('Choose your language'), findsOneWidget);
+      expect(find.text('SIGN IN'), findsNothing);
+
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      expect(storage.saved, AppLanguage.english);
+      expect(movedToRoleChoice, isTrue);
+    });
+
+    testWidgets('an older install sees the corrected order once', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      OnboardingGate.seenOverride = () async => false;
+      OnboardingGate.markOverride = () async {};
+      final storage = _LanguageStorage(AppLanguage.hindi);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [languageStorageProvider.overrideWithValue(storage)],
+        child: _host(OnboardingGate(
+          afterTour: const LanguagePickerScreen(),
+          child: const LanguageGate(child: _child),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LanguagePickerScreen), findsOneWidget);
+      expect(find.text('Choose your language'), findsOneWidget);
+    });
+
     testWidgets('a returning user never sees it', (tester) async {
       OnboardingGate.seenOverride = () async => true;
       await tester.pumpWidget(_host(const OnboardingGate(child: _child)));
@@ -121,7 +191,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(
-        find.textContaining('settles into the PG owner'),
+        find.textContaining('the full rent goes to the owner'),
         findsOneWidget,
       );
     });

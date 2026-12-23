@@ -1,6 +1,8 @@
-/// Find your PG — a tenant's step after Your details (docs/self-signup-onboarding-spec.md,
-/// Flow 4). "PGs near you" uses the approximate position, asked for in words first; "Search by
-/// name or city" needs nothing. Rows never carry an address or an owner's contact.
+/// Find your PG, landlord, shop owner or group — the step after Your details.
+///
+/// "Near you" uses the approximate position, asked for in words first; "Search by name or city"
+/// needs nothing. The server lists only places of the kind this account signed up for, and rows
+/// never carry an address or an owner's contact.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,13 +12,15 @@ import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/device/signup_device.dart';
 import '../../../data/models/signup.dart';
+import '../../../data/models/workspace_category.dart';
+import '../../../data/providers.dart' show workspaceProvider;
 import '../../../data/repositories/signup_repository.dart';
 import '../../../shared/clay/clay.dart';
 import '../../../shared/glass/glass.dart';
 import '../../auth/auth_scaffold.dart';
+import '../../common/form_parts.dart';
 import '../../student/pg/pg_profile_page.dart';
 import '../../student/pg/pg_widgets.dart';
-import '../../common/form_parts.dart';
 import '../signup_widgets.dart';
 
 class FindPgScreen extends ConsumerStatefulWidget {
@@ -84,7 +88,7 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
   }
 
   /// Round 6: PGs to look at before anything is typed. A failure here is quiet — search and
-  /// "PGs near you" are right there — and an answer that comes after a search is dropped.
+  /// "Near you" are right there — and an answer that comes after a search is dropped.
   Future<void> _browse() async {
     try {
       final hits = await ref.read(signupApiProvider).browseHostels();
@@ -113,9 +117,9 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
     final outcome = await ref.read(deviceLocatorProvider).locate(
           explain: () => askInWords(
             context,
-            title: 'Find PGs near you?',
-            message: 'Apnivaas will ask your phone for your location to list PGs '
-                'near you. It is used for this search only and is not saved. You can search by '
+            title: 'Search near you?',
+            message: 'Apnivaas will ask your phone for your location to list the places near '
+                'you. It is used for this search only and is not saved. You can search by '
                 'name or city instead.',
           ),
         );
@@ -137,7 +141,7 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
     FocusScope.of(context).unfocus();
     final q = _query.text.trim();
     if (q.length < 2) {
-      setState(() => _error = 'Type at least 2 letters of the PG name or city.');
+      setState(() => _error = 'Type at least 2 letters of the name or city.');
       return;
     }
     setState(() {
@@ -167,13 +171,18 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
   }
 
   Future<void> _request(HostelHit hit) async {
+    final category = ref.read(workspaceProvider);
     final message = await showApnivaasSheet<String>(
       context: context,
-      title: widget.forStaff ? 'Ask ${hit.name} to add you as staff?' : 'Ask ${hit.name} to take you in?',
-      subtitle: widget.forStaff
+      title: widget.forStaff
+          ? 'Ask ${hit.name} to add you as staff?'
+          : 'Ask ${hit.name} to add you?',
+      subtitle: widget.forStaff || category == WorkspaceCategory.other
           ? 'The owner sees your name, phone number and email.'
-          : 'The owner and warden see your details, photo and documents.',
-      builder: (ctx) => _RequestSheet(hostelName: hit.name, forStaff: widget.forStaff),
+          : category.isPg
+              ? 'The owner and warden see your details, photo and documents.'
+              : 'The owner sees your details, photo and documents.',
+      builder: (ctx) => _RequestSheet(question: widget.forStaff ? null : category.joinQuestion),
     );
     if (message == null || !mounted) return;
     setState(() {
@@ -213,29 +222,32 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final hits = _hits;
+    final category = ref.watch(workspaceProvider);
     final declined = widget.declined;
     final children = <Widget>[
         if (widget.browseOnly) ...[
           const SizedBox(height: Space.xs),
           const InfoNote(
-            message: 'You can look at any PG on Apnivaas. To move to one, ask your owner to '
-                'check you out first; then you can send a request.',
+            message: 'You are only looking here. To move, ask your owner to check you out first; '
+                'then you can send a request.',
           ),
         ] else ...[
-        const SizedBox(height: Space.md),
-        AuthHeading(
-          title: widget.forStaff ? 'Request to join a PG as staff' : 'Find your PG',
-          message: widget.forStaff
-              ? 'Find the PG you work at and ask its owner to add you. They choose your role.'
-              : 'Ask your PG to take you in. They see your request in the app.',
-          icon: widget.forStaff ? ClayIcons.team : ClayIcons.gate,
-        ),
+          const SizedBox(height: Space.md),
+          AuthHeading(
+            title: widget.forStaff
+                ? context.tr('Join as {role}', {'role': context.tr(category.staff.title)})
+                : category.findTitle,
+            message: widget.forStaff
+                ? 'Find your workplace and ask the owner to add you. They choose your role.'
+                : 'Pick yours and send the owner a request.',
+            icon: widget.forStaff ? category.staff.icon : category.icon,
+          ),
         ],
         if (declined != null) ...[
           const SizedBox(height: Space.md),
           InfoBanner(
-            title: '${declined.hostelName} could not take you in',
-            message: declined.decisionNote ?? 'You can ask another PG.',
+            title: '${declined.hostelName} could not accept your request',
+            message: declined.decisionNote ?? 'You can ask another owner.',
           ),
         ],
         const SizedBox(height: Space.md),
@@ -243,7 +255,7 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
           onPressed: _searching ? null : _nearby,
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           icon: const Icon(Icons.near_me_rounded),
-          label: const Text('PGs near you'),
+          label: Text(context.tr(category.nearLabel)),
         ),
         const SizedBox(height: Space.sm),
         TextField(
@@ -252,9 +264,9 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _search(),
           decoration: InputDecoration(
-            labelText: 'Search by name or city',
+            labelText: context.tr('Search by name or city'),
             suffixIcon: IconButton(
-              tooltip: 'Search',
+              tooltip: context.tr('Search'),
               icon: const Icon(Icons.search_rounded),
               onPressed: _searching ? null : _search,
             ),
@@ -272,7 +284,7 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: widget.onEditDetails,
-                child: const Text('Go to Your details'),
+                child: Text(context.tr('Go to Your details')),
               ),
             ),
         ],
@@ -284,14 +296,14 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
           )
         else if (hits != null && hits.isEmpty)
           const EmptyState(
-            title: 'No PGs found',
-            body: 'Try another name or city, or ask your PG which name it uses on Apnivaas.',
+            title: 'Nothing found',
+            body: 'Try another name or city, or ask the owner which name they use on Apnivaas.',
             icon: ClayIcons.rooms,
             compact: true,
           )
         else if (hits != null) ...[
           if (_browsing) ...[
-            Text(context.tr('PGs on Apnivaas'), style: t.textTheme.titleMedium),
+            Text(context.tr(category.listTitle), style: t.textTheme.titleMedium),
             const SizedBox(height: Space.sm),
           ],
           for (final hit in hits) ...[
@@ -305,16 +317,10 @@ class _FindPgScreenState extends ConsumerState<FindPgScreen> {
             const SizedBox(height: Space.sm),
           ],
         ],
-        if ((hits == null || _browsing) && !_searching)
-          Text(
-            'Only PGs that use Apnivaas are listed.',
-            textAlign: TextAlign.center,
-            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
     ];
     if (widget.browseOnly) {
       return Scaffold(
-        appBar: AppBar(title: Text(context.tr('Find a PG'))),
+        appBar: AppBar(title: Text(context.tr(category.browseLabel))),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.huge),
           children: children,
@@ -349,7 +355,7 @@ class _HitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
-    final kind = [hit.typeLabel, if (hit.genderLabel != null) hit.genderLabel!].join(' · ');
+    final kind = [hit.typeLabel, ?hit.genderLabel].map(context.tr).join(' · ');
     return GlassCard(
       onTap: onView,
       semanticLabel: 'View ${hit.name}',
@@ -387,7 +393,10 @@ class _HitCard extends StatelessWidget {
           if (showRequest)
             BusyFilledButton(label: 'Request to join', busy: busy, onPressed: onRequest),
           Center(
-            child: TextButton(onPressed: onView, child: const Text('See photos and reviews')),
+            child: TextButton(
+              onPressed: onView,
+              child: Text(context.tr('See photos and reviews')),
+            ),
           ),
         ],
       ),
@@ -395,26 +404,45 @@ class _HitCard extends StatelessWidget {
   }
 }
 
+/// The one question this kind of owner asks, and a message. The answer goes first in the
+/// message, which is where the owner reads it; both are optional, so nobody is stopped here.
 class _RequestSheet extends StatefulWidget {
-  const _RequestSheet({required this.hostelName, this.forStaff = false});
-  final String hostelName;
-  final bool forStaff;
+  const _RequestSheet({this.question});
+  final JoinQuestion? question;
 
   @override
   State<_RequestSheet> createState() => _RequestSheetState();
 }
 
 class _RequestSheetState extends State<_RequestSheet> {
+  /// `st_request_join` refuses a message over 300 characters. The answer has its own share.
+  static const _limit = 300;
+  static const _answerLimit = 60;
+
   final _message = TextEditingController();
+  final _typed = TextEditingController();
+  String? _picked;
 
   @override
   void dispose() {
     _message.dispose();
+    _typed.dispose();
     super.dispose();
+  }
+
+  void _send() {
+    final question = widget.question;
+    final answer = _picked ?? _typed.text.trim();
+    final note = _message.text.trim();
+    Navigator.of(context).pop([
+      if (question != null && answer.isNotEmpty) '${question.prefix}: $answer',
+      if (note.isNotEmpty) note,
+    ].join('. '));
   }
 
   @override
   Widget build(BuildContext context) {
+    final question = widget.question;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         Space.lg,
@@ -427,21 +455,34 @@ class _RequestSheetState extends State<_RequestSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (question != null && question.choices.isNotEmpty) ...[
+              GroupLabel(question.question),
+              ChoicePills<String>(
+                options: {for (final c in question.choices) c: c},
+                selected: _picked,
+                onSelected: (c) => setState(() => _picked = c),
+              ),
+              const SizedBox(height: Space.sm),
+            ] else if (question != null) ...[
+              TextField(
+                controller: _typed,
+                maxLength: _answerLimit,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: context.tr(question.question)),
+              ),
+              const SizedBox(height: Space.xs),
+            ],
             TextField(
               controller: _message,
-              maxLength: 300,
+              // Room for "Moving in: Not sure yet. " and its like in front.
+              maxLength: question == null ? _limit : _limit - _answerLimit - 20,
               minLines: 2,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Message (optional)',
-              ),
+              decoration: InputDecoration(labelText: context.tr('Message (optional)')),
             ),
             const SizedBox(height: Space.sm),
-            BusyFilledButton(
-              label: 'Send request',
-              onPressed: () => Navigator.of(context).pop(_message.text),
-            ),
+            BusyFilledButton(label: 'Send request', onPressed: _send),
           ],
         ),
       ),

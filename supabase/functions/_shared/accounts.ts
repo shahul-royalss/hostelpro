@@ -96,6 +96,17 @@ interface CreateAuthUserArgs {
   duplicateMessage?: string;
 }
 
+/**
+ * What this property is (a PG, rented homes, shops or a group), for the new account's metadata.
+ * The app picks its words from it, and search keeps to places of the same type. A wrong word is
+ * not worth refusing an account over, so a failed read falls back to a PG.
+ */
+async function workspaceCategory(hostelId?: string | null): Promise<string> {
+  if (!hostelId) return "pg_hostel";
+  const { data } = await serviceClient().from("hostels").select("workspace_category").eq("id", hostelId).maybeSingle();
+  return (data as { workspace_category?: string } | null)?.workspace_category ?? "pg_hostel";
+}
+
 async function createAuthUser(args: CreateAuthUserArgs): Promise<{ userId: string; password: string }> {
   const password = generatePassword();
   const { data, error } = await serviceClient().auth.admin.createUser({
@@ -115,7 +126,12 @@ async function createAuthUser(args: CreateAuthUserArgs): Promise<{ userId: strin
     email_confirm: true,
     phone_confirm: false,
     user_metadata: { full_name: args.fullName, phone: args.phone ?? null },
-    app_metadata: { role: args.role, hostel_id: args.hostelId ?? null, must_change_password: true },
+    app_metadata: {
+      role: args.role,
+      hostel_id: args.hostelId ?? null,
+      must_change_password: true,
+      workspace_category: await workspaceCategory(args.hostelId),
+    },
   });
   if (error || !data?.user) {
     const message = error?.message ?? "";

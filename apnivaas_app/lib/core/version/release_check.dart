@@ -175,5 +175,5 @@ final updateDismissalProvider =
 ///   flutter build apk --dart-define=INSTALL_PAGE_URL=https://…/install
 const installPageUrl = String.fromEnvironment(
   'INSTALL_PAGE_URL',
-  defaultValue: 'https://hostelpro-three.vercel.app/install',
+  defaultValue: 'https://apnivaas.vercel.app/install',
 );

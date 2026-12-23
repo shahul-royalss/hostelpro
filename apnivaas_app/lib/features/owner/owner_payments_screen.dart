@@ -38,8 +38,8 @@ import 'widgets/states.dart' show ErrorNote, whenAsync;
 /// screen and the dashboard's "still owing" count; a list of payments containing rows for
 /// people who paid nothing would answer neither question.
 ///
-/// Rent is handed over at the warden's desk — there is no in-app checkout in this version — so
-/// every row here was typed by a person, and the person is named on it.
+/// A row recorded at the desk names the person who took the money. Rent paid online was written by
+/// the server, so it has no person and says so.
 ///
 /// THE MONEY TAB. The shell draws the forest header above it ("Payments", and the PG); this is
 /// the list under it.
@@ -99,11 +99,7 @@ class OwnerPaymentsScreen extends ConsumerWidget {
                 child: EmptyState(
                   icon: ClayIcons.collectPayment,
                   title: 'No payments recorded yet',
-                  // Says where the money comes from, because on this build that is the whole
-                  // story: nobody can pay inside the app, so an empty list means the desk has
-                  // not taken anything yet.
-                  body: "Rent is paid at the warden's desk. Every payment a warden "
-                      'records appears here, newest first.',
+                  body: 'Rent recorded at the desk and rent paid online appear here, newest first.',
                 ),
               )
             : _PaymentRows(hostelId: hostelId, page: page),
@@ -180,7 +176,7 @@ class _PaymentRowsState extends ConsumerState<_PaymentRows> {
         const SectionHeader(title: 'Recent payments', size: SectionHeaderSize.card),
         const SizedBox(height: Space.xxs),
         Text(
-          "Rent handed over at the desk, newest first. Each row is one resident's month.",
+          "Newest first. Each row is one tenant's month.",
           style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: OwnerRhythm.headingGap),
@@ -213,7 +209,7 @@ class _PaymentCard extends StatelessWidget {
 
   final RecentPayment payment;
 
-  /// This resident's refunds for this month, from `public.payment_refunds`. Empty for very
+  /// This resident's refunds for this month, from `public.rent_refunds`. Empty for very
   /// nearly every row, and empty draws nothing.
   final List<RefundInfo> refunds;
 
@@ -325,15 +321,13 @@ class _PaymentCard extends StatelessWidget {
 
   /// Who took the money.
   ///
-  /// NULL IS SAID OUT LOUD rather than left blank. `recorded_by` is nullable, and its `users`
-  /// row can be deleted — an empty line where a person belongs reads as "nobody took this
-  /// money", which is a different and more alarming claim than "we no longer know who". The
-  /// wording covers both without asserting which: it does not say the account was deleted,
-  /// because a row written by a server process has no account to delete.
+  /// `recorded_by` is null only when the server posted an online payment. A recorder whose name is
+  /// missing is said out loud: an empty line would read as "nobody took this money".
   ///
   /// The role is appended when the server sent one: "Priya Nair (Warden)" and "Priya Nair
   /// (Owner)" are different answers to "who has been taking cash".
   static String _recorder(RecentPayment payment) {
+    if (payment.recordedBy == null) return 'Paid online';
     final name = payment.recordedByName?.trim();
     if (name == null || name.isEmpty) return 'No staff account on record';
     final role = payment.recordedByRole;

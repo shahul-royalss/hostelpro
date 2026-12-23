@@ -169,7 +169,7 @@ Build one-off styles with `ApnivaasType.outfit(size, lineHeight, weight, color)`
 
 ## 5. Clay icons
 
-There are 54 glossy 3D clay renders in `assets/clay/`. They total 585 KB as WebP with alpha
+There are 72 glossy 3D clay renders in `assets/clay/`. They total 865 KB as WebP with alpha
 (the source PNGs are 4.1 MB). Feature and nav icons are 192px, role art is 320px, and the
 brand mark is 256×186. `ClayIcons` names every file, and `ClayIcons.all` is checked against
 the folder by `test/clay_icons_test.dart`.

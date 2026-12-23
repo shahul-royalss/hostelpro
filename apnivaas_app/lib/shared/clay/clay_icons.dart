@@ -14,9 +14,10 @@ import '../../core/theme/tokens.dart';
 ///
 /// ── WHAT IS TRUE OF EVERY FILE HERE ───────────────────────────────────────────────────────
 ///
-///  * WebP with alpha. Converted from `design-3d/icons-v3` at quality 85: feature and nav icons
-///    at 192px (pixel-exact at 64dp on a 3x phone), role art at its native 320px, the brand mark
-///    at 256×186. The 54 files are ~585KB together, against 4.1MB as the source PNGs.
+///  * WebP with alpha. Converted from `design-3d/icons-v3` (and, for the property types and their
+///    roles, the two `-types-v5` sheets) at quality 85-90: feature and nav icons at 192px
+///    (pixel-exact at 64dp on a 3x phone), role art at its native 320px, the brand mark at
+///    256×186. The 72 files are ~860KB together.
 ///  * Never tinted. The lighting is baked in; a colour filter turns clay into mud. The one
 ///    exception is [ClayIcon.greyscale], for an unselected tab.
 ///  * Always seated on a surface — a well, a tile, a card, a Mist disc — never floating on the
@@ -78,6 +79,9 @@ abstract final class ClayIcons {
   /// A bill with a red arrow — an expense.
   static const expense = '$_dir/expense.webp';
 
+  /// A front door with a nameplate and keys — one flat or house to rent.
+  static const flat = '$_dir/flat.webp';
+
   /// A thali — food, the menu.
   static const food = '$_dir/food.webp';
 
@@ -101,6 +105,9 @@ abstract final class ClayIcons {
 
   /// A bag with a calendar — leave.
   static const leave = '$_dir/leave.webp';
+
+  /// A membership card with a gold star — a member who pays regularly.
+  static const memberCard = '$_dir/member-card.webp';
 
   /// A wallet with notes and coins — money.
   static const money = '$_dir/money.webp';
@@ -141,6 +148,9 @@ abstract final class ClayIcons {
   /// A gift box — referral.
   static const referral = '$_dir/referral.webp';
 
+  /// A rupee coin under a returning arrow — money sent back.
+  static const refund = '$_dir/refund.webp';
+
   /// An alarm clock with a coin — rent reminder.
   static const rentReminder = '$_dir/rent-reminder.webp';
 
@@ -150,11 +160,38 @@ abstract final class ClayIcons {
   /// A speech bubble with five stars — reviews.
   static const reviews = '$_dir/reviews.webp';
 
+  /// A caretaker with a spanner — staff at a landlord's building.
+  static const roleCaretaker = '$_dir/role-caretaker.webp';
+
+  /// Somebody carrying a moving box — a tenant of a flat or house.
+  static const roleFlatTenant = '$_dir/role-flat-tenant.webp';
+
+  /// Somebody holding up a phone with a tick — a helper who collects for an organiser.
+  static const roleHelper = '$_dir/role-helper.webp';
+
+  /// A landlord with a bunch of keys.
+  static const roleLandlord = '$_dir/role-landlord.webp';
+
   /// Role art, 320px: the manager.
   static const roleManager = '$_dir/role-manager.webp';
 
+  /// A member holding their card — somebody who pays an organiser.
+  static const roleMember = '$_dir/role-member.webp';
+
+  /// Somebody holding up a rupee coin — the organiser of a collection.
+  static const roleOrganiser = '$_dir/role-organiser.webp';
+
   /// Role art, 320px: the owner (the sign-in hero and the Owner persona).
   static const roleOwner = '$_dir/role-owner.webp';
+
+  /// Somebody holding a small shop — the owner who rents shops out.
+  static const roleShopOwner = '$_dir/role-shop-owner.webp';
+
+  /// Somebody with an ID badge and a clipboard — staff at a shop property.
+  static const roleShopStaff = '$_dir/role-shop-staff.webp';
+
+  /// A shopkeeper in an apron with groceries — the person who runs the shop.
+  static const roleShopkeeper = '$_dir/role-shopkeeper.webp';
 
   /// Role art, 320px: the tenant.
   static const roleTenant = '$_dir/role-tenant.webp';
@@ -165,11 +202,17 @@ abstract final class ClayIcons {
   /// A door with a key tag — rooms.
   static const rooms = '$_dir/rooms.webp';
 
+  /// A rupee coin branching to two homes — where each rent payment goes.
+  static const routePayment = '$_dir/route-payment.webp';
+
   /// A shield with a padlock — security.
   static const security = '$_dir/security.webp';
 
   /// Two cogs — settings.
   static const settings = '$_dir/settings.webp';
+
+  /// A closed shutter with a padlock — one shop to rent.
+  static const shopUnit = '$_dir/shop-unit.webp';
 
   /// A trophy — success, all done.
   static const success = '$_dir/success.webp';
@@ -182,6 +225,18 @@ abstract final class ClayIcons {
 
   /// Three people — the team, staff.
   static const team = '$_dir/team.webp';
+
+  /// A bunk bed — the PG and hostel kind of property.
+  static const typeHostel = '$_dir/type-hostel.webp';
+
+  /// A house and a block with keys — the landlord kind of property.
+  static const typeLandlord = '$_dir/type-landlord.webp';
+
+  /// A calendar with a turning coin — any other regular collection.
+  static const typeOther = '$_dir/type-other.webp';
+
+  /// An open shop — the shop rental kind of property.
+  static const typeShop = '$_dir/type-shop.webp';
 
   /// A visitor badge — visitors.
   static const visitor = '$_dir/visitor.webp';
@@ -210,6 +265,7 @@ abstract final class ClayIcons {
     discount,
     electricity,
     expense,
+    flat,
     food,
     gate,
     housekeeping,
@@ -218,6 +274,7 @@ abstract final class ClayIcons {
     lateFee,
     laundry,
     leave,
+    memberCard,
     money,
     moveIn,
     moveOut,
@@ -231,20 +288,36 @@ abstract final class ClayIcons {
     navPropertyOff,
     receipt,
     referral,
+    refund,
     rentReminder,
     reports,
     reviews,
+    roleCaretaker,
+    roleFlatTenant,
+    roleHelper,
+    roleLandlord,
     roleManager,
+    roleMember,
+    roleOrganiser,
     roleOwner,
+    roleShopOwner,
+    roleShopStaff,
+    roleShopkeeper,
     roleTenant,
     roleWarden,
     rooms,
+    routePayment,
     security,
     settings,
+    shopUnit,
     success,
     support,
     tasks,
     team,
+    typeHostel,
+    typeLandlord,
+    typeOther,
+    typeShop,
     visitor,
     water,
     wifi,
@@ -287,6 +360,7 @@ abstract final class ClayIcons {
     discount: Icons.percent_rounded,
     electricity: Icons.bolt_rounded,
     expense: Icons.trending_down_rounded,
+    flat: Icons.door_front_door_rounded,
     food: Icons.restaurant_rounded,
     gate: Icons.door_sliding_rounded,
     housekeeping: Icons.cleaning_services_rounded,
@@ -295,6 +369,7 @@ abstract final class ClayIcons {
     lateFee: Icons.hourglass_bottom_rounded,
     laundry: Icons.local_laundry_service_rounded,
     leave: Icons.luggage_rounded,
+    memberCard: Icons.card_membership_rounded,
     money: Icons.account_balance_wallet_rounded,
     moveIn: Icons.login_rounded,
     moveOut: Icons.logout_rounded,
@@ -308,20 +383,36 @@ abstract final class ClayIcons {
     navPropertyOff: Icons.apartment_outlined,
     receipt: Icons.receipt_rounded,
     referral: Icons.card_giftcard_rounded,
+    refund: Icons.currency_exchange_rounded,
     rentReminder: Icons.alarm_rounded,
     reports: Icons.pie_chart_rounded,
     reviews: Icons.reviews_rounded,
+    roleCaretaker: Icons.person_rounded,
+    roleFlatTenant: Icons.person_rounded,
+    roleHelper: Icons.person_rounded,
+    roleLandlord: Icons.person_rounded,
     roleManager: Icons.person_rounded,
+    roleMember: Icons.person_rounded,
+    roleOrganiser: Icons.person_rounded,
     roleOwner: Icons.person_rounded,
+    roleShopOwner: Icons.person_rounded,
+    roleShopStaff: Icons.person_rounded,
+    roleShopkeeper: Icons.person_rounded,
     roleTenant: Icons.person_rounded,
     roleWarden: Icons.person_rounded,
     rooms: Icons.meeting_room_rounded,
+    routePayment: Icons.alt_route_rounded,
     security: Icons.shield_rounded,
     settings: Icons.settings_rounded,
+    shopUnit: Icons.storefront_rounded,
     success: Icons.emoji_events_rounded,
     support: Icons.support_agent_rounded,
     tasks: Icons.checklist_rounded,
     team: Icons.groups_rounded,
+    typeHostel: Icons.bed_rounded,
+    typeLandlord: Icons.home_work_rounded,
+    typeOther: Icons.event_repeat_rounded,
+    typeShop: Icons.storefront_rounded,
     visitor: Icons.badge_outlined,
     water: Icons.water_drop_rounded,
     wifi: Icons.wifi_rounded,

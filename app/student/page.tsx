@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PayRentButton } from "@/components/payments/pay-rent-button";
 import { BadgeCheck, Bed, CalendarOff, Megaphone, MessageSquareWarning, Phone, ShieldQuestion, Wallet } from "lucide-react";
 import { MobilePage } from "@/components/shell/role-shells";
 import { HeroStat, heroAmount } from "@/components/dashboard/hero-stat";
@@ -65,28 +64,23 @@ export default async function StudentHomePage() {
             caption="Ask your warden to link your registration, and your room and fees will show up here."
           />
         ) : fee.remaining > 0 ? (
-          <>
-            <HeroStat
-              eyebrow={`Due for ${progress.name}`}
-              value={owed?.display}
-              icon={Wallet}
-              tone={progress.past ? "red" : "sand"}
-              verdict={
-                <Verdict verdict={progress.past ? "bad" : "unknown"}>
-                  {progress.past ? `Overdue — ${deadline.toLowerCase()}` : deadline}
-                </Verdict>
-              }
-              meter={fee.paid > 0 ? <Meter percent={paidShare} tone="sand" label={`${paidShare}% of this month's fee paid`} /> : undefined}
-              caption={
-                fee.paid > 0
-                  ? `${formatINR(fee.paid)} of ${formatINR(fee.due)} already paid — ${formatINR(fee.remaining)} to go`
-                  : `Monthly fee ${formatINR(fee.due)} · pay online below or at the warden's desk`
-              }
-            />
-            {/* The one primary action on this screen. Renders nothing when there
-                is nothing outstanding, and asks the server for the real figure. */}
-            <PayRentButton amountDue={fee.remaining} period={period} />
-          </>
+          <HeroStat
+            eyebrow={`Due for ${progress.name}`}
+            value={owed?.display}
+            icon={Wallet}
+            tone={progress.past ? "red" : "sand"}
+            verdict={
+              <Verdict verdict={progress.past ? "bad" : "unknown"}>
+                {progress.past ? `Overdue — ${deadline.toLowerCase()}` : deadline}
+              </Verdict>
+            }
+            meter={fee.paid > 0 ? <Meter percent={paidShare} tone="sand" label={`${paidShare}% of this month's fee paid`} /> : undefined}
+            caption={
+              fee.paid > 0
+                ? `${formatINR(fee.paid)} of ${formatINR(fee.due)} already paid — ${formatINR(fee.remaining)} to go`
+                : `Monthly fee ${formatINR(fee.due)}`
+            }
+          />
         ) : (
           <HeroStat
             eyebrow={`${progress.name} fee`}
@@ -105,6 +99,13 @@ export default async function StudentHomePage() {
         <section>
           <ListSectionHeader title="My stay" />
           <InsetList aria-label="My stay">
+            <InsetRow
+              href="/student/pay"
+              icon={Wallet}
+              tone="teal"
+              title="Pay rent"
+              subtitle="What you owe and what you paid online"
+            />
             <InsetRow
               href="/student/room"
               icon={Bed}

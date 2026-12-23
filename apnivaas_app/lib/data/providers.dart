@@ -8,7 +8,7 @@ import '../core/auth/session.dart';
 import '../core/perf/session_keep_alive.dart';
 import 'capture.dart';
 import 'models/models.dart';
-import 'repositories/checkout_repository.dart';
+import 'models/workspace_category.dart';
 import 'repositories/complaint_repository.dart';
 import 'repositories/dashboard_repository.dart';
 import 'repositories/fee_repository.dart';
@@ -87,12 +87,6 @@ final feeRepositoryProvider = Provider<FeeRepository>(
   (ref) => FeeRepository(ref.watch(supabaseClientProvider)),
 );
 
-/// Opens a Razorpay order for the signed-in resident's own rent. Takes no arguments
-/// anywhere in its chain — see CheckoutRepository on why that is the security property.
-final checkoutRepositoryProvider = Provider<CheckoutRepository>(
-  (ref) => CheckoutRepository(ref.watch(supabaseClientProvider)),
-);
-
 final complaintRepositoryProvider = Provider<ComplaintRepository>(
   (ref) => ComplaintRepository(ref.watch(supabaseClientProvider)),
 );
@@ -152,12 +146,7 @@ final staffHostelAccessProvider = Provider<StaffHostelAccess>(
 ///
 /// TYPED BY THE INTERFACE, not by the class, unlike every other repository here — and pointed
 /// at the same [FeeRepository] instance the reads use, so there is one object and one client.
-/// CASH AT THE DESK IS NOW ONE OF TWO WAYS MONEY REACHES THE LEDGER. The other is
-/// `razorpay-webhook`, which credits the resident server-to-server after an in-app checkout and
-/// never passes through this app at all. These two writes remain the only ones a PERSON makes,
-/// and their interesting states are all refusals from Postgres (a resident who has checked out,
-/// a month with nothing to correct, a figure above the schema's ceiling). Holding those down in
-/// `flutter test` needs a fake in this slot. See RentDesk.
+/// Only manual rent entries use this interface.
 final feeDeskProvider = Provider<RentDesk>((ref) => ref.watch(feeRepositoryProvider));
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -175,6 +164,11 @@ final feeDeskProvider = Provider<RentDesk>((ref) => ref.watch(feeRepositoryProvi
 final currentHostelIdProvider = Provider<String?>((ref) {
   return ref.watch(sessionProvider)?.hostelId;
 });
+
+/// What this person signed up to manage — a PG, rented homes, shops or a group — and with it
+/// every word a screen uses for the people and the units in it.
+final workspaceProvider = Provider<WorkspaceCategory>((ref) => WorkspaceCategory.parse(
+    ref.watch(sessionProvider.select((s) => s?.workspaceCategory))));
 
 /// The current month as 'YYYY-MM' — the key every fee query is written against.
 ///
@@ -469,12 +463,12 @@ class FeeLedgerNotifier extends PagedNotifier<FeeLedgerRow> {
 }
 
 /// Refunds against ONE RESIDENT, indexed by the month they belong to.
-/// Reads public.payment_refunds.
+/// Reads public.rent_refunds.
 ///
 /// ═══ WHY A SECOND READ AT ALL ═══
 /// A refund is a child row of `payment_intents`, not a column on `fee_payments`, because a
 /// month can be refunded more than once and a running-total column cannot be made idempotent
-/// against a webhook Razorpay may deliver twice. So the fee rows and the refunds arrive
+/// against a duplicated webhook. So the fee rows and the refunds arrive
 /// separately and a [RefundIndex] puts them back together — see models/refund.dart.
 ///
 /// ═══ IT MAY FAIL, AND NOTHING BREAKS WHEN IT DOES ═══
@@ -495,7 +489,7 @@ final studentRefundsProvider =
   return RefundIndex.of(await ref.watch(feeRepositoryProvider).refundsForStudent(studentId));
 });
 
-/// Refunds against ONE HOSTEL, indexed by (resident, month). Reads public.payment_refunds.
+/// Refunds against ONE HOSTEL, indexed by (resident, month). Reads public.rent_refunds.
 ///
 /// [StatsQuery.periodMonth] narrows it: the warden's collections list is a month at a time and
 /// passes one, the owner's "who paid" walks backwards through months as it pages and passes

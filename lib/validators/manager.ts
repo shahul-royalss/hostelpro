@@ -64,7 +64,10 @@ export const menuCellSchema = z.object({
   meal: z.enum(MEALS as [string, ...string[]]),
   items: z.string().max(400, "Keep each cell under 400 characters."),
 });
-export const menuSchema = z.array(menuCellSchema).min(1).max(DAYS_OF_WEEK.length * MEALS.length);
+/** The length is checked before the cells: Zod 3 records an issue for every bad cell, however many there are. */
+export const menuSchema = z
+  .custom<unknown>((v) => Array.isArray(v) && v.length <= DAYS_OF_WEEK.length * MEALS.length)
+  .pipe(z.array(menuCellSchema).min(1));
 export type MenuCellInput = z.infer<typeof menuCellSchema>;
 
 export const exportSchema = z.object({

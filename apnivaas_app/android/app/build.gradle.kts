@@ -227,6 +227,7 @@ flutter {
 }
 
 dependencies {
+    implementation("com.truecaller.android.sdk:truecaller-sdk:3.2.1")
     // The backport that isCoreLibraryDesugaringEnabled above rewrites java.time calls against.
     // Pinned, not ranged: a floating version here is a build that can break on a machine that
     // has never seen this project, on a day nobody touched it.

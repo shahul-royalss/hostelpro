@@ -142,7 +142,7 @@ function mfaRequiredRoles(): UserRole[] {
  * Decoded through TextDecoder rather than atob() alone, because atob yields latin1 and a
  * multi-byte character anywhere in the payload would corrupt the JSON.
  */
-function verifiedClaims(jwt: string): Record<string, unknown> | null {
+export function verifiedClaims(jwt: string): Record<string, unknown> | null {
   const payload = jwt.split(".")[1];
   if (!payload) return null;
   try {
@@ -296,7 +296,7 @@ async function requireAssurance(caller: Caller): Promise<void> {
   try {
     const { data, error } = await serviceClient().auth.admin.mfa.listFactors({ userId: caller.id });
     if (error) throw error;
-    hasVerifiedFactor = (data?.factors ?? []).some((f) => f.status === "verified");
+    hasVerifiedFactor = (data?.factors ?? []).some((f: { status: string }) => f.status === "verified");
   } catch (e) {
     // Fail CLOSED. We know the caller is privileged and has not presented a code; what we
     // cannot determine is whether they own a factor at all. Refusing a privileged write on an

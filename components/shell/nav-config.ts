@@ -28,6 +28,7 @@ export const NAV: Record<UserRole, NavItem[]> = {
     { href: "/owner/staff", label: "Staff", icon: Contact },
     { href: "/owner/students", label: "Students", icon: Users },
     { href: "/owner/finance", label: "Finance", icon: Wallet },
+    { href: "/owner/plan", label: "Plan", icon: CreditCard },
   ],
   manager: [
     { href: "/manager", label: "Dashboard", icon: LayoutDashboard, exact: true },

@@ -14,8 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/signup.dart';
+import '../../../data/providers.dart' show workspaceProvider;
 import '../../../data/repositories/signup_repository.dart';
 import '../../../shared/clay/clay.dart';
 import '../../auth/auth_scaffold.dart';
@@ -52,7 +54,7 @@ const _bedLabels = <String, String>{
 class BookDemoScreen extends ConsumerStatefulWidget {
   const BookDemoScreen({super.key, this.onDone, this.pgName, this.city, this.clock});
 
-  /// Called after booking or skipping. Null: the screen pops itself (the More entry).
+  /// Called after booking or skipping. Null: the screen pops itself (the plan page's button).
   final VoidCallback? onDone;
   final String? pgName;
   final String? city;
@@ -60,7 +62,8 @@ class BookDemoScreen extends ConsumerStatefulWidget {
   /// Tests pin the clock.
   final DateTime Function()? clock;
 
-  static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const BookDemoScreen());
+  static Route<void> route({String? name}) =>
+      MaterialPageRoute<void>(builder: (_) => BookDemoScreen(pgName: name));
 
   @override
   ConsumerState<BookDemoScreen> createState() => _BookDemoScreenState();
@@ -116,7 +119,7 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
       _error = null;
       _fieldErrors = {
         if (_slot == null) 'slot_start': 'Pick a day and a time.',
-        if (_beds == null) 'bed_band': 'Choose how many beds your PG has.',
+        if (_beds == null) 'bed_band': 'Choose how many.',
       };
     });
     if (!(_form.currentState?.validate() ?? false) || _fieldErrors.isNotEmpty) return;
@@ -154,6 +157,7 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final category = ref.watch(workspaceProvider);
     if (_booked) {
       final when = DateFormat('EEE d MMM, h:mm a').format(_slot!);
       return SignupPage(
@@ -163,11 +167,12 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
           const SizedBox(height: Space.lg),
           AuthHeading(
             title: 'Demo booked',
-            message: 'We will call you on ${_phone.text.trim()} on $when. '
-                'You can cancel any time.',
+            message: context.tr(
+                'We will call you on {phone} on {when}. You can cancel any time.',
+                {'phone': _phone.text.trim(), 'when': when}),
           ),
           const SizedBox(height: Space.xl),
-          BusyFilledButton(label: 'Go to my PG', onPressed: _finish),
+          BusyFilledButton(label: 'Done', onPressed: _finish),
         ],
       );
     }
@@ -185,7 +190,7 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
         const SizedBox(height: Space.md),
         const AuthHeading(
           title: 'Book a free demo',
-          message: 'A free 20-minute video call. We set up your first PG with you.',
+          message: 'A free 20-minute video call. We set everything up with you.',
           icon: ClayIcons.calendar,
         ),
         GroupLabel('Pick a day', error: server('slot_start')),
@@ -219,7 +224,7 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
         ),
         const GroupLabel('Pick a time'),
         if (slots.isEmpty)
-          Text('No times left on this day. Pick another day.', style: t.textTheme.bodyMedium)
+          Text(context.tr('No times left on this day. Pick another day.'), style: t.textTheme.bodyMedium)
         else
           ChoicePills<DateTime>(
             options: {for (final s in slots) s: DateFormat('h:mm a').format(s)},
@@ -237,10 +242,10 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
                 controller: _name,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Your name'),
+                decoration: InputDecoration(labelText: context.tr('Your name')),
                 validator: (v) =>
                     server('name') ??
-                    ((v ?? '').trim().length < 2 ? 'Enter your name (2 to 80 characters).' : null),
+                    ((v ?? '').trim().length < 2 ? context.tr('Enter your name (2 to 80 characters).') : null),
               ),
               gap(),
               TextFormField(
@@ -248,21 +253,21 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
                 enabled: !_busy,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
-                decoration: const InputDecoration(labelText: 'Mobile number'),
+                decoration: InputDecoration(labelText: context.tr('Mobile number')),
                 validator: (v) =>
                     server('phone') ??
-                    (looksLikeIndianMobile(v ?? '') ? null : 'Enter a valid 10-digit mobile number.'),
+                    (looksLikeIndianMobile(v ?? '') ? null : context.tr('Enter a valid 10-digit mobile number.')),
               ),
               gap(),
               TextFormField(
                 controller: _pg,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'PG name'),
+                decoration: InputDecoration(labelText: context.tr(category.nameLabel)),
                 validator: (v) =>
                     server('pg_name') ??
                     ((v ?? '').trim().length < 2
-                        ? 'Enter the PG name (2 to 120 characters).'
+                        ? context.tr('Enter a name (2 to 120 characters).')
                         : null),
               ),
               gap(),
@@ -270,15 +275,15 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
                 controller: _city,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'City'),
+                decoration: InputDecoration(labelText: context.tr('City')),
                 validator: (v) =>
                     server('city') ??
-                    ((v ?? '').trim().length < 2 ? 'Enter the city (2 to 80 characters).' : null),
+                    ((v ?? '').trim().length < 2 ? context.tr('Enter the city (2 to 80 characters).') : null),
               ),
             ],
           ),
         ),
-        GroupLabel('Beds in your PG', error: server('bed_band')),
+        GroupLabel(category.isPg ? 'Beds in your PG' : 'How many do you manage?', error: server('bed_band')),
         ChoicePills<String>(
           options: {for (final b in demoBedBands) b: _bedLabels[b] ?? b},
           selected: _beds,
@@ -293,7 +298,7 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
         BusyFilledButton(
           label: _slot == null
               ? 'Book my free demo'
-              : 'Book for ${DateFormat('EEE d MMM, h:mm a').format(_slot!)}',
+              : context.tr('Book for {when}', {'when': DateFormat('EEE d MMM, h:mm a').format(_slot!)}),
           busy: _busy,
           onPressed: _busy ? null : _submit,
         ),
@@ -301,12 +306,11 @@ class _BookDemoScreenState extends ConsumerState<BookDemoScreen> {
         Center(
           child: TextButton(
             onPressed: _busy ? null : _finish,
-            child: Text(widget.onDone != null ? 'Skip for now' : 'Not now'),
+            child: Text(context.tr(widget.onDone != null ? 'Skip for now' : 'Not now')),
           ),
         ),
         Text(
-          "We call you on this number at the time you pick. It's free, and you can cancel any "
-          'time.',
+          context.tr('We call you on this number at the time you pick.'),
           textAlign: TextAlign.center,
           style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),

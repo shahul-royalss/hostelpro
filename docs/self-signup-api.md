@@ -1,5 +1,8 @@
 # Self sign-up, onboarding, join requests and plans: API contract (2026-10-25)
 
+> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
+
 The app builds the 1.3.0 sign-up round from this file and `docs/self-signup-onboarding-spec.md`, and from nothing else.
 The server side is `db/migrations/2026-10-25-self-signup-onboarding.sql` (RPCs, tables, storage) and the Edge Functions
 `mobile-auth`, `subscription-order`, `owner-staff-account` and `razorpay-webhook`.

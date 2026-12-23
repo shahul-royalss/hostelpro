@@ -273,7 +273,7 @@ void main() {
       expect(find.text('Received so far'), findsOneWidget);
 
       // ONE WAY TO PAY (owner, 2026-10-31): the "pay cash at the desk" panel and the second
-      // "Pay with UPI app" button are gone; PayNowButton chooses the owner's UPI or Razorpay.
+      // "Pay with UPI app" button are gone.
       expect(find.text('Or pay cash at the desk'), findsNothing);
       expect(find.textContaining('Hand ₹6,200 to'), findsNothing);
       expect(find.text('Pay with UPI app'), findsNothing);

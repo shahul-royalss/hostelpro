@@ -1,6 +1,6 @@
 # Incident response — Apnivaas
 
-**Scope:** the production deployment at https://hostelpro-three.vercel.app, the Supabase project
+**Scope:** the production deployment at https://apnivaas.vercel.app, the Supabase project
 `nimxvgzscbanhtvgnjll` (Postgres + Auth + Storage), and the source repository.
 
 Companion documents: [`../SECURITY.md`](../SECURITY.md) (findings + sign-off),
@@ -262,7 +262,7 @@ when the rate limiter cannot reach the database.**
    deployment. Between steps 1 and 3, sign-in, account creation, uploads, rate limiting and audit
    writes are all broken.
 4. Update your local `.env.local`. Do not print, echo or commit it.
-5. Verify: `curl -s https://hostelpro-three.vercel.app/api/health` → `{"ok":true,"supabase":true,…}`,
+5. Verify: `curl -s https://apnivaas.vercel.app/api/health` → `{"ok":true,"supabase":true,…}`,
    then sign in as one account of each role, then `node scripts/_qa-prod-authz.mjs`.
 6. Confirm no copy of the old key survives: `node scripts/security-scan.mjs` (working tree **and**
    full git history).

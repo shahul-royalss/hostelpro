@@ -21,12 +21,6 @@ import 'package:mobile/features/payments/receipt_printer.dart';
 /// amount the warden just typed. A receipt built from the form's number would disagree with the
 /// resident's own rent screen; one built from the returned row cannot.
 ///
-/// WHAT USED TO BE HERE. Half this file tested `Receipt.forSettledIntent` — the online receipt,
-/// guarded on `payment_intents.credited_at` so Razorpay's success callback could never print
-/// one on its own. Online payment is out of v1 and that factory is gone with the checkout, so
-/// the paper, printer and share tests were re-based on the desk receipt: they were never about
-/// the channel, only about the machine that draws it.
-///
 /// Nothing here touches a network or a device.
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -147,27 +141,18 @@ void main() {
       expect(part!.paidAt, DateTime.parse('2026-08-24'));
     });
 
-    test('a receipt for money paid inside the app exists only for a captured Cashfree payment', () {
-      // 2026-11-04: online payment returned with Cashfree, and so did its receipt. It is built
-      // only from a rent_payments row the server marked SUCCESS (the screens pass those alone),
-      // it is stamped as paid online, and an amount of nothing is refused like a desk row.
+    test('a month the server posted is stamped as paid online', () {
       expect(ReceiptChannel.values, [ReceiptChannel.desk, ReceiptChannel.online]);
       expect(_deskReceipt.channel, ReceiptChannel.desk);
       expect(_deskReceipt.metaText, contains('PAID AT THE OFFICE'));
-      final online = Receipt.forOnlinePayment(
-        receiptNo: 'APV-2611-ABCDEF12',
-        amount: 5000,
-        periodMonth: '2026-11',
-        paidAt: DateTime(2026, 11, 4),
-        paymentId: '777',
-      )!;
+      final online = Receipt.forFeePayment(FeePayment.fromJson({
+        'id': _feeRowId, 'hostel_id': _hostelId, 'student_id': _studentId, 'period_month': '2026-12',
+        'amount_due': 5000, 'amount_paid': 5000, 'status': 'paid', 'paid_on': '2026-12-05', 'mode': 'upi',
+        'notes': 'Paid online · PayU 403993715', 'recorded_by': null,
+        'created_at': '2026-12-05T09:15:00Z', 'updated_at': '2026-12-05T09:15:00Z',
+      }))!;
       expect(online.channel, ReceiptChannel.online);
-      expect(online.metaText, contains('PAID ONLINE · CASHFREE'));
-      expect(online.reference, 'APV-2611-ABCDEF12');
-      expect(
-        Receipt.forOnlinePayment(receiptNo: 'x', amount: 0, periodMonth: '2026-11', paidAt: DateTime(2026, 11, 4), paymentId: '1'),
-        isNull,
-      );
+      expect(online.metaText, contains('PAID ONLINE'));
     });
   });
 

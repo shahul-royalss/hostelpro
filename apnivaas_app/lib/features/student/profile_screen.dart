@@ -21,14 +21,12 @@ import '../../data/models/stay.dart';
 import '../../data/models/pg_profile.dart' show MyReview;
 import '../../data/repositories/pg_profile_repository.dart' show myReviewProvider;
 import '../../data/repositories/stay_repository.dart';
-import 'pg/pg_profile_page.dart';
 import 'pg/review_screen.dart';
 import 'stay_screens.dart';
 import 'student_providers.dart';
 import 'widgets/common.dart';
 import 'widgets/format.dart';
 import 'widgets/rent.dart';
-import '../payments/cashfree/cashfree_pay_screen.dart' show RentPaymentHistoryScreen;
 
 /// Everything the hostel holds about this resident, and who to call about it.
 ///
@@ -60,7 +58,10 @@ class _Profile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context);
     final rent = ref.watch(myRentThisMonthProvider);
-    final roommates = ref.watch(roommatesProvider);
+    final category = ref.watch(workspaceProvider);
+    final review = ref.watch(myReviewProvider).value;
+    // Asked for once somebody has lived here a week: stars from the first evening help nobody.
+    final settled = DateTime.now().difference(me.dateOfJoining).inDays >= 7;
 
     return RefreshIndicator(
       onRefresh: () {
@@ -74,7 +75,7 @@ class _Profile extends ConsumerWidget {
           _Identity(me: me),
 
           const SizedBox(height: Space.xl),
-          const SectionHeader(title: 'Your room'),
+          SectionHeader(title: category.myUnit),
           const SizedBox(height: Space.sm),
           AsyncSection<FeeLedgerRow?>(
             value: rent,
@@ -90,18 +91,21 @@ class _Profile extends ConsumerWidget {
               roomNumber: row?.roomNumber,
               bedNumber: row?.bedNumber,
               hero: true,
+              category: category,
             ),
           ),
 
-          const SizedBox(height: Space.md),
-          AsyncSection<List<Roommate>>(
-            value: roommates,
-            onRetry: () => ref.invalidate(roommatesProvider),
-            // Sized like the list it becomes, so "still fetching your roommates" does not look
-            // like the one-line "No roommates listed" that means the opposite.
-            loading: const SkeletonCard(lines: 2),
-            builder: (mates) => _Roommates(mates: mates),
-          ),
+          if (category.isPg) ...[
+            const SizedBox(height: Space.md),
+            AsyncSection<List<Roommate>>(
+              value: ref.watch(roommatesProvider),
+              onRetry: () => ref.invalidate(roommatesProvider),
+              // Sized like the list it becomes, so "still fetching your roommates" does not look
+              // like the one-line "No roommates listed" that means the opposite.
+              loading: const SkeletonCard(lines: 2),
+              builder: (mates) => _Roommates(mates: mates),
+            ),
+          ],
 
           const SizedBox(height: Space.xl),
           const SectionHeader(title: 'My details'),
@@ -117,8 +121,10 @@ class _Profile extends ConsumerWidget {
                   ('Email', me.email),
                   ('Joined', dayLabel(me.dateOfJoining)),
                   ('Agreed rent', '${rupees(me.monthlyFee)} per month'),
-                  ('Guardian', me.guardianName),
-                  ('Guardian phone', me.guardianPhone),
+                  if (category.isPg) ...[
+                    ('Guardian', me.guardianName),
+                    ('Guardian phone', me.guardianPhone),
+                  ],
                   ('Address', me.permanentAddress),
                   ('ID proof', me.idProofType),
                 ].indexed) ...[
@@ -131,45 +137,35 @@ class _Profile extends ConsumerWidget {
 
           const SizedBox(height: Space.xl),
           // Round 3: the stay from check-in (R2) and the check-out request (R6).
-          const SectionHeader(title: 'Your stay'),
+          SectionHeader(title: category.isHome ? 'Your stay' : 'Your history'),
           const SizedBox(height: Space.sm),
           ListGroup(
             children: [
               _AccountRow(
-                art: ClayIcons.money,
-                label: 'Online payments',
-                caption: 'Rent you paid in the app, with receipts.',
-                onTap: () => Navigator.of(context).push(RentPaymentHistoryScreen.route()),
-              ),
-              _AccountRow(
                 art: ClayIcons.calendar,
                 label: 'Timeline',
-                caption: 'Check-in, rooms, rent, payments and requests, from your first day.',
+                caption: 'Rent, payments and requests, from your first day.',
                 onTap: () => Navigator.of(context).push(TimelineScreen.route()),
               ),
               _AccountRow(
                 art: ClayIcons.moveOut,
-                label: 'Request check-out',
+                label: category.isPg ? 'Request check-out' : 'Request to leave',
                 caption: _checkoutCaption(ref.watch(myCheckoutRequestProvider).value),
                 onTap: () => Navigator.of(context).push(CheckoutScreen.route()),
               ),
-              _AccountRow(
-                art: ClayIcons.reviews,
-                label: 'Rate your PG',
-                caption: _reviewCaption(ref.watch(myReviewProvider).value),
-                onTap: () => Navigator.of(context).push(ReviewScreen.route(me.hostelId)),
-              ),
-              _AccountRow(
-                art: ClayIcons.rooms,
-                label: 'Your PG\'s page',
-                caption: 'Photos, amenities and reviews, as people looking for a PG see them.',
-                onTap: () => Navigator.of(context).push(PgProfilePage.route(me.hostelId)),
-              ),
-              // Round 6: other PGs too — to look at; moving needs a check-out first.
+              // The page of the place itself is one tap further, on the review screen.
+              if (settled || review != null)
+                _AccountRow(
+                  art: ClayIcons.reviews,
+                  label: category.isPg ? 'Rate your PG' : 'Leave a review',
+                  caption: _reviewCaption(review),
+                  onTap: () => Navigator.of(context).push(ReviewScreen.route(me.hostelId)),
+                ),
+              // Round 6: other places too — to look at; moving needs a check-out first.
               _AccountRow(
                 art: ClayIcons.gate,
-                label: 'Find a PG',
-                caption: 'Search other PGs on Apnivaas: photos, reviews, beds and the map.',
+                label: category.browseLabel,
+                caption: 'Photos, reviews and the map. Only to look, while you are here.',
                 onTap: () => Navigator.of(context).push(FindPgScreen.browseRoute()),
               ),
             ],
@@ -229,10 +225,12 @@ class _Profile extends ConsumerWidget {
           ),
 
           const SizedBox(height: Space.lg),
-          const InfoNote(
+          InfoNote(
             icon: Icons.lock_outline_rounded,
-            message: 'Only you, your warden and the hostel owner can see your details. '
-                'Other residents see your name, phone number and bed — nothing else.',
+            message: category.isPg
+                ? 'Only you, your warden and the hostel owner can see your details. '
+                    'Other residents see your name, phone number and bed — nothing else.'
+                : 'Only you and the people who run it can see your details.',
           ),
         ],
       ),
@@ -241,13 +239,13 @@ class _Profile extends ConsumerWidget {
 }
 
 String _reviewCaption(MyReview? r) => r == null
-    ? 'Stars and a few words, to help people choosing a PG.'
+    ? 'Stars and a few words, to help the next person choose.'
     : 'You gave ${r.rating == 1 ? '1 star' : '${r.rating} stars'} · tap to update';
 
 String _checkoutCaption(CheckoutRequest? r) => switch (r?.status) {
       CheckoutStatus.pending => 'Requested for ${dayLabel(r!.preferredDate)} · waiting for the warden',
       CheckoutStatus.accepted => 'Accepted · ${dayLabel(r!.checkoutDate ?? r.preferredDate)}',
-      _ => 'Tell your warden when you plan to leave.',
+      _ => 'Say when you plan to leave, and get the answer here.',
     };
 
 /// The name at the top, with the one status that changes how a resident is treated.

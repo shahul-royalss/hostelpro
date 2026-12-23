@@ -160,6 +160,9 @@ class SaSubscriptionControls extends ConsumerWidget {
           destructive: true,
           onPressed: () => _setStatus(context, hostel, HostelStatus.suspended),
         ),
+      _ControlButton(label: 'Grant subscription access', icon: Icons.event_available_rounded,
+        action: SaHostelAction.grantAccess, inFlight: inFlight,
+        onPressed: () => _grantAccess(context, hostel)),
       if (hasCurrentPlan)
         _ControlButton(
           label: 'Cancel plan',
@@ -326,6 +329,24 @@ Future<void> _setStatus(BuildContext context, SaHostelRow hostel, HostelStatus t
   });
 }
 
+Future<void> _grantAccess(BuildContext context, SaHostelRow hostel) async {
+  final today = DateUtils.dateOnly(DateTime.now());
+  final previous = hostel.subEnd;
+  final start = previous != null && previous.isAfter(today) ? previous : today;
+  final first = DateTime(start.year, start.month, start.day + 1);
+  final end = await showDatePicker(context: context, helpText: 'Grant access through',
+    firstDate: first, initialDate: DateTime(start.year, start.month + 1, start.day),
+    lastDate: DateTime(first.year + 10, 12, 31));
+  if (end == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final granted = await showDialog<String>(context: context, builder: (_) => _WorkingDialog<String>(
+    hostelId: hostel.hostelId, title: 'Grant subscription access?',
+    body: ['${hostel.hostelName} will have a subscription through ${dateLabel(end)} at no charge.',
+      if (hostel.hostelStatus == HostelStatus.suspended) 'Reactivate this workspace separately to allow changes.'],
+    confirmLabel: 'Grant access', run: (actions) => actions.grantAccess(end)));
+  if (granted != null) messenger?.showSnackBar(SnackBar(content: Text('Subscription granted through ${dateLabel(end)}.')));
+}
+
 Future<void> _cancelPlan(BuildContext context, SaHostelRow hostel) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final ends = hostel.subEnd == null ? '' : ', not on ${dateLabel(hostel.subEnd!)}';
@@ -399,7 +420,7 @@ void _announce(ScaffoldMessengerState? messenger, String text) {
 
 /// A confirmation that runs its own action and stays open until it has landed.
 ///
-/// The same shape as the payout dialog on this screen: busy on the confirm button, the failure
+/// Show progress on the confirm button and the failure
 /// in the dialog under the words that described the action, and no way out while the request
 /// is on the wire — the back gesture and the barrier both go through [PopScope].
 class _WorkingDialog<T> extends ConsumerStatefulWidget {

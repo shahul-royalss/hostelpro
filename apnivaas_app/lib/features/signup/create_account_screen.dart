@@ -25,6 +25,7 @@ import '../auth/social_buttons.dart';
 import '../common/form_parts.dart';
 import '../legal/legal_screen.dart';
 import 'persona_store.dart';
+import '../../data/models/workspace_category.dart';
 import 'signup_widgets.dart';
 import '../../core/i18n/i18n.dart';
 
@@ -35,7 +36,8 @@ bool looksLikeEmail(String raw) =>
     RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(raw.trim());
 
 class CreateAccountScreen extends ConsumerStatefulWidget {
-  const CreateAccountScreen({super.key});
+  const CreateAccountScreen({super.key, this.category = WorkspaceCategory.pgHostel});
+  final WorkspaceCategory category;
 
   @override
   ConsumerState<CreateAccountScreen> createState() => _CreateAccountScreenState();
@@ -69,7 +71,10 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     super.dispose();
   }
 
-  String? _server(String key) => _serverErrors[key];
+  String? _server(String key) {
+    final message = _serverErrors[key];
+    return message == null ? null : context.tr(message);
+  }
 
   Future<void> _submit(SignupPersona persona) async {
     if (_busy != null) return;
@@ -83,6 +88,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     final personas = ref.read(pendingPersonaProvider.notifier);
     final attempt = await ref.read(authControllerProvider.notifier).signUpWithPassword(
           persona: persona,
+          category: widget.category.wire,
           fullName: _name.text,
           phone: _phone.text,
           email: _email.text,
@@ -109,9 +115,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     final auth = ref.read(authControllerProvider.notifier);
     final personas = ref.read(pendingPersonaProvider.notifier);
     final attempt = switch (provider) {
-      _Busy.facebook => await auth.continueWithFacebook(persona: persona),
-      _Busy.truecaller => await auth.continueWithTruecaller(persona: persona),
-      _ => await auth.continueWithGoogle(persona: persona),
+      _Busy.facebook => await auth.continueWithFacebook(persona: persona, category: widget.category.wire),
+      _Busy.truecaller => await auth.continueWithTruecaller(persona: persona, category: widget.category.wire),
+      _ => await auth.continueWithGoogle(persona: persona, category: widget.category.wire),
     };
     if (attempt.signedIn) personas.clear();
     if (!mounted) return;
@@ -133,27 +139,20 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     if (persona == null) {
       // Reached without a pick (a stale link, or the hint was cleared): the pick comes first.
       return SignupPage(
-        onBack: () => context.go(startRoute),
+        onBack: () => context.go('$roleRoute?category=${widget.category.wire}'),
         children: [
           const SizedBox(height: Space.xl),
           const AuthHeading(
             title: 'Create your account',
-            message: 'First, tell us whether you run a PG, stay in one or work at one.',
+            message: 'First, tell us who you are.',
           ),
           const SizedBox(height: Space.lg),
-          BusyFilledButton(label: 'Choose who you are', onPressed: () => context.go(startRoute)),
+          BusyFilledButton(label: 'Choose who you are', onPressed: () => context.go('$roleRoute?category=${widget.category.wire}')),
         ],
       );
     }
 
-    final (message, art) = switch (persona) {
-      SignupPersona.owner => ('You are signing up as an owner.', ClayIcons.roleOwner),
-      SignupPersona.tenant => ('You are signing up as a tenant.', ClayIcons.roleTenant),
-      SignupPersona.staff => (
-          'You are signing up as staff. Next, you ask a PG to add you.',
-          ClayIcons.roleWarden,
-        ),
-    };
+    final role = widget.category.role(persona);
     final providers = <SocialCircleButton>[
       if (google.isAvailable)
         SocialCircleButton(
@@ -177,17 +176,25 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     Widget gap() => const SizedBox(height: Space.sm);
 
     return SignupPage(
-      onBack: busy ? null : () => context.go(startRoute),
+      onBack: busy ? null : () => context.go('$roleRoute?category=${widget.category.wire}'),
       footer: const _Terms(),
       children: [
         const SizedBox(height: Space.md),
-        const StepIndicator(step: 3),
+        const StepIndicator(step: 4),
         const SizedBox(height: Space.md),
-        AuthHeading(title: 'Create your account', message: message, icon: art),
+        AuthHeading(
+          title: 'Create your account',
+          message: '${context.tr(widget.category.label)} · ${context.tr(role.title)}',
+          icon: role.icon,
+        ),
+        if (persona == SignupPersona.staff) ...[
+          const SizedBox(height: Space.sm),
+          const InfoNote(message: 'Next, you find your workplace and ask the owner to add you.'),
+        ],
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
-            onPressed: busy ? null : () => context.go(startRoute),
+            onPressed: busy ? null : () => context.go('$roleRoute?category=${widget.category.wire}'),
             child: Text(context.tr('Not you? Change')),
           ),
         ),
@@ -207,7 +214,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 validator: (v) {
                   final n = (v ?? '').trim().length;
                   return _server('fullName') ??
-                      (n < 2 || n > 80 ? 'Enter a name between 2 and 80 characters.' : null);
+                      (n < 2 || n > 80
+                          ? context.tr('Enter a name between 2 and 80 characters.')
+                          : null);
                 },
               ),
               gap(),
@@ -224,7 +233,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                     _server('phone') ??
                     (looksLikeIndianMobile(v ?? '')
                         ? null
-                        : 'Enter a valid 10-digit mobile number.'),
+                        : context.tr('Enter a valid 10-digit mobile number.')),
               ),
               gap(),
               TextFormField(
@@ -238,7 +247,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 decoration: InputDecoration(labelText: context.tr('Email')),
                 validator: (v) =>
                     _server('email') ??
-                    (looksLikeEmail(v ?? '') ? null : 'Enter a valid email address'),
+                    (looksLikeEmail(v ?? '') ? null : context.tr('Enter a valid email address')),
               ),
               gap(),
               TextFormField(
@@ -251,7 +260,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 decoration: InputDecoration(
                   labelText: context.tr('Password'),
                   suffixIcon: IconButton(
-                    tooltip: _obscure ? 'Show password' : 'Hide password',
+                    tooltip: context.tr(_obscure ? 'Show password' : 'Hide password'),
                     icon: Icon(
                         _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     onPressed: () => setState(() => _obscure = !_obscure),
@@ -272,7 +281,8 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 textInputAction: TextInputAction.done,
                 autofillHints: null,
                 decoration: InputDecoration(labelText: context.tr('Confirm password')),
-                validator: (v) => v == _password.text ? null : "The two passwords don't match",
+                validator: (v) =>
+                    v == _password.text ? null : context.tr("The two passwords don't match"),
               ),
             ],
           ),

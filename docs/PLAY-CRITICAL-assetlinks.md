@@ -39,13 +39,13 @@ You cannot do this before uploading: the app signing key does not exist until Pl
 4. Commit, push, and let Vercel deploy. Confirm it is live:
 
 ```bash
-curl -s https://hostelpro-three.vercel.app/.well-known/assetlinks.json
+curl -s https://apnivaas.vercel.app/.well-known/assetlinks.json
 ```
 
 5. Verify Google agrees, using the *package name* and the *Play* fingerprint:
 
 ```bash
-curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://hostelpro-three.vercel.app&relation=delegate_permission/common.handle_all_urls"
+curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://apnivaas.vercel.app&relation=delegate_permission/common.handle_all_urls"
 ```
 
 6. Reinstall the app from Play (not the local APK) and confirm **no address bar**. That is the only

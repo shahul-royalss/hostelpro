@@ -14,7 +14,7 @@ import 'menu/manager_menu_screen.dart';
 import 'tasks/manager_tasks_screen.dart';
 import '../../shared/motion/tab_swap.dart';
 
-/// The manager's four tabs.
+/// The manager's four tabs — three where nobody is cooked for: the Menu belongs to a PG.
 ///
 /// AN IndexedStack, NOT A PageView OR A REBUILD PER TAB. Each screen keeps its scroll position,
 /// its filter chips and its loaded pages while the manager is on another one. Coming back from
@@ -91,7 +91,7 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
       // Expenses tab, default view: money out, all categories.
       _warm((id) => ref.read(managerExpensesProvider(ExpenseQuery(hostelId: id)).future)),
       // Menu tab: the whole week in one request.
-      _warm((id) => ref.read(weeklyMenuProvider(id).future)),
+      if (ref.read(workspaceProvider).isPg) _warm((id) => ref.read(weeklyMenuProvider(id).future)),
       // The "Money in" segment of the Expenses tab — not built until the segment is tapped,
       // so nothing else ever fetches it.
       _warm((id) => ref.read(managerRevenuesProvider(id).future)),
@@ -119,7 +119,8 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
     // CLAMPED, like the owner's, the student's and the super admin's sections already are. See
     // warden_shell.dart for what an out-of-range IndexedStack index costs: not an exception a
     // user can report, but a body that draws nothing under a tab bar that still works.
-    final index = ref.watch(managerTabProvider).clamp(0, _screens.length - 1);
+    final tabs = ref.watch(workspaceProvider).isPg ? _screens.length : _screens.length - 1;
+    final index = ref.watch(managerTabProvider).clamp(0, tabs - 1);
     final hostelId = ref.watch(currentHostelIdProvider);
     _visited.add(index);
 
@@ -142,7 +143,7 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
         child: IndexedStack(
           index: index,
           children: [
-            for (var i = 0; i < _screens.length; i++)
+            for (var i = 0; i < tabs; i++)
               _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
           ],
         ),
@@ -158,7 +159,7 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
           ClayNavDestination(icon: _art[0], label: 'Home'),
           ClayNavDestination(icon: _art[1], label: 'Expenses'),
           _tasksTab(load),
-          ClayNavDestination(icon: _art[3], label: 'Menu'),
+          if (tabs == _screens.length) ClayNavDestination(icon: _art[3], label: 'Menu'),
         ],
       ),
     );

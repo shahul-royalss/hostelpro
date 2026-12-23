@@ -25,15 +25,12 @@
 // the ratios; this file owns the identity.
 //
 // ═══ THE SHAPE THESE FIXTURES ARE COPIED FROM ═══
-// `public.payment_refunds`, as db/migrations/2026-09-02-payment-refunds.sql creates it and as
-// the live project now has it. A CHILD ROW PER REFUND, not a column: a month can be refunded
-// twice, and a running-total column cannot be made idempotent against a webhook Razorpay may
-// deliver more than once. Amounts are `amount_paise` (bigint). `status` is the three-value
-// lifecycle — only `processed` has moved money, and only `processed` reduced
-// `fee_payments.amount_paid` via rz_reverse_fee().
+// What `public.rent_refunds()` returns: one row per refund, not one column, because a month can be
+// refunded twice. Amounts are paise. Only a `processed` refund has moved money, and only that
+// status reduced `fee_payments.amount_paid`.
 //
 // That distinction is load-bearing all the way to the pixels: a `pending` refund has changed
-// NOTHING on either side, so wording it as money returned would send a resident to a bank
+// NOTHING on either side, so wording it as money returned would send a tenant to a bank
 // statement that disagrees with this app. Each surface below is checked for both.
 //
 // Nothing here touches a network.
@@ -67,7 +64,7 @@ const _contacts = HostelContacts(
   wardenPhone: '9000000002',
 );
 
-/// One public.payment_refunds row. ₹2,000 back — 200000 paise, as the column holds it.
+/// One public.rent_refunds row. ₹2,000 back — 200000 paise, as the column holds it.
 ///
 /// Deliberately a PARTIAL refund of a settled month: ₹8,500 was owed and received, ₹2,000 went
 /// back, ₹6,500 stands. That is the case the whole feature is for — the one where a single
@@ -78,8 +75,6 @@ Map<String, dynamic> _refundRow({
   int paise = 200000,
   String status = 'processed',
   String? processedAt = '2026-09-12T06:30:00.000Z',
-  String? reversedAt = '2026-09-12T06:30:04.000Z',
-  num? reversedAmount = 2000,
   String period = _period,
 }) =>
     <String, dynamic>{
@@ -88,20 +83,15 @@ Map<String, dynamic> _refundRow({
       'period_month': period,
       'amount_paise': paise,
       'status': status,
-      'razorpay_refund_id': 'rfnd_QxT7k2Lp9mA3Zc',
       'processed_at': processedAt,
-      'reversed_amount': reversedAmount,
-      'reversed_at': reversedAt,
       'created_at': '2026-09-12T06:29:00.000Z',
     };
 
-/// A refund instructed but not yet moved — Razorpay's `refund.created`.
+/// A refund instructed but not yet moved — asked for in PayU.
 Map<String, dynamic> _pendingRefundRow() => _refundRow(
       id: 'a7f2b913-05de-4c88-b6a1-2e94c07f5d31',
       status: 'pending',
       processedAt: null,
-      reversedAt: null,
-      reversedAmount: null,
     );
 
 RefundIndex _index(List<Map<String, dynamic>> rows) =>
@@ -303,9 +293,6 @@ void main() {
     test('paise become rupees, and nothing else is converted', () {
       final r = RefundInfo.fromJson(_refundRow(paise: 200000));
       expect(r.amount, 2000);
-      // The ledger figure the server subtracted is kept, and is NOT the display figure — it is
-      // null for the whole window between the money leaving and the reversal landing.
-      expect(r.reversedAmount, 2000);
     });
 
     test('a processed refund is money that has moved; a pending one is not', () {
@@ -321,18 +308,8 @@ void main() {
       expect(RefundInfo.fromJson(_pendingRefundRow()).on, DateTime.utc(2026, 9, 12, 6, 29));
     });
 
-    test('a processed refund awaiting reversal still counts as money gone', () {
-      // status 'processed' with reversed_at null is the reconciliation queue: Razorpay has paid
-      // the resident and the fee ledger has not caught up. The money is gone whatever the
-      // ledger says, so the resident is told.
-      final r = RefundInfo.fromJson(_refundRow(reversedAt: null, reversedAmount: null));
-      expect(r.isSettled, isTrue);
-      expect(r.reversedAt, isNull);
-      expect(r.amount, 2000);
-    });
-
     test('a FAILED refund is dropped by the index — nothing happened to explain', () {
-      final index = _index([_refundRow(status: 'failed', processedAt: null, reversedAt: null)]);
+      final index = _index([_refundRow(status: 'failed', processedAt: null)]);
       expect(_thisMonth(index), isEmpty);
       expect(index.isEmpty, isTrue);
     });
@@ -621,7 +598,7 @@ void main() {
       await _showWardenLedger(
         tester,
         [_ledger(due: 8500, paid: 8500, status: 'paid')],
-        refunds: _index([_refundRow(status: 'failed', processedAt: null, reversedAt: null)]),
+        refunds: _index([_refundRow(status: 'failed', processedAt: null)]),
       );
       expect(find.textContaining('refund'), findsNothing);
     });

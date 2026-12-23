@@ -49,41 +49,10 @@ Two things, and neither is cosmetic:
 machine does not have. Until `docs/edge-functions.md` is followed, Create Owner fails at runtime
 no matter how finished the screen looks.
 
-**Rent is paid at the warden's desk in v1 — there is no checkout in the app.** The
-`razorpay-order` / `razorpay-webhook` functions are deployed but hold no Razorpay credentials,
-so the money path never worked; a Pay button that opens a flow the server cannot complete is
-worse than no button. The resident's rent card now says where to hand the money over, the warden
-records it (`wd_record_payment`) and can correct a mistyped figure (`wd_correct_payment`), and
-the owner's Payments tab answers "who paid" (`rpc_recent_payments`). The server functions stay
-for a later version; the client plugin, its Gradle pin and its R8 keeps were removed and each
-place says what to put back.
-
-**No live round-trip has ever been exercised from a device.** Norton Web/Mail Shield intercepts
-TLS on the development machine and presents its own certificate; Windows trusts it and Android
-does not, so an emulator cannot reach Supabase at all — every request dies with
-`CERTIFICATE_VERIFY_FAILED`. Every screen here is therefore verified by rendering, data-binding
-and error-state tests against stubbed providers, not against the real database. Creating an
-actual owner and actually paying rent will happen first on a real phone. That is a real gap and
-it is stated here rather than in a footnote.
-
-## What actually runs today
-
-`splash → login → (MFA if a factor is enrolled) → role-routed shell`, against the **live**
-Supabase project, with real accounts. Session restore is persisted, so a warm start goes
-straight to the role home without a network round trip.
-
-The five role shells render their own navigation and a stated placeholder. They say they are
-unbuilt rather than showing an empty screen that looks finished.
-
-## Decisions worth knowing
-
-**Students log in with a phone number.** `resolveLoginEmail()` maps it to
-`<10 digits>@student.hostelpro.local`, identical to the web app. If the two drift, the same
-person cannot sign in on both clients — which is why it has unit tests.
-
-**Dark mode is authored, not inverted.** Its own surfaces (`#070B14` → `#101827` → `#151F32`,
-getting *lighter* as they rise) and its own accent `#7C83FF`, because `#5B5FEF` has too little
-contrast on a dark background to read as an active state.
+**Rent is paid at the warden's desk or online through PayU.** The tenant's rent card opens PayU's
+page inside the app; the Edge Functions sign the order and post the rent after PayU confirms it.
+The warden records cash (`wd_record_payment`) and can correct a mistyped figure
+(`wd_correct_payment`), and the owner's Payments tab answers "who paid" (`rpc_recent_payments`).
 
 **Glass is an elevation treatment, not a skin.** Three weights, and `GlassSurface` asserts in
 debug when nested more than one deep — stacked glass reads as fog. When the frame budget is
@@ -91,7 +60,7 @@ tight the `BackdropFilter` is skipped for an opaque surface with *identical geom
 nothing reflows and no screen needs a second design.
 
 **Only the anon key ships in the binary.** It is public by design and grants nothing without
-RLS. The service-role key, the Razorpay secret and the webhook secret stay server-side; an APK
+RLS. The service-role key and the PayU key and salt stay server-side; an APK
 is readable by anyone who downloads it.
 
 ## Two OTP bugs designed out rather than ported

@@ -2,12 +2,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/models.dart';
 import '../../../data/providers.dart';
+import '../../owner/owner_format.dart' show firstName, greetingFor;
 import '../../../shared/clay/clay.dart';
 import '../../../shared/finance/expense_stats_screen.dart';
 import '../../../shared/motion/settle.dart';
@@ -43,7 +43,7 @@ import '../../common/refresh_all.dart';
 ///
 /// ── THE SHAPE EVERY ROLE'S HOME SHARES ───────────────────────────────────────────────────
 ///
-/// The forest header with the date over the greeting, then the PG, then an overview strip of
+/// The forest header with the greeting over the PG's name, then an overview strip of
 /// clay tiles, the quick actions, the jobs nearest their deadline and the month's money. The
 /// four reads behind it are the four it always made; the shape is new, the questions are not.
 ///
@@ -156,28 +156,21 @@ class ManagerHomeScreen extends ConsumerWidget {
   }
 }
 
-/// The forest header: today's date over the greeting, and the account at the leading edge.
-///
-/// The PG is NOT the title here: it is named, with its Switch PG control, by [StaffHostelBar]
-/// directly beneath — which also does the work of noticing when the PG moved on another device
-/// — and saying it twice a thumb apart would be the header and the card arguing about whose
-/// fact it is.
-class _HomeHeader extends StatelessWidget {
+/// The forest header: the greeting over the PG's name, as on every role's home, and the account
+/// at the leading edge.
+class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({required this.name, this.hostelId});
 
   final String name;
   final String? hostelId;
 
-  /// "Saturday, 24 October". The day is what a manager's morning is organised around.
-  static final _today = DateFormat('EEEE, d MMMM');
-
   @override
-  Widget build(BuildContext context) {
-    // First name only: a full name read aloud is a database row, not a greeting.
-    final first = name.split(RegExp(r'\s+')).first;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = hostelId;
+    final pg = id == null ? null : ref.watch(hostelProvider(id)).value?.name;
     return AppHeader(
-      greeting: _today.format(DateTime.now()),
-      title: first.isEmpty ? 'Today' : 'Hello, $first',
+      greeting: '${greetingFor(DateTime.now())}, ${firstName(name)}',
+      title: pg ?? 'Apnivaas',
       // Profile, "Change photo", two-factor, Switch PG, change password and sign out.
       leading: MyHeaderAvatar(onTap: () => showStaffProfile(context)),
       actions: [

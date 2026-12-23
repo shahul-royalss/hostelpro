@@ -1,5 +1,4 @@
-/// Choose your language (round 5): the FIRST step on a new phone, before the tour and before
-/// "Who are you?", and a row in every profile to change it later.
+/// Choose your language after the first-run tour and before "Who are you?".
 ///
 /// The heading is written in all six languages at once, because the person who most needs this
 /// screen may not read the English line. Picking a language previews it on the screen; Continue
@@ -16,25 +15,28 @@ import '../../shared/clay/clay.dart';
 import '../../shared/glass/glass.dart';
 import '../auth/auth_scaffold.dart';
 import '../common/form_parts.dart';
+import '../signup/signup_widgets.dart';
 
 /// Shows [child] once this phone has a language; until then, the picker.
 class LanguageGate extends ConsumerWidget {
-  const LanguageGate({super.key, required this.child});
+  const LanguageGate({super.key, required this.child, this.onFirstChoiceDone});
   final Widget child;
+  final void Function(BuildContext context)? onFirstChoiceDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // As OnboardingGate does: the child while the small file is read, the picker only once it
     // is known that nothing was chosen. A phone that chose long ago never sees a flash of it.
     return switch (ref.watch(languageProvider)) {
-      AsyncData(value: null) => const LanguagePickerScreen(),
+      AsyncData(value: null) => LanguagePickerScreen(onContinue: onFirstChoiceDone),
       _ => child,
     };
   }
 }
 
 class LanguagePickerScreen extends ConsumerStatefulWidget {
-  const LanguagePickerScreen({super.key});
+  const LanguagePickerScreen({super.key, this.onContinue});
+  final void Function(BuildContext context)? onContinue;
 
   @override
   ConsumerState<LanguagePickerScreen> createState() => _LanguagePickerScreenState();
@@ -58,6 +60,7 @@ class _LanguagePickerScreenState extends ConsumerState<LanguagePickerScreen> {
       topBar: const SizedBox.shrink(),
       children: [
         const SizedBox(height: Space.lg),
+        if (widget.onContinue != null) const StepIndicator(step: 1),
         const Center(child: ClayIcon(ClayIcons.apnivaasMark, size: ClaySize.banner)),
         const SizedBox(height: Space.md),
         Semantics(
@@ -90,6 +93,7 @@ class _LanguagePickerScreenState extends ConsumerState<LanguagePickerScreen> {
           onPressed: () async {
             setState(() => _saving = true);
             await ref.read(languageProvider.notifier).choose(_picked);
+            if (context.mounted) widget.onContinue?.call(context);
           },
         ),
         const SizedBox(height: Space.sm),

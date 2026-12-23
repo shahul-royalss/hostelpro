@@ -1,10 +1,7 @@
 /// Rows for the owner/warden side of the 1.3.0 round: join requests, staff deletion and plans.
 /// Built only against docs/self-signup-api.md (§3, §5, §6, §7).
 ///
-/// LENIENT ON PURPOSE. Every value here is DISPLAYED, never sent back as authority: the request
-/// id goes back to `ow_decide_join_request`, which re-checks everything, and the plan id goes to
-/// `subscription-order`, which reads the amount from its own table. So a missing optional column
-/// is drawn as "not given" rather than failing the whole list.
+/// The server validates join requests. Plan prices here are for display only.
 library;
 
 import 'signup.dart' show documentKinds;
@@ -249,57 +246,6 @@ class PlanStatus {
   final DateTime? lastPaidAt;
 
   bool get ended => state == PlanState.expired;
-}
-
-/// What `subscription-order` `create` hands back: everything checkout needs, all the server's.
-class PlanOrder {
-  const PlanOrder({
-    required this.orderId,
-    required this.keyId,
-    required this.amountPaise,
-    required this.currency,
-    required this.planName,
-    required this.hostelName,
-    this.prefillName,
-    this.prefillEmail,
-  });
-
-  factory PlanOrder.fromJson(Map<String, dynamic> row) {
-    final prefill = row['prefill'];
-    final p = prefill is Map ? prefill.cast<String, dynamic>() : const <String, dynamic>{};
-    return PlanOrder(
-      orderId: _s(row, 'order_id') ?? '',
-      keyId: _s(row, 'key_id') ?? '',
-      amountPaise: _i(row, 'amount_paise'),
-      currency: _s(row, 'currency') ?? 'INR',
-      planName: _s(row, 'plan_name') ?? 'Plan',
-      hostelName: _s(row, 'hostel_name') ?? 'Apnivaas',
-      prefillName: _s(p, 'name'),
-      prefillEmail: _s(p, 'email'),
-    );
-  }
-
-  final String orderId;
-  final String keyId;
-  final int amountPaise;
-  final String currency;
-  final String planName;
-  final String hostelName;
-  final String? prefillName;
-  final String? prefillEmail;
-
-  bool get usable => orderId.isNotEmpty && keyId.isNotEmpty && amountPaise > 0;
-}
-
-/// `subscription-order` `verify`: `paid` and `duplicate` are both success.
-class PlanActivation {
-  const PlanActivation({required this.outcome, this.periodEnd});
-
-  factory PlanActivation.fromJson(Map<String, dynamic> row) =>
-      PlanActivation(outcome: _s(row, 'outcome') ?? 'paid', periodEnd: _t(row, 'period_end'));
-
-  final String outcome;
-  final DateTime? periodEnd;
 }
 
 /// One row of `sa_demo_requests`.

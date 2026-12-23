@@ -70,42 +70,6 @@
 	     example sets it the same way. -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
-	<!-- WITHOUT THIS, THE CHECKOUT SHOWS NO UPI APPS ON iOS. Since iOS 9, canOpenURL answers NO for
-	     every scheme not listed here, whatever is installed, and Razorpay's iOS SDK finds UPI apps
-	     with canOpenURL. So GPay and PhonePe would never appear as tiles, although
-	     lib/features/payments/pay_rent.dart promises they "open directly". Residents could still
-	     pay by UPI ID or card; nothing crashes, the fastest route just disappears.
-
-	     This is the iOS side of the <queries> upi intent in AndroidManifest.xml. The list is
-	     Razorpay's own, copied from its Flutter integration guide (UPI Intent section, 23
-	     schemes) and checked against it on 2026-09-21. Order does not matter. iOS reads at most
-	     50 entries. -->
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>tez</string>
-		<string>phonepe</string>
-		<string>paytmmp</string>
-		<string>credpay</string>
-		<string>mobikwik</string>
-		<string>in.fampay.app</string>
-		<string>bhim</string>
-		<string>amazonpay</string>
-		<string>navi</string>
-		<string>kiwi</string>
-		<string>payzapp</string>
-		<string>jupiter</string>
-		<string>omnicard</string>
-		<string>icici</string>
-		<string>popclubapp</string>
-		<string>sbiyono</string>
-		<string>myjio</string>
-		<string>slice-upi</string>
-		<string>bobupi</string>
-		<string>shriramone</string>
-		<string>indusmobile</string>
-		<string>whatsapp</string>
-		<string>kotakbank</string>
-	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Apnivaas uses the camera so a warden can photograph a resident's ID proof or a maintenance issue while standing in front of it, instead of finding the file later.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -121,7 +85,7 @@
 	<string>Apnivaas saves your rent receipt to Photos when you choose Save Image from the share menu, so you have proof of payment on your phone.</string>
 	<!-- WITHOUT THIS, EVERY TESTFLIGHT BUILD STOPS AT "MISSING COMPLIANCE" until someone answers
 	     Apple's export questions by hand in App Store Connect, and no tester can install it. The
-	     answer is genuinely NO: all network traffic is HTTPS to Supabase and Razorpay, and the
+	     answer is genuinely NO: all network traffic is HTTPS to Supabase and PayU, and the
 	     only cryptography in the app is JWT signature checking and PKCE hashing inside gotrue,
 	     which are authentication uses and exempt. If the app ever adds its own encryption of
 	     data, this key must change and the export questions be answered. -->

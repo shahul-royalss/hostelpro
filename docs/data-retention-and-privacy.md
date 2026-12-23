@@ -121,7 +121,7 @@ Sensitivity: **H** = identity-theft or safety risk if exposed; **M** = privacy o
 | `audit_log` | `actor_user_id`, `target_id`, **`ip`**, **`user_agent`**, `meta` | Everyone who signs in | M | 365 days; `ip`/`user_agent` nulled at 90 days ([`logging-and-monitoring.md`](./logging-and-monitoring.md) §4) |
 | `app.rate_limits` | SHA-256 hashed keys only — never a clear IP or identifier (`lib/rate-limit.ts`) | Pseudonymous | L | 24 hours |
 | `security_alerts` | `actor_user_id`, **`ip`**, `summary`, `details` — a detection references the person it fired on | Everyone who signs in | M | Acknowledged: 365 days. **Unacknowledged: retained indefinitely** — an open alert is an open investigation |
-| `payment_intents` | `student_id`, `amount_paise`, `currency`, `razorpay_order_id`, `razorpay_payment_id`, `method` — a record that a payment happened. **No card number, UPI ID, CVV or bank account**: those are collected by Razorpay on Razorpay's own page and never reach this server | Residents who pay online | M | Kept indefinitely — it evidences a rent payment, so it follows the accounting retention in §5.2 rather than the shorter operational periods |
+| `payu_payments`, `payu_payouts` | A link to the resident or owner, the property, the month or plan, `amount_paise`, PayU's and the bank's references, `mode`, settlement, refund and dispute details. **No name, card number, payer UPI ID, CVV or bank account**: those are typed on PayU's own page and never reach this server | People who pay online | M | Kept indefinitely — it evidences a payment, so it follows the accounting retention in §5.2 rather than the shorter operational periods. The link to the person is removed when their record is erased |
 | `legal_acceptances` | `user_id`, `version`, `accepted_at`, `surface`, `app_version` — who agreed to which published version of the Terms + Privacy pair, and when. **Deliberately no `ip` and no `user_agent`** | Everyone who signs in | L | **With the account.** `on delete cascade` from `users`, so erasing a person erases their consent in the same statement. **Must not be swept on a time basis** — it is the lawful basis for everything else in this table ([`legal-consent.md`](./legal-consent.md) §2.2) |
 | `legal_versions` | None — published document text and URLs | n/a | — | Permanent. Target of a foreign key from every acceptance |
 | `floors` | None — structural only (`hostel_id`, floor number) | n/a | — | Life of the tenant |
@@ -252,8 +252,8 @@ is why it lives in the `storage-erasure` Edge Function
 (`supabase/functions/storage-erasure/index.ts`) rather than in the database: a permanently readable
 service-role key sitting where any `security definer` function can reach it would be a worse privacy
 problem than the one it solves. **Nothing in this repository schedules that function.**
-[`razorpay-money-path.md`](./razorpay-money-path.md) records an `apnivaas-drain-storage-erasures` job on
-the live `cron.job` table, which is not the same thing as a job in version control. Confirm it is
+The live `cron.job` table has an `apnivaas-drain-storage-erasures` job, which is not the same thing as a job
+in version control. Confirm it is
 running, and watch the queue-depth number: a count that climbs every night means erasures are half
 done — the records gone and the ID scans still in the bucket.
 
@@ -474,7 +474,7 @@ anonymisation quietly fails.**
 | **Supabase** | Postgres, Auth, private Storage | Everything in §4 | Project `nimxvgzscbanhtvgnjll`. Holds the bcrypt password hashes; the app never does |
 | **Vercel** | Application hosting, edge, runtime and access logs | Requests, IPs, user-agents; the runtime `console.error` output in [`logging-and-monitoring.md`](./logging-and-monitoring.md) §3.4 | Project `dhrishta/hostelpro`. Holds `SUPABASE_SERVICE_ROLE_KEY` as an encrypted env var |
 | **GitHub** | Source and CI | Source code only — no resident data | `.github/workflows/security.yml` runs without secrets |
-| **Razorpay** | Online rent payment, only when a resident chooses to pay in the app | The student's own name, email and phone (sent as Checkout prefill), plus the payment credentials they enter on Razorpay's page | We receive back only the amount, the order/payment ids and the method. A resident who pays cash at the warden desk is never sent to Razorpay at all |
+| **PayU** | Online rent and plan payments, only when a person chooses to pay online | The payer's name, email and phone, the amount and what it is for, plus the payment details they type on PayU's page | We receive back only the result, PayU's and the bank's references, the method and the settlement. A resident who pays cash at the desk is never sent to PayU at all |
 | **Google** | Two separate jobs: **account email** through the SMTP sender behind Supabase Auth, and **push notification delivery** through Firebase Cloud Messaging | For email: the address, and the contents of a confirmation link or a password reset. For FCM: the `push_devices.token` of each target handset, plus the **title and body** of every notification — which name the hostel and quote the amount or the subject | The only sub-processor that receives notification *content*, and the reason §6.5 says a delivered notification cannot be recalled. `supabase/functions/push-send/index.ts` mints a service-account access token and posts one message per device. No marketing email is ever sent |
 
 **That is the complete list — five.** It is verifiable rather than asserted: Google is the only
@@ -483,16 +483,16 @@ analytics vendor, no AI/LLM integration and no second backend; and the productio
 `package.json` contain **no analytics, telemetry, error-reporting or session-replay package** —
 verified by reading the list.
 
-Six outbound HTTP destinations exist, none of them built from user input. Two are from the Next.js
-server: `app/api/health/route.ts` → the Supabase health URL, and `lib/razorpay.ts` → the Razorpay
-orders API. One is from Postgres and carries no data: the `hostelpro-keepwarm` cron job → our own
+Six outbound HTTP destinations exist, none of them built from user input. One is from the Next.js
+server: `app/api/health/route.ts` → the Supabase health URL. One is from the Edge Functions:
+`_shared/payu.ts` → PayU's server, which is asked about payments, refunds and settlements. One is from Postgres and carries no data: the `hostelpro-keepwarm` cron job → our own
 `/api/health` on Vercel. **The remaining three are the notification path, and they are the ones
 that move personal data:** `app.notifications_dispatch_push()` → the `push-send` Edge Function over
 `pg_net`, then, inside that function, → `https://oauth2.googleapis.com/token` for a service-account
 access token and → `https://fcm.googleapis.com/v1/projects/<id>/messages:send` carrying the device
-token together with the notification's title and body. Razorpay's Checkout script additionally runs
-in the browser, and only on `/student` routes — `lib/security-headers.ts` scopes the CSP grant
-rather than widening it for the whole app.
+token together with the notification's title and body. To pay on the website, the payer's browser
+leaves for PayU's own page; no PayU script runs on ours, and `lib/security-headers.ts` allows only
+that form to go there.
 
 Supabase and Vercel are the trust root: a compromise of either is total, and the mitigations are
 least-privilege keys and the ability to rotate (`THREAT-MODEL.md` §6D).

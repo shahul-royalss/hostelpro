@@ -87,6 +87,7 @@ class ApnivaasSession {
     this.phone,
     this.emailVerifiedAt,
     this.staffApplicant = false,
+    this.workspaceCategory = 'pg_hostel',
   });
 
   final String userId;
@@ -118,6 +119,7 @@ class ApnivaasSession {
 
   /// Round 3: a staff sign-up waiting for an owner (role student, no PG, no access).
   final bool staffApplicant;
+  final String workspaceCategory;
 
   bool get isActive => status == 'active';
 
@@ -183,6 +185,7 @@ class ApnivaasSession {
     return ApnivaasSession(
       userId: row['id'] as String,
       role: role,
+      workspaceCategory: row['workspace_category'] as String? ?? 'pg_hostel',
       fullName: (row['full_name'] as String?) ?? '',
       status: (row['status'] as String?) ?? 'inactive',
       mustChangePassword: (row['must_change_password'] as bool?) ?? false,

@@ -1969,9 +1969,8 @@ end $$;
 -- ─────────────────────────────────────────────────────────────────────────────
 -- PAY AT THE WARDEN'S DESK
 --
--- Online payment is out of v1: the razorpay-order / razorpay-webhook functions stay deployed
--- but unconfigured, so the money path never worked. Rent is handed over at the desk and a
--- warden records it. That makes two things the schema did not have:
+-- A warden records rent handed over at the desk (rent paid online is posted by the server: see
+-- db/migrations/2026-12-23-payu-payments.sql). That makes two things the schema did not have:
 --
 --   wd_correct_payment   wd_record_payment ADDS (it is an upsert with `amount_paid + excluded`),
 --                        which is right for a top-up and useless for a typo. A warden who keys
@@ -3043,9 +3042,6 @@ begin
     -- Release the NO ACTION references a resident's account can legitimately hold, so the
     -- delete below is not refused by a row that carries no personal data anyway.
     update public.complaint_events set actor_user_id = null where actor_user_id = v_user;
-    if to_regclass('public.payment_intents') is not null then
-      execute 'update public.payment_intents set created_by = null where created_by = $1' using v_user;
-    end if;
 
     begin
       -- Cascades: public.users → notifications, and students.user_id is released by that
@@ -3209,7 +3205,7 @@ select cron.schedule(
   '*/4 * * * *',
   $job$
     select net.http_get(
-      url     := 'https://hostelpro-three.vercel.app/api/health',
+      url     := 'https://apnivaas.vercel.app/api/health',
       headers := '{"User-Agent": "hostelpro-keepwarm/pg_cron"}'::jsonb,
       timeout_milliseconds := 8000
     );

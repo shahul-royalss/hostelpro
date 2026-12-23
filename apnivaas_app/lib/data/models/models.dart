@@ -4,7 +4,6 @@
 /// merged without touching a single feature directory.
 library;
 
-export 'checkout.dart';
 export 'complaint.dart';
 export 'enums.dart';
 export 'failure.dart';

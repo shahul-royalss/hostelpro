@@ -12,6 +12,7 @@ import 'package:mobile/data/models/people.dart';
 import 'package:mobile/data/repositories/people_repository.dart';
 import 'package:mobile/data/repositories/signup_repository.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
+import 'package:mobile/features/signup/owner/book_demo_screen.dart';
 import 'package:mobile/features/owner/plan/plan_billing_screen.dart';
 import 'package:mobile/features/owner/staff/owner_staff_screen.dart';
 import 'package:mobile/features/owner/staff/staff_models.dart';
@@ -84,8 +85,6 @@ class _FakePeople implements PeopleApi {
     'state': 'trial',
     'end_date': '2026-11-24',
   });
-  final orders = <({String hostelId, String planId})>[];
-  final verified = <({String orderId, String paymentId, String signature})>[];
   final deleted = <String>[];
 
   @override
@@ -116,29 +115,6 @@ class _FakePeople implements PeopleApi {
   Future<List<PlanOption>> planCatalog() async => _catalog;
   @override
   Future<PlanStatus> planStatus(String hostelId) async => status;
-  @override
-  Future<PlanOrder> createPlanOrder({required String hostelId, required String planId}) async {
-    orders.add((hostelId: hostelId, planId: planId));
-    return PlanOrder.fromJson(const {
-      'order_id': 'order_1',
-      'key_id': 'rzp_test_1',
-      'amount_paise': 1150800,
-      'currency': 'INR',
-      'plan_name': 'Yearly',
-      'hostel_name': 'Sunrise Residency',
-    });
-  }
-
-  @override
-  Future<PlanActivation> verifyPlanPayment({
-    required String orderId,
-    required String paymentId,
-    required String signature,
-  }) async {
-    verified.add((orderId: orderId, paymentId: paymentId, signature: signature));
-    return PlanActivation.fromJson(const {'outcome': 'paid', 'period_end': '2027-12-24'});
-  }
-
   @override
   Future<List<DemoRequestRow>> demoRequests({String? status}) async => const [];
   @override
@@ -208,10 +184,6 @@ void main() {
       expect(PlanStatus.fromJson(const {'state': 'expired'}).ended, isTrue);
     });
 
-    test('an order with no id or key is not opened', () {
-      expect(PlanOrder.fromJson(const {'order_id': 'order_1', 'key_id': '', 'amount_paise': 100}).usable, isFalse);
-      expect(PlanOrder.fromJson(const {'order_id': 'order_1', 'key_id': 'k', 'amount_paise': 100}).usable, isTrue);
-    });
   });
 
   group('join requests', () {
@@ -299,7 +271,7 @@ void main() {
   });
 
   group('plan & billing', () {
-    testWidgets('three plans with the per-month price and saving; yearly is picked first', (tester) async {
+    testWidgets('three plans with the per-month price and the saving', (tester) async {
       final people = _FakePeople();
       await _pump(tester, const PlanBillingScreen(hostelId: _hostelId), people);
       expect(find.text('Free trial'), findsOneWidget);
@@ -310,59 +282,21 @@ void main() {
       expect(find.text('Save ₹300'), findsOneWidget);
       expect(find.text('Save ₹2,779'), findsOneWidget);
       expect(find.text('₹11,508 for 12 months + 1 month free'), findsOneWidget);
-      expect(find.text('Pay ₹11,508'), findsOneWidget);
-
-      await tester.tap(find.text('Quarterly'));
-      await tester.pump();
-      expect(find.text('Pay ₹2,997'), findsOneWidget);
     });
 
-    testWidgets('pay sends only the plan id, then verifies what checkout returned', (tester) async {
-      final people = _FakePeople();
-      final checkouts = <PlanOrder>[];
-      await _pump(
-        tester,
-        const PlanBillingScreen(hostelId: _hostelId),
-        people,
-        extra: [
-          planCheckoutProvider.overrideWithValue((order) async {
-            checkouts.add(order);
-            return const PlanCheckoutPaid(orderId: 'order_1', paymentId: 'pay_9', signature: 'sig');
-          }),
-        ],
-      );
-      await tester.tap(find.text('Pay ₹11,508'));
+    testWidgets('nothing is sold in the app: the one button books a call', (tester) async {
+      final people = _FakePeople()
+        ..status = PlanStatus.fromJson(const {'hostel_id': _hostelId, 'state': 'expired'});
+      await _pump(tester, const PlanBillingScreen(hostelId: _hostelId), people);
+      expect(find.text('Everything here is read-only until it is renewed.'), findsOneWidget);
+      expect(find.textContaining('Pay '), findsNothing);
+
+      final button = find.widgetWithText(FilledButton, 'Book a call');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
       await _tick(tester);
-      expect(people.orders.single, (hostelId: _hostelId, planId: 'yearly'));
-      expect(checkouts.single.amountPaise, 1150800);
-      expect(people.verified.single, (orderId: 'order_1', paymentId: 'pay_9', signature: 'sig'));
-      expect(find.textContaining('Payment received'), findsOneWidget);
-    });
-
-    testWidgets('a cancelled checkout verifies nothing', (tester) async {
-      final people = _FakePeople();
-      await _pump(
-        tester,
-        const PlanBillingScreen(hostelId: _hostelId),
-        people,
-        extra: [
-          planCheckoutProvider.overrideWithValue((_) async => const PlanCheckoutCancelled()),
-        ],
-      );
-      await tester.tap(find.text('Pay ₹11,508'));
-      await _tick(tester);
-      expect(people.verified, isEmpty);
-      expect(find.text('Payment cancelled. Nothing was charged.'), findsOneWidget);
-    });
-
-    testWidgets('the home banner appears only once the plan has ended', (tester) async {
-      final people = _FakePeople();
-      await _pump(tester, const Scaffold(body: PlanEndedBanner(hostelId: _hostelId)), people);
-      expect(find.text('Your plan has ended — choose a plan'), findsNothing);
-
-      people.status = PlanStatus.fromJson(const {'hostel_id': _hostelId, 'state': 'expired'});
-      await _pump(tester, const Scaffold(body: PlanEndedBanner(hostelId: _hostelId)), people);
-      expect(find.text('Your plan has ended — choose a plan'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(BookDemoScreen), findsOneWidget);
     });
   });
 

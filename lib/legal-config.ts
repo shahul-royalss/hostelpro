@@ -109,7 +109,7 @@ export const LEGAL = {
  *
  * 2026-10-25: self sign-up for owners and tenants (Google; Facebook and Truecaller once switched
  * on), profile photos, identity documents, the tenant's own details, approximate location for
- * "PGs near you", the PG's position, join requests, demo requests and Razorpay plan payments; the
+ * "PGs near you", the PG's position, join requests, demo requests and plan payments online; the
  * permission count goes to eleven. Row: db/migrations/2026-10-25-legal-version-signup.sql, same
  * order as above.
  *
@@ -129,10 +129,14 @@ export const LEGAL = {
  * runs through its app; Google Play tells the app when a newer version exists. Row:
  * db/migrations/2026-11-01-legal-version-round6.sql.
  */
-/* 2026-11-04 (Cashfree): rent for most PGs through Cashfree Payments with Easy Split settlement to
- * the owner's UPI ID; owners' legal name, email, phone, UPI ID, PAN (and GSTIN) go to Cashfree.
- * Row: db/migrations/2026-11-04-legal-version-cashfree.sql. */
-export const LEGAL_VERSION = "2026-11-04";
+/* 2026-11-04: rent online through a payment provider that PayU has since replaced. */
+/* 2026-11-15: direct owner UPI with bank-credit matching, statement references and manual
+ * refund/reversal record. Row: db/migrations/2026-11-15-legal-version-direct-upi.sql. */
+/* 2026-12-23 (PayU): every online payment goes through PayU, the month is marked paid once PayU
+ * confirms it to our server, and the text says where the rent goes from there; the app is also for
+ * flats and houses, shops and offices, and societies and groups. Direct UPI claims are gone. The
+ * permission count is unchanged, at twelve. Row: db/migrations/2026-12-23-legal-version-payu.sql. */
+export const LEGAL_VERSION = "2026-12-23";
 
 /**
  * Android application id, so the deletion page can name the app Play users installed.

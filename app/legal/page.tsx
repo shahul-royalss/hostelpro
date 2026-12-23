@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, FileText, ShieldCheck, UserMinus } from "lucide-react";
+import { ArrowRight, FileText, ShieldCheck, UserMinus, Receipt, Monitor } from "lucide-react";
 import { Callout, DocHeader } from "./layout";
 import { LEGAL, LEGAL_VERSION } from "@/lib/legal-config";
 
@@ -37,6 +37,18 @@ const DOCUMENTS = [
     title: "Terms of Use",
     blurb:
       "The terms the service is provided on: accounts issued by your hostel, acceptable use, what read-only mode means when a subscription lapses, and limitation of liability.",
+  },
+  {
+    href: "/legal/refunds",
+    icon: Receipt,
+    title: "Cancellation and refund policy",
+    blurb: "Who to contact about a rent refund, a duplicate charge or a subscription cancellation.",
+  },
+  {
+    href: "/legal/delivery",
+    icon: Monitor,
+    title: "Shipping and delivery policy",
+    blurb: "How you get access to the online service and how to check a payment.",
   },
   {
     href: "/legal/account-deletion",

@@ -66,8 +66,8 @@ Supabase dashboard → **Authentication → Sign In / Providers**:
 ### Step 1 — Google Cloud — DONE 2026-10-17, except the Play signing-key client
 
 Done in project **Nivora** (`nivorapg`), owned by dhrishta2025@gmail.com:
-- Google Auth Platform: app name Apnivaas, External, home/privacy/terms on hostelpro-three.vercel.app,
-  authorized domain `hostelpro-three.vercel.app`, no logo, **In production**.
+- Google Auth Platform: app name Apnivaas, External, home/privacy/terms on apnivaas.vercel.app,
+  authorized domain `apnivaas.vercel.app`, no logo, **In production**.
 - Web client "Apnivaas server": `936348627987-jbbh27e045cukq0mb2eqa3pvp31rg8a9.apps.googleusercontent.com`
   (no origins, no redirect URIs). Its secret is with the owner only.
 - Android client "Apnivaas Android (upload key)": `936348627987-fmfqh8nmivter5hlkbbq9ftmfj062pj6.apps.googleusercontent.com`,

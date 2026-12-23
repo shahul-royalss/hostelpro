@@ -10,7 +10,6 @@ import '../../shared/clay/clay.dart';
 import '../../shared/glass/glass.dart';
 import '../common/refresh.dart';
 import 'sa_hostel_controls.dart';
-import 'sa_payout_card.dart';
 import 'data/sa_models.dart';
 import 'data/sa_providers.dart';
 import 'widgets/sa_ui.dart';
@@ -120,14 +119,14 @@ class _Detail extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 2026-11-04: Cashfree rent payments for this PG, with Refund for disputes.
+        // Current PayU collections and earlier payment records.
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton.icon(
             key: const Key('sa-online-payments'),
-            onPressed: () => Navigator.of(context).push(SaRentPaymentsScreen.route(hostel.hostelId, hostel.hostelName)),
+            onPressed: () => Navigator.of(context).push(SaRentPaymentsScreen.routes()),
             icon: const Icon(Icons.payments_outlined),
-            label: const Text('Online payments'),
+            label: const Text('Online rent route'),
           ),
         ),
         // The consequence first. Everything below is reporting; this is the thing to act on.
@@ -214,7 +213,6 @@ class _Detail extends ConsumerWidget {
         _OperatingCard(hostelId: hostel.hostelId, openComplaints: hostel.openComplaints),
         const SaSectionRule(),
         const SaHeading(title: 'Where rent settles'),
-        SaPayoutCard(hostelId: hostel.hostelId, ownerName: hostel.ownerName),
       ],
     );
   }

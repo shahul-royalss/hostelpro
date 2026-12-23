@@ -5,15 +5,9 @@
 /// every table is behind row-level security evaluated against the caller's JWT. Shipping it in
 /// an APK is the intended use.
 ///
-/// WHAT MUST NEVER BE HERE: SUPABASE_SERVICE_ROLE_KEY, the Razorpay key SECRET, the webhook
-/// secret, or any SMTP credential. Those bypass RLS or authorise money movement, and anything
-/// compiled into an APK is readable by anyone who downloads it. They stay server-side, in the
-/// Next.js server actions and the Razorpay webhook route.
-///
-/// RAZORPAY_KEY_ID USED TO BE HERE and is gone with the checkout: v1 takes rent at the warden's
-/// desk, and a publishable key no code reads is a build-time knob that can only drift. The
-/// razorpay-order Edge Function reads its own key from the server's environment, where the
-/// secret half already lives.
+/// WHAT MUST NEVER BE HERE: SUPABASE_SERVICE_ROLE_KEY, the PayU merchant key and salt, or any
+/// SMTP credential. Those bypass RLS or authorise money movement, and anything compiled into an
+/// APK is readable by anyone who downloads it. They stay in the Edge Functions' environment.
 ///
 /// Values can be overridden at build time without editing this file:
 ///   flutter build appbundle --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...

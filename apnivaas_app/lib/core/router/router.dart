@@ -7,6 +7,7 @@ import '../auth/auth_controller.dart';
 import '../auth/password_recovery.dart';
 import '../auth/session.dart';
 import 'routes.dart';
+import '../../data/models/workspace_category.dart';
 
 export 'routes.dart';
 import '../../features/auth/change_password_screen.dart';
@@ -47,7 +48,7 @@ const roleHome = <UserRole, String>{
 /// SELF SIGN-UP (1.3.0) adds "Who are you?" and Create your account. Both are public, so a
 /// signed-in user who lands on either is sent home by the rule below exactly as from /login —
 /// which is also how a successful sign-up leaves Create your account.
-const _publicRoutes = {loginRoute, startRoute, createAccountRoute};
+const _publicRoutes = {loginRoute, startRoute, roleRoute, createAccountRoute};
 
 const splashRoute = '/splash';
 const loginRoute = '/login';
@@ -92,6 +93,15 @@ const resetPasswordRoute = '/reset-password';
 /// The router below is BUILT from this map, so the route table and [appRoutes] cannot drift
 /// apart: adding a destination means adding it here, and test/router_redirect_test.dart then
 /// exercises every AuthPhase against it automatically, without being told it exists.
+WorkspaceCategory _category(BuildContext context) =>
+    _pickedCategory(context) ?? WorkspaceCategory.pgHostel;
+
+/// Null until somebody has picked one, so step 2 opens with nothing chosen for them.
+WorkspaceCategory? _pickedCategory(BuildContext context) {
+  final wire = GoRouterState.of(context).uri.queryParameters['category'];
+  return wire == null ? null : WorkspaceCategory.parse(wire);
+}
+
 final appScreens = <String, WidgetBuilder>{
   splashRoute: (_) => const SplashScreen(),
   // WRAPPED, so a first-time user is told what this app is before being asked to sign in to
@@ -100,15 +110,19 @@ final appScreens = <String, WidgetBuilder>{
   // a wrapper here rather than a phase in [resolveRedirect].
   // FIRST LAUNCH (1.3.0): the tour is step 1 and "Who are you?" is step 2, so finishing the tour
   // goes there rather than straight to the sign-in form. A returning launch is unchanged.
-  // ROUND 5: on a new phone the very first step is choosing the language, then the tour.
-  loginRoute: (_) => LanguageGate(
-        child: OnboardingGate(
-          onFirstRunDone: (context) => GoRouter.of(context).go(startRoute),
+  // First launch: swipe through the tour, choose a language, then choose who you are.
+  loginRoute: (_) => OnboardingGate(
+        afterTour: LanguagePickerScreen(
+          onContinue: (context) => GoRouter.of(context).go(startRoute),
+        ),
+        child: LanguageGate(
+          onFirstChoiceDone: (context) => GoRouter.of(context).go(startRoute),
           child: const LoginScreen(),
         ),
       ),
-  startRoute: (_) => const RolePickerScreen(),
-  createAccountRoute: (_) => const CreateAccountScreen(),
+  startRoute: (c) => CategoryPickerScreen(initial: _pickedCategory(c)),
+  roleRoute: (c) => RolePickerScreen(category: _category(c)),
+  createAccountRoute: (c) => CreateAccountScreen(category: _category(c)),
   mfaRoute: (_) => const MfaScreen(),
   // The ONLY destination this app draws for AuthNeedsMfaEnrolment. See [mfaEnrolRoute].
   mfaEnrolRoute: (_) => const SecurityScreen(required: true),

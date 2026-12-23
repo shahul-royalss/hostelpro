@@ -7,6 +7,7 @@ import '../../core/auth/auth_controller.dart';
 // exist in exactly one place. router.dart imports this file back; Dart resolves the cycle, and
 // the alternative (restating '/owner' and its four siblings here) is how two clients start
 // landing the same person in two different places.
+import '../../core/i18n/i18n.dart';
 import '../../core/router/router.dart';
 import '../../core/theme/tokens.dart';
 import '../../shared/clay/clay_icons.dart';
@@ -303,7 +304,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               // keeps saying it as the password is typed. Two statements of one rule is one too
               // many, and the static one is the one that never updates.
               suffixIcon: IconButton(
-                tooltip: _obscure ? 'Show password' : 'Hide password',
+                tooltip: context.tr(_obscure ? 'Show password' : 'Hide password'),
                 icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),

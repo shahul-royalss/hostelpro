@@ -1,6 +1,6 @@
 /// A staff sign-up until an owner accepts it (R8, docs/round3-api.md §6):
 ///
-///     Request to join a PG as staff  →  Waiting for <PG>  →  (accepted) staff home
+///     Ask an owner to add you as staff  →  Waiting for <name>  →  (accepted) staff home
 ///
 /// `stf_my_join_request` decides the stage on launch and on resume. An accepted request
 /// re-reads the profile: the role is manager or warden now, and the router opens that shell.
@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/signup.dart' show JoinRequest, JoinStatus;
 import '../../../data/models/staff_request.dart';
@@ -122,13 +123,13 @@ class _StaffApplicantFlowState extends ConsumerState<StaffApplicantFlow> {
         ),
       StaffStage.waiting => WaitingScreen(
           key: const ValueKey('staff-waiting'),
-          hostelName: _pendingName ?? 'the PG',
+          hostelName: _pendingName ?? context.tr('the owner'),
           refreshing: _refreshing,
           error: _loadError,
           onRefresh: _refresh,
           cancel: () => api.cancel(),
-          message: 'The owner chooses your role, Manager or Warden. We will let you know as '
-              'soon as they answer — you can close the app.',
+          message: 'The owner chooses what you can do in the app. We will let you know as soon '
+              'as they answer. You can close the app.',
           onCancelled: () => setState(() {
             _request = null;
             _stage = StaffStage.find;

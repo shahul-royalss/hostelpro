@@ -175,7 +175,7 @@ class _Body extends StatelessWidget {
         const SectionHeader(title: 'Reviews'),
         const SizedBox(height: Space.sm),
         if (profile.reviews.isEmpty)
-          Text('No reviews yet. Residents can rate their PG from their profile.', style: muted)
+          Text(context.tr('No reviews yet'), style: muted)
         else
           for (final r in profile.reviews) ...[
             ReviewCard(review: r),

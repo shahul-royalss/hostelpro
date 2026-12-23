@@ -416,7 +416,7 @@ class AuthController extends AsyncNotifier<AuthPhase> {
       return const AuthSignedOut(message: 'Your account is not set up yet. Contact your administrator.');
     }
 
-    final session = ApnivaasSession.fromRow(row);
+    final session = ApnivaasSession.fromRow({...row, 'workspace_category': user.appMetadata['workspace_category']});
     if (!session.isActive) {
       await _db.auth.signOut();
       return const AuthSignedOut(message: 'This account has been deactivated.');
@@ -737,7 +737,7 @@ class AuthController extends AsyncNotifier<AuthPhase> {
   /// the server (docs/self-signup-api.md §1.1). Without one this is sign-in, byte for byte.
   /// [SocialAttempt.code] lets the sign-in screen send a `no_account` refusal to "Who are you?"
   /// without reading the sentence.
-  Future<SocialAttempt> continueWithGoogle({bool quietly = false, SignupPersona? persona}) async {
+  Future<SocialAttempt> continueWithGoogle({bool quietly = false, SignupPersona? persona, String? category}) async {
     final google = ref.read(googleIdTokenSourceProvider);
     if (!google.isAvailable) {
       return SocialAttempt(quietly ? null : GoogleSignInWords.notSetUp);
@@ -761,7 +761,7 @@ class AuthController extends AsyncNotifier<AuthPhase> {
       final verdict = await ref.read(mobileAuthEndpointProvider).signInWithGoogle(
             idToken: token.idToken,
             nonce: token.rawNonce,
-            persona: persona?.wire,
+            category: category, persona: persona?.wire,
           );
       if (verdict is AuthRejected) unawaited(google.forget());
       final message = await _accept(verdict);
@@ -781,6 +781,7 @@ class AuthController extends AsyncNotifier<AuthPhase> {
   /// usual gates run (consent, then email verification for owners and staff).
   Future<SocialAttempt> signUpWithPassword({
     required SignupPersona persona,
+    String? category,
     required String fullName,
     required String phone,
     required String email,
@@ -791,7 +792,7 @@ class AuthController extends AsyncNotifier<AuthPhase> {
     unawaited(_dropStaleSession());
     try {
       final verdict = await ref.read(mobileAuthEndpointProvider).signUpWithPassword(
-            persona: persona.wire,
+            category: category, persona: persona.wire,
             fullName: fullName.trim(),
             phone: phone.trim(),
             email: email.trim(),
@@ -817,20 +818,20 @@ class AuthController extends AsyncNotifier<AuthPhase> {
 
   /// "Continue with Facebook". The button is hidden until the app ID exists, and this build has
   /// no Facebook SDK, so today the source answers "not set up" before anything is sent.
-  Future<SocialAttempt> continueWithFacebook({SignupPersona? persona}) => _continueWithSocial(
+  Future<SocialAttempt> continueWithFacebook({SignupPersona? persona, String? category}) => _continueWithSocial(
         ref.read(facebookCredentialSourceProvider),
         (c) => ref
             .read(mobileAuthEndpointProvider)
-            .signInWithFacebook(accessToken: c.token, persona: persona?.wire),
+            .signInWithFacebook(accessToken: c.token, category: category, persona: persona?.wire),
       );
 
   /// "Continue with Truecaller": an authorization code and its PKCE verifier.
-  Future<SocialAttempt> continueWithTruecaller({SignupPersona? persona}) => _continueWithSocial(
+  Future<SocialAttempt> continueWithTruecaller({SignupPersona? persona, String? category}) => _continueWithSocial(
         ref.read(truecallerCredentialSourceProvider),
         (c) => ref.read(mobileAuthEndpointProvider).signInWithTruecaller(
               code: c.token,
               codeVerifier: c.codeVerifier ?? '',
-              persona: persona?.wire,
+              category: category, persona: persona?.wire,
             ),
       );
 
@@ -1125,6 +1126,7 @@ class AuthController extends AsyncNotifier<AuthPhase> {
             phone: s.phone,
             emailVerifiedAt: s.emailVerifiedAt,
             staffApplicant: s.staffApplicant,
+            workspaceCategory: s.workspaceCategory,
           )));
         }
       }

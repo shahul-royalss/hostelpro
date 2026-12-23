@@ -2,13 +2,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/models.dart';
 import '../../../data/providers.dart';
+import '../../owner/owner_format.dart' show firstName, greetingFor;
 import '../../../data/repositories/stay_repository.dart';
 import '../checkout/warden_checkouts_screen.dart';
 import '../../../shared/clay/clay.dart';
@@ -29,7 +29,6 @@ import '../widgets/warden_ui.dart';
 import 'desk_sheets.dart';
 import 'rent_needed.dart';
 import '../../../data/repositories/tenant_admin_repository.dart' show rentlessResidentsProvider;
-import '../claims/payment_claims_screen.dart';
 import '../../common/refresh_all.dart';
 
 /// What needs doing today.
@@ -89,31 +88,22 @@ class WardenHomeScreen extends ConsumerWidget {
   }
 }
 
-/// The forest header: today's date over the greeting, the account at the leading edge, the
-/// noticeboard at the trailing one, and the resident search under them all.
-///
-/// The PG is NOT the title here, unlike the owner's home: a warden's PG is named, with its
-/// Switch PG control, by [StaffHostelBar] directly beneath — which also does the work of
-/// noticing when the PG moved on another device — and saying it twice a thumb apart would be
-/// the header and the card arguing about whose fact it is.
+/// The forest header: the greeting over the PG's name, as on every role's home, the account at
+/// the leading edge, the noticeboard at the trailing one, and the resident search under them all.
 class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({required this.hostelId});
 
   final String? hostelId;
 
-  /// "Saturday, 24 October". The day is what a warden's morning is organised around.
-  static final _today = DateFormat('EEEE, d MMMM');
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(sessionProvider)?.fullName.trim() ?? '';
-    // First name only: a full name read aloud is a database row, not a greeting.
-    final first = name.split(RegExp(r'\s+')).first;
     final id = hostelId;
+    final pg = id == null ? null : ref.watch(hostelProvider(id)).value?.name;
 
     return AppHeader(
-      greeting: _today.format(DateTime.now()),
-      title: first.isEmpty ? 'Today' : 'Hello, $first',
+      greeting:
+          '${greetingFor(DateTime.now())}, ${firstName(ref.watch(sessionProvider)?.fullName)}',
+      title: pg ?? 'Apnivaas',
       // Profile, "Change photo", two-factor, Switch PG, change password and sign out.
       leading: MyHeaderAvatar(onTap: () => showStaffProfile(context)),
       actions: [
@@ -192,7 +182,6 @@ class _Body extends ConsumerWidget {
           // with two or more.
           _Gutter(child: StaffHostelBar(hostelId: hostelId)),
           const JoinRequestsEntry(padding: EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 0)),
-          PaymentClaimsEntry(hostelId: hostelId, padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 0)),
           RentNeededEntry(
               hostelId: hostelId, padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 0)),
           if (loaded != null && loaded.subscriptionState != SubscriptionState.active)
@@ -307,6 +296,7 @@ class _Overview extends ConsumerWidget {
     // calendar day whether or not the guest has left; the headline is who has not signed out. A
     // dash until the second query lands, rather than borrowing the first one's number.
     final onSite = visitors.value?.length;
+    final category = ref.watch(workspaceProvider);
 
     return StatCarousel(
       children: [
@@ -336,23 +326,24 @@ class _Overview extends ConsumerWidget {
           onTap: () => _openLedger(ref, FeeStatus.unpaid),
         ),
         StatTile(
-          icon: ClayIcons.beds,
-          label: 'Beds free',
+          icon: category.unitIcon,
+          label: category.isPg ? 'Beds free' : 'Places free',
           // Null rather than zero when there are no beds: "no rooms set up" and "nobody has
           // moved in" are different situations and a warden acts differently on each.
           value: beds == 0 ? '—' : '$free',
           caption: beds == 0
-              ? 'No beds set up yet'
+              ? (category.isPg ? 'No beds set up yet' : 'Nothing set up yet')
               : 'of $beds · ${(stats.occupiedBeds / beds * 100).round()}% full',
           onTap: () => ref.read(wardenTabProvider.notifier).go(2),
         ),
-        StatTile(
-          icon: ClayIcons.visitor,
-          label: 'Visitors on site',
-          value: onSite == null ? '—' : '$onSite',
-          caption: '${stats.visitorsToday} logged today',
-          onTap: () => showVisitorsSheet(context, hostelId: hostelId),
-        ),
+        if (category.isPg)
+          StatTile(
+            icon: ClayIcons.visitor,
+            label: 'Visitors on site',
+            value: onSite == null ? '—' : '$onSite',
+            caption: '${stats.visitorsToday} logged today',
+            onTap: () => showVisitorsSheet(context, hostelId: hostelId),
+          ),
       ],
     );
   }
@@ -360,26 +351,26 @@ class _Overview extends ConsumerWidget {
 
 /// The things a warden does over and over, one tap from Home.
 ///
-/// NOTHING HERE IS NEW POWER. Each tile opens a sheet or a tab the warden already had: the
-/// registration form, the bed placement flow, the collections list filtered to the people who
-/// still owe, the complaint queue, the leave and visitor desks, the noticeboard and the room
-/// grid. What changed is that they are one tap away instead of two or three.
+/// FOUR VERBS, AND NOTHING A TAB ALREADY SAYS (round 7): register somebody, give them a bed, take
+/// their money, and sign a visitor in. Complaints and rooms are tabs, the noticeboard is the bell
+/// above, and a leave request shows itself under "Needs your attention" when there is one.
 class _QuickActions extends ConsumerWidget {
   const _QuickActions({required this.hostelId});
   final String hostelId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final category = ref.watch(workspaceProvider);
     return QuickActionGrid(
       actions: [
         QuickActionTile(
           icon: ClayIcons.addTenant,
-          label: 'Add resident',
+          label: category.isPg ? 'Add resident' : 'Add person',
           onTap: () => showRegisterStudentSheet(context, hostelId: hostelId),
         ),
         QuickActionTile(
-          icon: ClayIcons.beds,
-          label: 'Assign bed',
+          icon: category.unitIcon,
+          label: category.isPg ? 'Assign bed' : 'Assign place',
           onTap: () => showPlaceResidentSheet(context, ref, hostelId: hostelId),
         ),
         QuickActionTile(
@@ -393,34 +384,12 @@ class _QuickActions extends ConsumerWidget {
             ref.read(wardenTabProvider.notifier).go(3);
           },
         ),
-        QuickActionTile(
-          icon: ClayIcons.complaint,
-          label: 'Resolve complaint',
-          onTap: () {
-            ref.read(complaintFilterProvider.notifier).set(ComplaintFilter.needsAction);
-            ref.read(wardenTabProvider.notifier).go(4);
-          },
-        ),
-        QuickActionTile(
-          icon: ClayIcons.leave,
-          label: 'Leave requests',
-          onTap: () => showLeavesSheet(context, hostelId: hostelId),
-        ),
-        QuickActionTile(
-          icon: ClayIcons.visitor,
-          label: 'Visitors',
-          onTap: () => showVisitorsSheet(context, hostelId: hostelId),
-        ),
-        QuickActionTile(
-          icon: ClayIcons.announcement,
-          label: 'Notices',
-          onTap: () => Navigator.of(context).push(WardenNoticesScreen.route(hostelId)),
-        ),
-        QuickActionTile(
-          icon: ClayIcons.rooms,
-          label: 'Rooms & beds',
-          onTap: () => ref.read(wardenTabProvider.notifier).go(2),
-        ),
+        if (category.isPg)
+          QuickActionTile(
+            icon: ClayIcons.visitor,
+            label: 'Visitors',
+            onTap: () => showVisitorsSheet(context, hostelId: hostelId),
+          ),
       ],
     );
   }

@@ -36,9 +36,11 @@ import 'onboarding_screen.dart';
 /// matters exactly once. If the read throws, onboarding is skipped: a person who cannot be
 /// shown the tour can still sign in.
 class OnboardingGate extends StatefulWidget {
-  const OnboardingGate({super.key, required this.child, this.onFirstRunDone});
+  const OnboardingGate({super.key, required this.child, this.afterTour, this.onFirstRunDone});
 
   final Widget child;
+  /// Shown immediately after the tour, even on an upgrade with a saved language.
+  final Widget? afterTour;
 
   /// Where a FIRST-TIME user goes when the tour ends (1.3.0: "Who are you?"). Null keeps the
   /// old behaviour: the child is shown.
@@ -54,7 +56,8 @@ class OnboardingGate extends StatefulWidget {
 
   static Future<File> _marker() async {
     final dir = await getApplicationSupportDirectory();
-    return File(p.join(dir.path, 'onboarding_seen'));
+    // Re-run the tour once for installs that saw the old language-before-tour order.
+    return File(p.join(dir.path, 'onboarding_seen_v2'));
   }
 
   /// TOTAL: this never throws, and the override is INSIDE the guard rather than in front of
@@ -92,6 +95,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
   /// launches are repeat ones, so assuming "seen" until the marker says otherwise means those
   /// launches never render a frame they did not need.
   bool _seen = true;
+  bool _tourFinished = false;
 
   @override
   void initState() {
@@ -106,11 +110,15 @@ class _OnboardingGateState extends State<OnboardingGate> {
     // still been seen and showing it again would be the wrong recovery.
     OnboardingGate.markSeen();
     if (!mounted) return;
-    setState(() => _seen = true);
+    setState(() {
+      _seen = true;
+      _tourFinished = true;
+    });
     widget.onFirstRunDone?.call(context);
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _seen ? widget.child : OnboardingScreen(onDone: _done);
+  Widget build(BuildContext context) => _seen
+      ? (_tourFinished && widget.afterTour != null ? widget.afterTour! : widget.child)
+      : OnboardingScreen(onDone: _done);
 }

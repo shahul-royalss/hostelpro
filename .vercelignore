@@ -26,3 +26,14 @@ scripts/_qa-*
 # dist/ is the staged APK/AAB (127 MB). Same reasoning: it is not an input to `next build`.
 apnivaas_app
 dist
+
+# Personal documents, other people's material and large media. None of it belongs in a deployment.
+gpc setup
+RentOk
+*.apk
+*.aab
+*.mp4
+Apnivaas_8K_UHD.png
+design-3d
+.codex
+supabase/.temp

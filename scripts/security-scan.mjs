@@ -85,12 +85,14 @@ const SECRET_PATTERNS = [
 // Tq7-mangrove-41 is the same kind of fixture: the temporary password a FAKE super-admin
 // "reset owner password" call returns in super_admin_controls_test.dart. It signs into nothing
 // and appears in no other file (checked with git grep, 2026-09-30).
+// Hostel@2026 and P@ss1word are what a FAKE person types in password_recovery_test.dart and
+// round3_app_a_test.dart. Neither is anybody's password (checked with git grep, 2026-12-23).
 // The PEM entry matches ONLY the delimiter used as a .replace("...") argument: that is
 // push-send's importPrivateKey stripping the header and footer from a key it is PASSED, which
 // comes from an environment variable. A real key committed to the repo puts the delimiter
 // alone on its own line, never inside .replace(", so the "Private key block" pattern still
 // catches it. Do not widen this entry to the bare delimiter.
-const ALLOW = /Owner@12345|Manager@12345|Warden@12345|Student@12345|ChangeMe!2026|NewPass@2026|AuditPass1|Tx7-quiet-lamp|Sage-7413-Kite|Tq7-mangrove-41|\.replace\("-----(BEGIN|END) PRIVATE KEY-----"|your-default-host|example\.com|placeholder|PASSWORD_MIN_LENGTH|password:\s*["']?\$\{|p_password|passwordStrength/i;
+const ALLOW = /Owner@12345|Manager@12345|Warden@12345|Student@12345|ChangeMe!2026|NewPass@2026|AuditPass1|Tx7-quiet-lamp|Sage-7413-Kite|Tq7-mangrove-41|Hostel@2026|P@ss1word|\.replace\("-----(BEGIN|END) PRIVATE KEY-----"|your-default-host|example\.com|placeholder|PASSWORD_MIN_LENGTH|password:\s*["']?\$\{|p_password|passwordStrength/i;
 
 /**
  * Shape-independent leak check: take the ACTUAL secret values out of .env.local and look for
@@ -114,13 +116,6 @@ function envSecretValues() {
       // Only credential-bearing keys. SUPER_ADMIN_EMAIL / _NAME are identifiers, not
       // secrets, and they legitimately appear in the README and the seed defaults.
       if (!/PASSWORD|SECRET|KEY|TOKEN|CREDENTIAL|DSN|PRIVATE/i.test(key)) continue;
-      // RAZORPAY_KEY_ID is the one KEY that is publishable BY DESIGN: it identifies the
-      // merchant to Checkout and ships inside the APK, so finding it in a tracked file is the
-      // intended state, not a leak. This exemption is deliberately the narrowest possible —
-      // exact key name AND the key-id shape. It cannot mask the actual Razorpay secret,
-      // which is a bare random string that never carries the rzp_ prefix, and
-      // RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET remain fully enforced.
-      if (key === "RAZORPAY_KEY_ID" && /^rzp_(test|live)_[A-Za-z0-9]+$/.test(val)) continue;
       if (val.length < 8) continue;
       out.push({ key, val });
     }
@@ -128,9 +123,15 @@ function envSecretValues() {
   return out;
 }
 
-const tracked = sh("git ls-files")
-  .split("\n")
-  .filter(Boolean)
+// New source files count too: a secret is easier to take back before it is committed. A file
+// deleted but not yet committed is still listed by git, so only what is on disk is read.
+const tracked = [
+  ...sh("git ls-files").split("\n"),
+  ...sh("git ls-files --others --exclude-standard")
+    .split("\n")
+    .filter((f) => /\.(ts|tsx|js|mjs|dart|kt|kts|sql|sh|ya?ml|json|xml|plist|properties|md|css)$/.test(f)),
+]
+  .filter((f) => f && fs.existsSync(f))
   // THIS FILE IS EXCLUDED FROM ITS OWN SCAN, and only this file. It is where the credential
   // shapes are DEFINED — the base64 fragments of a service-role payload, `sb_secret_`, `AKIA`,
   // `sk_live_` — so a scanner that reads itself reports every pattern it knows as a leak it
@@ -285,12 +286,6 @@ const ADMIN_ALLOWED = new Set([
   // students_select already permits user_id = auth.uid(). Adding a file here is a review
   // decision, not a formality - it exempts that file from the RLS-bypass check permanently.
   "lib/actions/account.ts",
-  // The Razorpay webhook. Razorpay is not a signed-in user, so there is no session to act
-  // under; it writes with the service role only AFTER verifying an HMAC over the raw body.
-  // Its DB functions (rz_record_capture / rz_credit_fee) additionally re-check
-  // app.is_service_role() in their own bodies, so this file cannot credit anything by
-  // holding the key alone.
-  "app/api/webhooks/razorpay/route.ts",
   "db/seed.ts",
 ]);
 const adminUsers = SRC.filter((f) => /createAdminClient|supabase\/admin/.test(fs.readFileSync(f, "utf8")));

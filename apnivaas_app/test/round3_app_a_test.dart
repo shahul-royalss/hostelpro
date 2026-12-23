@@ -55,12 +55,13 @@ class _Auth extends AuthController {
   void set(AuthPhase phase) => state = AsyncData(phase);
 
   @override
-  Future<SocialAttempt> continueWithGoogle({bool quietly = false, SignupPersona? persona}) async =>
+  Future<SocialAttempt> continueWithGoogle({bool quietly = false, SignupPersona? persona, String? category}) async =>
       const SocialAttempt(null);
 
   @override
   Future<SocialAttempt> signUpWithPassword({
     required SignupPersona persona,
+    String? category,
     required String fullName,
     required String phone,
     required String email,

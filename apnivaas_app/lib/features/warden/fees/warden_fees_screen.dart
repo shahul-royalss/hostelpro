@@ -73,7 +73,7 @@ class WardenFeesScreen extends ConsumerWidget {
     final query = FeeLedgerQuery(hostelId: hostelId, periodMonth: month, status: filter);
     final ledger = ref.watch(feeLedgerProvider(query));
     // ═══ A SECOND READ THAT MAY NOT BLOCK THE FIRST ═══
-    // `public.payment_refunds` is a child table; no fee RPC returns it. This is a qualifier on
+    // `public.rent_refunds` is a child table; no fee RPC returns it. This is a qualifier on
     // figures the ledger read already produced, so it is taken as `.value ?? empty`: while it
     // is in flight, and if it fails outright, the collections list draws exactly as it always
     // did. A refund line is worth having; it is not worth a warden being unable to take rent
@@ -287,7 +287,7 @@ class _LedgerRow extends StatelessWidget {
   final FeeLedgerRow row;
   final String month;
 
-  /// This resident's refunds for this month, from `public.payment_refunds`.
+  /// This resident's refunds for this month, from `public.rent_refunds`.
   final List<RefundInfo> refunds;
 
   @override

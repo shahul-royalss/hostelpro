@@ -14,14 +14,10 @@
 /// receipt the server has not confirmed" is therefore not a rule someone has to remember; it is
 /// the only way the code compiles.
 ///
-/// ═══ ONE CHANNEL, BECAUSE THERE IS ONE WAY TO PAY ═══
-/// This file used to hold a second factory, `forSettledIntent`, for rent paid inside the app
-/// through Razorpay — guarded on `payment_intents.credited_at` so a checkout callback could
-/// never print a receipt on its own. Online payment is out of v1 (rent is handed over at the
-/// warden's desk and recorded there), so that factory, the model behind it and the whole
-/// client-side checkout are gone. The Edge Functions stay deployed for a later version; when
-/// they are configured, the online factory comes back with its `credited_at` guard intact and
-/// [ReceiptChannel] grows its second value again.
+/// ═══ ONE LEDGER FOR BOTH WAYS TO PAY ═══
+/// Rent paid online reaches the same `fee_payments` row as cash at the desk, and only after the
+/// server has read the capture back from PayU. So one factory serves both, and nothing the phone
+/// was told by a checkout page can print a receipt.
 ///
 /// ═══ AND NO ARITHMETIC ═══
 /// Every figure below is a column, or a getter on the model that owns that column
@@ -37,16 +33,13 @@ import '../../data/models/models.dart';
 
 /// How the money reached the hostel.
 ///
-/// ONE VALUE TODAY. Rent is handed over at the desk; there is no other path money can take
-/// into this app. The stamp still exists as a field rather than a hard-coded string because a
-/// receipt that does not say where it came from is worth less on a disputed month, and because
-/// the online value returns with online payment.
+/// A receipt that does not say where the money came from is worth less on a disputed month.
 enum ReceiptChannel {
   /// Cash, UPI or a bank transfer handed over at the office and recorded by staff.
   desk('PAID AT THE OFFICE'),
 
-  /// 2026-11-04: rent paid in the app through Cashfree and confirmed by Cashfree's API.
-  online('PAID ONLINE · CASHFREE');
+  /// Paid in the app or on the website, and posted by the server.
+  online('PAID ONLINE');
 
   const ReceiptChannel(this.stamp);
 
@@ -120,8 +113,7 @@ class Receipt {
   final String? payerName;
   final String? hostelName;
 
-  /// A receipt for money taken at the hostel office, from the `fee_payments` row that
-  /// `wd_record_payment()` — or `wd_correct_payment()` — returned.
+  /// A receipt for one month, from its `fee_payments` row.
   ///
   /// NULL WHEN NOTHING HAS BEEN RECEIVED. A `fee_payments` row can exist with `amount_paid`
   /// zero; it is a month, not a payment.
@@ -131,7 +123,7 @@ class Receipt {
   /// withheld the moment a refund landed would take away the one piece of paper the resident
   /// needs in order to ask about it. So a refund is printed as its own money line rather than
   /// allowed to suppress the document. [refunds] is this month's rows from
-  /// `public.payment_refunds`, passed in by the screen that already holds them.
+  /// `public.rent_refunds`, passed in by the screen that already holds them.
   ///
   /// ═══ WHY THE HEADLINE IS THE MONTH'S TOTAL, NOT "THE AMOUNT JUST HANDED OVER" ═══
   /// `wd_record_payment` UPSERTS AND ADDS: a second payment in the same month tops up
@@ -162,7 +154,8 @@ class Receipt {
       // `paid_on` is a date the warden entered and the server accepted. It is null only on a
       // row created without a payment, which this factory has already refused.
       paidAt: payment.paidOn ?? payment.updatedAt,
-      channel: ReceiptChannel.desk,
+      // Only the server posts a payment without a person.
+      channel: payment.recordedBy == null ? ReceiptChannel.online : ReceiptChannel.desk,
       payerName: payer,
       hostelName: _clean(hostelName),
       facts: [
@@ -199,47 +192,6 @@ class Receipt {
       // the app telling one story about the same month.
       totalLabel: payment.status.label.toUpperCase(),
       totalValue: received,
-    );
-  }
-
-  /// A receipt for one Cashfree payment (2026-11-04), from a rent_payments row the server marked
-  /// SUCCESS after reading it back from Cashfree. Null for anything that was not captured.
-  static Receipt? forOnlinePayment({
-    required String receiptNo,
-    required double amount,
-    required String periodMonth,
-    required DateTime paidAt,
-    required String paymentId,
-    String? bankReference,
-    double refunded = 0,
-    String? payerName,
-    String? hostelName,
-  }) {
-    if (!(amount > 0)) return null;
-    final payer = _clean(payerName);
-    return Receipt._(
-      reference: receiptNo,
-      referenceLabel: 'RECEIPT NO',
-      amount: amount,
-      amountCaption: 'paid for ${receiptMonth(periodMonth)}',
-      periodMonth: periodMonth,
-      paidAt: paidAt,
-      channel: ReceiptChannel.online,
-      payerName: payer,
-      hostelName: _clean(hostelName),
-      facts: [
-        if (payer != null) ReceiptLine('Resident', payer),
-        ReceiptLine('Rent for', receiptMonth(periodMonth)),
-        const ReceiptLine('Method', 'UPI via Cashfree'),
-        ReceiptLine('Cashfree payment ID', paymentId),
-        if (bankReference != null && bankReference.isNotEmpty) ReceiptLine('Bank reference', bankReference),
-      ],
-      amounts: [
-        ReceiptLine('Paid', _money(amount)),
-        if (refunded > 0) ReceiptLine('Refunded', _money(refunded)),
-      ],
-      totalLabel: refunded >= amount ? 'REFUNDED' : 'PAID',
-      totalValue: _money(amount - refunded),
     );
   }
 

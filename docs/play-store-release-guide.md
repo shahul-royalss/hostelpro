@@ -1,18 +1,18 @@
-# Releasing Apnivaas 1.5.0 on Google Play: step by step
+# Releasing Apnivaas 1.9.0 on Google Play: step by step
 
-The file to upload is **`dist/APNIVAAS-1.5.0-b16.aab`** (version 1.5.0, version code 16, signed with the upload key).
-Play only needs the newest build. If a draft release with build 14 or 15 is open in Production, remove it
-from the draft and add build 16.
+The file to upload is **`dist/APNIVAAS-1.9.0.aab`** (version 1.9.0, version code 32, signed with the upload key).
+Play only needs the newest build. If a draft release with an older build is open in Production, remove it
+from the draft and add build 32.
 Do the steps in order. Each one says where to click.
 
 ---
 
 ## Before you start (5 minutes)
-1. **Check the website is updated.** Open https://hostelpro-three.vercel.app/legal/privacy and confirm it says
-   **4 November 2026**. Vercel deploys about 2 minutes after the GitHub push. If the page still shows an older date,
+1. **Check the website is updated.** Open https://apnivaas.vercel.app/legal/privacy and confirm it says
+   **23 December 2026**. Vercel deploys about 2 minutes after the GitHub push. If the page still shows an older date,
    open vercel.com → project → Deployments and wait for the newest deployment to turn green.
-2. **Razorpay:** dashboard.razorpay.com → Settings → Webhooks → open the Apnivaas webhook → make sure
-   **payment.captured** and **order.paid** are both ticked → Save.
+2. **PayU:** the key and salt are saved, the webhook is set and one real payment has worked
+   (`docs/payments.md`, "Switching it on").
 3. **Keep the reviewer logins ready**: one owner account and one tenant account that work, with their email or phone and password.
    You enter them in step B2. Never put passwords in a document or a screenshot.
 
@@ -22,12 +22,14 @@ Do the steps in order. Each one says where to click.
 1. Go to **play.google.com/console** → choose the **ShaReshi Tech** account → open **Apnivaas**.
 2. Left menu: **Test and release → Production** (or **Testing → Internal testing** if you want to try it with
    your own phone first, which is recommended). Click **Create new release**.
-3. **App bundles → Upload** → choose `dist/APNIVAAS-1.5.0-b16.aab`. Wait for "1.5.0 (16)" to appear.
-4. **Release name:** `1.5.0 (16)`.
+3. **App bundles → Upload** → choose `dist/APNIVAAS-1.9.0.aab`. Wait for "1.9.0 (32)" to appear.
+4. **Release name:** `1.9.0 (32)`.
 5. **Release notes** (paste under `<en-IN>`):
    ```
-   • Pay rent by UPI through Cashfree, confirmed automatically and settled to your PG owner
-   • Owners: turn on online rent, see collections and settlements, refund in the app
+   • Pay rent online with PayU; the month turns to paid as soon as the payment is confirmed
+   • Owners see each online payment and when the money is sent to them
+   • Now also for flats and houses, shops and offices, and societies and groups
+   • Simpler home screens for every role, in six languages
    • Sign in with Google, Facebook or Truecaller; six languages
    • Owners drop the PG's exact pin on a satellite map; tenants open it in Google Maps
    • Tenants browse PGs and see whether beds are available before asking to join
@@ -41,7 +43,7 @@ Do the steps in order. Each one says where to click.
 ## B. App content (left menu → **Policy and programs → App content**)
 Open each item below and press **Save** in each one.
 
-1. **Privacy policy:** `https://hostelpro-three.vercel.app/legal/privacy`
+1. **Privacy policy:** `https://apnivaas.vercel.app/legal/privacy`
 2. **App access:** choose "All or some functionality is restricted" → **Add instructions**:
    - Name: `Owner login`, with the owner username and password, and the note "Sign in with email or phone and password on the first screen."
    - Add another set for the **tenant** login.
@@ -56,7 +58,7 @@ Open each item below and press **Save** in each one.
    | Location | Approximate location | Yes | No | Optional | App functionality |
    | **Personal info** | Name, Email address, Phone number, Address, User IDs | Yes | No | Required (name, phone); optional (address) | App functionality, Account management |
    | Personal info | Other info (date of birth, gender, emergency contact) | Yes | No | Optional | App functionality |
-   | **Financial info** | Payment info (owner's UPI ID, UTR numbers) | Yes | No | Optional | App functionality |
+   | **Financial info** | User payment info (what a payer types on PayU's page inside the app; an owner's UPI ID) | Yes | No | Optional | App functionality |
    | Financial info | Purchase history (plans, rent payments) | Yes | No | Required | App functionality |
    | **Photos and videos** | Photos (profile photo, PG photos) | Yes | No | Optional | App functionality |
    | **Files and docs** | Files and docs (ID document images) | Yes | No | Optional | App functionality, Fraud prevention |
@@ -66,12 +68,11 @@ Open each item below and press **Save** in each one.
    Then answer:
    - "Is all of the user data collected by your app encrypted in transit?" **Yes**
    - "Do you provide a way for users to request that their data is deleted?" **Yes**, with the URL
-     `https://hostelpro-three.vercel.app/legal/account-deletion`
+     `https://apnivaas.vercel.app/legal/account-deletion`
    - "Biometric": do **not** tick it. The fingerprint check happens on the phone and nothing is collected.
 
-   Press **Next** until **Submit**. The full list, with reasons, is in `docs/data-safety.md` §3.8.
-7. **Financial features:** declare that the app lets tenants pay rent to their PG owner, through Razorpay and
-   through the tenant's own UPI app. It offers no loans, no credit and no crypto.
+   Press **Next** until **Submit**. The full list, with reasons, is in `docs/data-safety.md` §2.
+7. **Financial features:** declare that the app lets tenants pay rent to their PG owner, through PayU. It offers no loans, no credit and no crypto.
 8. **Government apps, News, Health, COVID-19:** answer **No** or "not applicable" to each.
 9. **Permissions:** the app uses **foreground** location only (no background location), the camera and biometric, and no SMS
    or call-log access. If Play asks about a location foreground service, the answer is **No**; it was removed.
@@ -82,7 +83,7 @@ Open each item below and press **Save** in each one.
 1. Keep the name **Apnivaas** and the short and full descriptions. Add one line about "create your account
    and pay rent by UPI" if you like.
 2. **Phone screenshots:** replace them with new ones of the redesigned app, at least 4: sign-in, owner home,
-   tenant home and payments. Take them on your phone with build 16 installed. Use portrait, 1080×1920 or larger.
+   tenant home and payments. Take them on your phone with build 32 installed. Use portrait, 1080×1920 or larger.
 3. **Save**.
 
 ---

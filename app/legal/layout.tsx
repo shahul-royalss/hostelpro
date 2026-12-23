@@ -33,6 +33,8 @@ const NAV = [
   { href: "/legal", label: "Overview" },
   { href: "/legal/privacy", label: "Privacy Policy" },
   { href: "/legal/terms", label: "Terms of Use" },
+  { href: "/legal/refunds", label: "Cancellation & refunds" },
+  { href: "/legal/delivery", label: "Shipping & delivery" },
   { href: "/legal/account-deletion", label: "Delete your data" },
 ] as const;
 
@@ -42,7 +44,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       <header className="glass-bar sticky top-0 z-20 border-b">
         <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-page-mobile py-3 md:px-page-desktop">
           <Link
-            href="/legal"
+            href="/"
             className="flex items-center gap-3 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-control bg-navy text-white shadow-sm">
@@ -50,7 +52,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
             </span>
             <span className="leading-tight">
               <span className="block text-card-title text-navy">{APP_NAME}</span>
-              <span className="label-caps block">Legal</span>
+              <span className="label-caps block">Home</span>
             </span>
           </Link>
           <Button asChild variant="secondary" size="sm">

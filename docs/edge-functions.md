@@ -1,7 +1,7 @@
 # Edge Functions — deploy runbook
 
 **No secret value appears in this file, or anywhere else in this repository.** Everything below
-tells you which secret to set and how to set it; the values come from the Supabase and Razorpay
+tells you which secret to set and how to set it; the values come from the Supabase and PayU
 dashboards and go straight into Supabase's secret store. Nothing is committed.
 
 ---
@@ -20,11 +20,10 @@ APK is a *published* service-role key, and there is no way to un-publish it.
 So the key never goes near the phone. It lives in Supabase's secret store, is injected into the
 Edge Function process at runtime, and the phone holds nothing but an ordinary user session. The
 phone asks; the server decides and acts. The only Supabase credential in the app is the **anon
-key**, which is meant to be public, and the only Razorpay credential in the app is the
-**key id** (`rzp_test_…` / `rzp_live_…`), which is also meant to be public.
+key**, which is meant to be public. PayU's key and salt are not in the app at all.
 
-This is also why there is no WebView and no browser hand-off anywhere in the flow. An Edge
-Function is a server, not a browser. Every screen completes inside the app.
+Every screen completes inside the app. PayU's payment page is the one web page, and it opens inside the
+app's payment screen.
 
 ---
 
@@ -93,8 +92,10 @@ afterwards — the only difference is that nothing arrives while the app is clos
 | `sa-owner-account` | `super_admin` | Resets a hostel owner's password, or moves their login to a new email. The owner is resolved from the hostel, never sent | **on** (default) |
 | `owner-create-staff` | `owner` | Creates the manager or warden login for a hostel that owner owns | **on** (default) |
 | `warden-register-student` | `warden` | Creates a student login, uploads photo + ID proof, writes the students row and assigns a bed | **on** (default) |
-| `razorpay-order` | `student` | Opens a Razorpay order for the caller's own outstanding rent | **on** (default) |
-| `razorpay-webhook` | Razorpay (no user) | Receives payment webhooks, signature-verified | **off** — see §5 |
+| `payu-checkout` | any signed-in payer | Opens a payment for the caller's own rent or plan, or checks one | **on** (default) |
+| `payu-return` | PayU (no user) | Where PayU sends the payer back, and its webhooks. Marks nothing as paid by itself: it asks PayU's server | **off** — see §5 |
+| `payu-worker` | the database's own job | Checks open payments, refunds and settlements every five minutes | **on** (default) |
+| `payu-admin` | `super_admin` with two-step login | Refunds, checks one payment, shows whether PayU is connected | **on** (default) |
 | `email-verification` | any signed-in user | Reports whether the caller's address is proved — and records the proof when GoTrue says the confirmation link was opened | **on** (default) |
 
 `email-verification` is the only one of these that is **not** on the critical path of anything.
@@ -160,16 +161,14 @@ rotate the key on your own schedule instead of depending on the platform default
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` are injected by the platform into every deployed function.
 Do not set them by hand.
 
-### 4.2 The Razorpay secrets (payments path)
+### 4.2 The PayU secrets (payments path)
 
 ```bash
-npx supabase secrets set RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx
-npx supabase secrets set RAZORPAY_KEY_SECRET=<razorpay-key-secret>
-npx supabase secrets set RAZORPAY_WEBHOOK_SECRET=<razorpay-webhook-secret>
+npx supabase secrets set PAYU_MERCHANT_KEY=<key> PAYU_MERCHANT_SALT=<salt>
 ```
 
-`RAZORPAY_KEY_ID` is publishable and is also shipped in the app. `RAZORPAY_KEY_SECRET` and
-`RAZORPAY_WEBHOOK_SECRET` must never leave the server, for the same reason as §4.1.
+Both must stay on the server, for the same reason as §4.1. `PAYU_MODE=test` switches to PayU's test system;
+leave it out for real payments.
 
 ### 4.3 All at once, and how to check
 
@@ -177,9 +176,8 @@ npx supabase secrets set RAZORPAY_WEBHOOK_SECRET=<razorpay-webhook-secret>
 # One command, several secrets:
 npx supabase secrets set \
   NIVORA_SERVICE_ROLE_KEY=<service_role-key> \
-  RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx \
-  RAZORPAY_KEY_SECRET=<razorpay-key-secret> \
-  RAZORPAY_WEBHOOK_SECRET=<razorpay-webhook-secret>
+  PAYU_MERCHANT_KEY=<key> \
+  PAYU_MERCHANT_SALT=<salt>
 
 # Lists NAMES and digests only — never the values:
 npx supabase secrets list
@@ -202,14 +200,13 @@ npx supabase functions deploy sa-create-owner
 npx supabase functions deploy sa-owner-account
 npx supabase functions deploy owner-create-staff
 npx supabase functions deploy warden-register-student
-npx supabase functions deploy razorpay-order
-npx supabase functions deploy razorpay-webhook --no-verify-jwt
+npx supabase functions deploy payu-checkout payu-worker payu-admin
+npx supabase functions deploy payu-return --no-verify-jwt
 ```
 
-`--no-verify-jwt` on the webhook only. Razorpay's servers do not hold a project JWT, so with the
-gate on, every delivery would 401 before the function ran. That function authenticates its caller
-by verifying Razorpay's HMAC signature instead — which is stronger than a shared bearer token,
-because it also proves the *body* was not altered. Do not add that flag to any of the others —
+`--no-verify-jwt` on `payu-return` only. PayU's servers and a payer's browser hold no project JWT. That
+function believes nothing it is sent: it asks PayU's server about the payment, and it accepts a dispute
+message only on the address with the secret ending. Do not add that flag to any of the others —
 least of all `sa-owner-account`, which hands out an owner's password.
 
 Secrets take effect on the next invocation; you do not have to redeploy after `secrets set`.
@@ -474,7 +471,7 @@ read `auth.mfa_amr_claims` and why that table can never gain a row for a PKCE li
    a `redirect_to` only if it is on the allow-list or shares a hostname with the Site URL, and a
    custom scheme shares a hostname with nothing — so it needs the allow-list entry.
 
-   Site URL itself is **already correct** (`https://hostelpro-three.vercel.app`); earlier
+   Site URL itself is **already correct** (`https://apnivaas.vercel.app`); earlier
    revisions of this file said `http://localhost:3000`, which the owner has since fixed. It does
    not need to change again.
 

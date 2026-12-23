@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../shared/clay/clay.dart';
 import '../../shared/finance/expense_stats_screen.dart';
 import '../../shared/glass/glass.dart';
+import '../../core/i18n/i18n.dart';
 import '../auth/verify_email_screen.dart';
 import 'notices/compose_notice_sheet.dart';
 import 'notices/owner_notices_screen.dart';
@@ -21,7 +22,7 @@ import '../shell/join_requests.dart';
 import 'requests/staff_requests.dart';
 import 'widgets/checkouts_notice.dart';
 import '../../data/repositories/stay_repository.dart' show ownerCheckoutSummaryProvider;
-import 'rooms/floor_plan_screen.dart';
+import 'profile/pg_profile_editor_screen.dart';
 import 'staff/owner_staff_screen.dart';
 import 'tasks/owner_tasks_screen.dart';
 import 'widgets/cashflow_chart.dart';
@@ -30,17 +31,17 @@ import 'widgets/states.dart' show ErrorNote, whenAsync;
 import '../warden/data/warden_providers.dart' show feeFilterProvider, selectedMonthProvider;
 import '../warden/fees/warden_fees_screen.dart' show WardenFeesScreen;
 import '../common/refresh_all.dart';
-import '../../core/i18n/i18n.dart';
 
 /// HOME — "how is my PG business doing, and what is waiting on me?" — answered in the order an
 /// owner asks it.
 ///
 /// ── THE LAYOUT IS THE CANVAS'S OWNER HOME ────────────────────────────────────────────────
 ///
-/// Under the forest header (drawn by the shell — see [OwnerHeader]): an Overview strip of stat
-/// tiles led by the month's collections, the one gold banner when something has a deadline, the
-/// quick actions, and the list of what needs the owner. Below the fold, the 30-day cash flow and
-/// the noticeboard's latest. Three things about that are deliberate:
+/// Under the forest header (drawn by the shell — see [OwnerHeader]): whoever is waiting for an
+/// answer, an Overview strip of stat tiles led by the month's collections, the one gold banner
+/// when something has a deadline, the list of what needs the owner, and four quick actions. Below
+/// the fold, the 30-day cash flow and the noticeboard's latest. Four things about that are
+/// deliberate:
 ///
 ///  1. ONE HERO. The month's collections are the forest tile with the gold bar; every other
 ///     figure is a plain card. Two heroes would make neither the headline.
@@ -50,6 +51,9 @@ import '../../core/i18n/i18n.dart';
 ///  3. ONE BANNER, AT MOST. The subscription when it is running out, otherwise the rent still to
 ///     collect, otherwise nothing — the gold surface means "this has a deadline", and a second
 ///     one would make neither urgent.
+///  4. ONE PLACE PER DESTINATION (round 7). A quick action is something the owner DOES that no
+///     tab and no tile above already opens; the rooms, the payments and the complaints used to
+///     be here three times over.
 ///
 /// EVERY NUMBER HERE IS COUNTED BY POSTGRES. rpc_hostel_stats returns all of them in one query
 /// (db/schema.sql), and rpc_daily_finance returns the chart series zero-filled. Nothing on this
@@ -122,7 +126,13 @@ class OwnerDashboardScreen extends ConsumerWidget {
           // First, not under the figures: the ask is about this ACCOUNT, and hanging it under
           // the PG's numbers would read as being about the PG.
           const _Gutter(child: VerifyEmailBanner()),
-          PlanEndedBanner(hostelId: hostelId),
+          // The one thing that stops everything else on this page from working.
+          if (stats.value case final s? when subscriptionNotice(s)?.severe ?? false)
+            _DeadlineBanner(hostelId: hostelId, stats: s, padding: _waitingPadding),
+          // Somebody is waiting for a yes or a no. Each draws nothing when nobody is.
+          const JoinRequestsEntry(padding: _waitingPadding),
+          const StaffRequestsEntry(padding: _waitingPadding),
+          CheckoutsNotice(hostelId: hostelId, padding: _waitingPadding),
           _Gutter(
             child: SectionHeader(
               title: 'Overview',
@@ -156,17 +166,13 @@ class OwnerDashboardScreen extends ConsumerWidget {
             stats,
             loading: () => const SizedBox.shrink(),
             error: (_) => const SizedBox.shrink(),
-            data: (s) => s == null ? const SizedBox.shrink() : _DeadlineBanner(stats: s),
-          ),
-          const SizedBox(height: OwnerRhythm.sectionGap),
-          // Not behind the query: every action here opens a screen that loads its own data, so
-          // a dashboard whose figures failed is still the way to everything else.
-          _Gutter(child: _QuickActions(hostelId: hostelId)),
-          const JoinRequestsEntry(padding: EdgeInsets.fromLTRB(Space.md, OwnerRhythm.sectionGap, Space.md, 0)),
-          const StaffRequestsEntry(padding: EdgeInsets.fromLTRB(Space.md, OwnerRhythm.sectionGap, Space.md, 0)),
-          CheckoutsNotice(
-            hostelId: hostelId,
-            padding: const EdgeInsets.fromLTRB(Space.md, OwnerRhythm.sectionGap, Space.md, 0),
+            data: (s) => s == null || (subscriptionNotice(s)?.severe ?? false)
+                ? const SizedBox.shrink()
+                : _DeadlineBanner(
+                    hostelId: hostelId,
+                    stats: s,
+                    padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 0),
+                  ),
           ),
           whenAsync(
             stats,
@@ -177,6 +183,10 @@ class OwnerDashboardScreen extends ConsumerWidget {
                 : _Gutter(child: _NeedsAttention(stats: s, hostelId: hostelId)),
           ),
           const SizedBox(height: OwnerRhythm.sectionGap),
+          // Not behind the query: every action here opens a screen that loads its own data, so
+          // a dashboard whose figures failed is still the way to everything else.
+          _Gutter(child: _QuickActions(hostelId: hostelId)),
+          const SizedBox(height: OwnerRhythm.sectionGap),
           _Gutter(child: _CashflowSection(period: period, stats: stats.value)),
           const SizedBox(height: OwnerRhythm.sectionGap),
           _Gutter(child: _NoticesSection(hostelId: hostelId)),
@@ -185,6 +195,9 @@ class OwnerDashboardScreen extends ConsumerWidget {
     );
   }
 }
+
+/// For the entries above the Overview: nothing over them, a gap under each one that is drawn.
+const _waitingPadding = EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md);
 
 /// The page gutter, for every section that does not bleed.
 class _Gutter extends StatelessWidget {
@@ -200,8 +213,8 @@ class _Gutter extends StatelessWidget {
 // OVERVIEW
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The Overview strip: money in, money owed, beds, complaints, today's ledger, and the way to
-/// the expense trends — in that order, because that is the order the questions come in.
+/// The Overview strip: money in, money owed, beds, complaints and today's ledger — in that
+/// order, because that is the order the questions come in.
 ///
 /// EVERY TILE OPENS ITS DETAIL (round 5): Collected and Pending open the month's rent, resident
 /// by resident (the warden's collections screen for this PG, Pending filtered to the unpaid);
@@ -227,6 +240,7 @@ class _Overview extends ConsumerWidget {
     final rate = s.occupancyRate;
     final complaints = s.openComplaints;
     final unpaid = s.studentsUnpaid;
+    final category = ref.watch(workspaceProvider);
 
     return StatCarousel(
       children: [
@@ -255,13 +269,17 @@ class _Overview extends ConsumerWidget {
           onTap: () => openRent(s.feesPending > 0 ? FeeStatus.unpaid : null),
         ),
         StatTile(
-          icon: ClayIcons.beds,
-          label: 'Beds filled',
+          icon: category.unitIcon,
+          label: category.unitsFilled,
           // A PG with no beds configured has no ratio to print — "0/0" reads as a failed
           // business rather than an unfinished setup — so that one case gets the dash and the
           // sentence instead.
           value: rate == null ? '—' : '${s.occupiedBeds}/${s.totalBeds}',
-          caption: rate == null ? 'No beds set up yet' : '${percentLabel(rate)} occupancy',
+          caption: rate != null
+              ? '${percentLabel(rate)} occupancy'
+              : category.isPg
+                  ? 'No beds set up yet'
+                  : 'Nothing set up yet',
           // The room grid is the answer to "which beds are free".
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => OwnerPgDetailScreen(hostelId: hostelId)),
@@ -291,27 +309,23 @@ class _Overview extends ConsumerWidget {
               : 'From the revenue ledger',
           onTap: () => ref.read(ownerTabProvider.notifier).go(OwnerTab.money),
         ),
-        StatTile(
-          style: StatTileStyle.tonal,
-          icon: ClayIcons.analytics,
-          value: 'Expense trends',
-          label: 'Month by month for this PG',
-          onTap: () => Navigator.of(context).push(ExpenseStatsScreen.route(hostelId)),
-        ),
       ],
     );
   }
 }
 
-/// The one gold banner: whatever on this PG has a deadline.
+/// The one gold banner: whatever here has a deadline, or the next step when nothing does.
 ///
-/// THE SUBSCRIPTION FIRST, AND WITH NO BUTTON. Renewal is a Super Admin write
-/// (rls-policies.sql), so the next step is a phone call, never a control in this app — a
-/// "Renew" here would be a dead end. Otherwise the month's outstanding rent, with the way to
-/// the Money tab, because "who has paid" is the list that answers "who has not".
+/// THE SUBSCRIPTION FIRST. Its button opens the plan page and not a purchase: renewal is a Super
+/// Admin write (rls-policies.sql), and a "Renew" here would be a dead end. Then the month's
+/// outstanding rent, with the way to the Money tab, because "who has paid" is the list that
+/// answers "who has not". And for a place nobody lives in yet, how the first tenant gets in —
+/// the question every new owner has, and one that disappears by itself once it is answered.
 class _DeadlineBanner extends ConsumerWidget {
-  const _DeadlineBanner({required this.stats});
+  const _DeadlineBanner({required this.hostelId, required this.stats, required this.padding});
+  final String hostelId;
   final HostelStats stats;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -322,6 +336,9 @@ class _DeadlineBanner extends ConsumerWidget {
         title: notice.title,
         message: notice.detail,
         icon: notice.severe ? ClayIcons.security : ClayIcons.calendar,
+        actionLabel: 'See your plan',
+        actionSemanticLabel: 'Open plan and billing',
+        onAction: () => Navigator.of(context).push(PlanBillingScreen.route(hostelId)),
       );
     } else if (stats.feesPending > 0) {
       banner = ActionBanner(
@@ -332,13 +349,30 @@ class _DeadlineBanner extends ConsumerWidget {
         actionSemanticLabel: 'See who has paid this month',
         onAction: () => ref.read(ownerTabProvider.notifier).go(OwnerTab.money),
       );
+    } else if (stats.totalBeds > 0 && stats.occupiedBeds == 0) {
+      final category = ref.watch(workspaceProvider);
+      final name = watchActiveHostelName(ref);
+      if (name == null) return const SizedBox.shrink();
+      banner = ActionBanner(
+        title: 'Next: bring people in',
+        message: context.tr(
+          'Ask them to install Apnivaas, choose {type}, then {role}, and search for {name}. '
+          'Their request comes to you here.',
+          {
+            'type': context.tr(category.label),
+            'role': context.tr(category.payer.title),
+            'name': name,
+          },
+        ),
+        icon: category.payer.icon,
+        actionLabel: 'Add photos',
+        actionSemanticLabel: 'Add a logo and photos so they recognise it',
+        onAction: () => Navigator.of(context).push(PgProfileEditorScreen.route(hostelId)),
+      );
     } else {
       return const SizedBox.shrink();
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 0),
-      child: banner,
-    );
+    return Padding(padding: padding, child: banner);
   }
 }
 
@@ -346,11 +380,8 @@ class _DeadlineBanner extends ConsumerWidget {
 // QUICK ACTIONS
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Eight things an owner does from here, each opening a screen or sheet that already existed.
-///
-/// NOTHING HERE IS NEW POWER. Posting a notice, assigning a task and editing the layout were
-/// already the owner's; reading complaints, payments, rooms, staff and expenses already had
-/// screens. What changed is that they are one tap from Home instead of two or three.
+/// Four things an owner does that no tab and no tile above opens: tell everybody something, give
+/// somebody a job, add or remove a login, and look at what the place costs month by month.
 class _QuickActions extends ConsumerWidget {
   const _QuickActions({required this.hostelId});
   final String hostelId;
@@ -369,23 +400,6 @@ class _QuickActions extends ConsumerWidget {
               showComposeNoticeSheet(context, hostelId: hostelId, hostelName: hostelName),
         ),
         QuickActionTile(
-          icon: ClayIcons.complaint,
-          label: 'Read complaints',
-          onTap: () => push(OwnerComplaintsScreen.route()),
-        ),
-        QuickActionTile(
-          icon: ClayIcons.collectPayment,
-          label: 'See who paid',
-          onTap: () => ref.read(ownerTabProvider.notifier).go(OwnerTab.money),
-        ),
-        QuickActionTile(
-          icon: ClayIcons.rooms,
-          label: 'View rooms',
-          onTap: () => push(
-            MaterialPageRoute<void>(builder: (_) => OwnerPgDetailScreen(hostelId: hostelId)),
-          ),
-        ),
-        QuickActionTile(
           icon: ClayIcons.tasks,
           label: 'Assign a task',
           onTap: () => showAssignTaskSheet(context, hostelId: hostelId),
@@ -399,11 +413,6 @@ class _QuickActions extends ConsumerWidget {
           icon: ClayIcons.expense,
           label: 'Track expenses',
           onTap: () => push(ExpenseStatsScreen.route(hostelId)),
-        ),
-        QuickActionTile(
-          icon: ClayIcons.beds,
-          label: 'Edit layout',
-          onTap: () => push(FloorPlanScreen.route(hostelId)),
         ),
       ],
     );

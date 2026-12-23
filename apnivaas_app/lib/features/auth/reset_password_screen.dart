@@ -18,6 +18,7 @@ import '../../core/theme/tokens.dart';
 import '../../shared/clay/clay.dart';
 import '../common/form_parts.dart';
 import 'auth_scaffold.dart';
+import 'authenticator_keypad.dart';
 import 'password_policy.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -110,7 +111,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 decoration: InputDecoration(
                   labelText: context.tr('New password'),
                   suffixIcon: IconButton(
-                    tooltip: _obscure ? 'Show password' : 'Hide password',
+                    tooltip: context.tr(_obscure ? 'Show password' : 'Hide password'),
                     icon:
                         Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     onPressed: () => setState(() => _obscure = !_obscure),
@@ -138,10 +139,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               if (_needsCode) ...[
                 const SizedBox(height: Space.sm),
-                TextFormField(
+                AuthenticatorKeypad(enabled: !_busy, builder: (focus) => TextFormField(
                   key: const ValueKey('reset-code'),
                   controller: _code,
                   enabled: !_busy,
+                  focusNode: focus,
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.done,
                   autofillHints: null,
@@ -153,7 +155,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   decoration: InputDecoration(labelText: context.tr('Code from your authenticator app')),
                   validator: (v) =>
                       (v ?? '').trim().length == 6 ? null : 'Enter the 6-digit code.',
-                ),
+                )),
               ],
               if (_error != null) ...[
                 const SizedBox(height: Space.sm),

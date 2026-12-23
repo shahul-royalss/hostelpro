@@ -366,8 +366,8 @@ export async function requireHostelContext(...roles: UserRole[]) {
   const user = await requireRole(...roles);
   const ctx = await ctxPromise;
   if (!ctx) {
-    // Owner without a hostel yet / staff without binding → nothing to show
-    redirect("/login?error=no-hostel");
+    // Signed-in users without a workspace need setup. /login redirects right back here.
+    redirect("/onboarding");
   }
   return { user, ctx };
 }

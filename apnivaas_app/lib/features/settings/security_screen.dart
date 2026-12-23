@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../auth/authenticator_keypad.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth/app_lock.dart';
 import '../../core/auth/auth_controller.dart';
+import '../../core/auth/social_sign_in.dart';
+import '../../data/providers.dart' show supabaseClientProvider;
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../shared/clay/app_header.dart';
@@ -327,6 +331,39 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
 
   Future<void> _signOut() => ref.read(authControllerProvider.notifier).signOut();
 
+  bool _linkingTruecaller = false;
+  bool _truecallerLinked = false;
+
+  Future<void> _linkTruecaller() async {
+    if (_linkingTruecaller) return;
+    setState(() => _linkingTruecaller = true);
+    String? message;
+    try {
+      final consent = await ref.read(truecallerCredentialSourceProvider).request();
+      if (!mounted || consent is SocialCredentialCancelled) return;
+      if (consent is SocialCredentialIssued) {
+        final result = await ref.read(supabaseClientProvider).functions.invoke('mobile-auth', body: {
+          'action': 'link_truecaller', 'code': consent.token, 'codeVerifier': consent.codeVerifier,
+        }).timeout(const Duration(seconds: 25));
+        if (result.data?['data']?['linked'] != true) throw const FormatException();
+        if (mounted) setState(() => _truecallerLinked = true);
+        message = 'Truecaller is linked. You can use it next time you sign in.';
+      } else if (consent is SocialCredentialFailed) {
+        message = consent.message;
+      }
+    } on FunctionException catch (e) {
+      final details = e.details;
+      message = details is Map && details['error'] is String ? details['error'] as String : 'Could not link Truecaller. Try again.';
+    } catch (_) {
+      message = 'Could not reach Truecaller sign-in. Check your connection and try again.';
+    } finally {
+      if (mounted) {
+        setState(() => _linkingTruecaller = false);
+        if (message != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(mfaStateProvider);
@@ -506,6 +543,12 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                   if (!widget.required) ...[
                     const SizedBox(height: Space.lg),
                     const _AppLockCard(),
+                    if (session != null && session.role.wire != 'super_admin' && ref.watch(truecallerCredentialSourceProvider).isAvailable)
+                      OutlinedButton.icon(
+                        onPressed: _linkingTruecaller || _truecallerLinked ? null : _linkTruecaller,
+                        icon: const Icon(Icons.phone_in_talk_rounded),
+                        label: Text(_truecallerLinked ? 'Truecaller linked' : _linkingTruecaller ? 'Linking Truecaller…' : 'Link Truecaller'),
+                      ),
                   ],
                   const SizedBox(height: Space.lg),
                   // THE DOCUMENTS, READABLE AT ANY TIME — not only at the gate that asked.
@@ -1221,9 +1264,10 @@ class _CodeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return TextField(
+    return AuthenticatorKeypad(enabled: enabled, builder: (focus) => TextField(
       controller: controller,
       enabled: enabled,
+      focusNode: focus,
       keyboardType: TextInputType.number,
       maxLength: _codeLength,
       autocorrect: false,
@@ -1236,7 +1280,7 @@ class _CodeField extends StatelessWidget {
         counterText: '',
       ),
       onChanged: (_) => onChanged(),
-    );
+    ));
   }
 }
 

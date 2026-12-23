@@ -114,6 +114,15 @@ class HostelHit {
         'hostel' => 'Hostel',
         'co_living' => 'Co-living',
         'flats' => 'Flats',
+        'houses' => 'Houses',
+        'rooms' => 'Rooms',
+        'shops' => 'Shops',
+        'offices' => 'Offices',
+        'stalls' => 'Stalls',
+        'society' => 'Society',
+        'classes' => 'Classes',
+        'club' => 'Gym or club',
+        'other' => 'Group',
         _ => 'PG',
       };
 

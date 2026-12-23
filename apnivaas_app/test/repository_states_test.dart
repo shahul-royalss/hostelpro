@@ -389,16 +389,8 @@ void main() {
     });
   });
 
-  // WHAT USED TO BE HERE. A group called "the settlement watch has two endings and they are
-  // different signals" drove `settlementUpdates()` — the loop that polled `payment_intents`
-  // after a Razorpay checkout closed, and whose two endings were "the server reached a verdict"
-  // and "we stopped waiting and genuinely do not know whether the money left your account".
-  // Online payment is out of v1 (rent is handed over at the warden's desk), that loop went with
-  // the checkout, and its tests went with it rather than being kept green against dead code.
-  //
-  // The property those tests were protecting has NOT gone anywhere: an outcome nobody knows is
-  // not a failure, and must never be offered a "try again" that could take money twice. It is
-  // held down by [SideEffect] and by `AppFailure.isRetryable`, which the group below covers.
+  // An outcome nobody knows is not a failure, and must never be offered a "try again" that could
+  // take money twice. It is held down by [SideEffect] and by `AppFailure.isRetryable`.
 
   group('a timeout is not a dead socket', () {
     test('no answer leaves the outcome unknown; a refused socket does not', () {

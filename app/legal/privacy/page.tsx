@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
         title="Privacy Policy"
         summary={
           APP_NAME +
-          " is hostel and PG management software. This policy explains exactly what personal data it holds about residents, their guardians, their visitors and hostel staff; why it is held; how long for; who else can reach it; and how to get a copy of it, correct it or have it erased."
+          " is software for running a hostel, a PG or another rented place. This policy explains exactly what personal data it holds about residents, their guardians, their visitors and hostel staff; why it is held; how long for; who else can reach it; and how to get a copy of it, correct it or have it erased."
         }
         updated={UPDATED}
       />
@@ -112,9 +112,8 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               Nothing here is sold, shared with advertisers or data brokers, or used to train AI
-              models. There is no advertising and no analytics of ours anywhere in it — see
-              section 3 for the one exception, which is Razorpay&rsquo;s own fraud checks during a
-              payment.
+              models. Section 6 names every company that handles any of it and says what each one
+              sees.
             </li>
             <li>
               {/* NO SINGLE NUMBER HERE, because there is not one. SIGNED_URL_TTL in
@@ -193,6 +192,12 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>A resident&rsquo;s account is deactivated when they check out of the hostel.</li>
           </ul>
+          <p>
+            {APP_NAME} is also used for flats and houses, shops and offices, and societies and other
+            groups. There the app uses other words: landlord, shop owner or organiser for the owner;
+            tenant, shopkeeper or member for the resident. What this policy says about a hostel or
+            PG, its Owner and its residents applies to them in the same way.
+          </p>
         </Section>
 
         <Section id="data" title="2. What personal data is held">
@@ -211,7 +216,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Account",
-                "Name, email, phone, role, hostel, active/inactive status, created and updated timestamps",
+                "Name, email, phone, role, hostel, the kind of place the account is used for, active/inactive status, created and updated timestamps",
                 "Every person with a login",
               ],
               [
@@ -251,7 +256,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Join requests",
-                "Which PG a tenant asked to join, an optional message, when, and the answer — accepted, declined with an optional note, cancelled or lapsed — with who gave it",
+                "Which PG a tenant asked to join, an optional message, the one question the app asks — when they want to move in, how many people will live there, or what the shop will sell — when it was sent, and the answer — accepted, declined with an optional note, cancelled or lapsed — with who gave it",
                 "The tenant, and the staff member who answered",
               ],
               [
@@ -266,7 +271,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Your PG",
-                "Its name, type, who it is for, address, locality, city, pincode, floors and rooms; only if the owner sets it, its exact map position, from the phone's precise location or a pin placed on a map, which people looking for a PG see while it is listed; and its profile: a logo, up to six cover photos, a description, amenities and house rules",
+                "Its name, type, who it is for, address, locality, city, pincode, and how many floors, rooms, homes, shops or members it has; only if the owner sets it, its exact map position, from the phone's precise location or a pin placed on a map, which people looking for a PG see while it is listed; and its profile: a logo, up to six cover photos, a description, amenities and house rules",
                 "The owner, by inference",
               ],
               [
@@ -276,18 +281,23 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Plan payments and demo requests",
-                "The plan an owner paid for, the amount, the method, the Razorpay order and payment references and the outcome; and, for a demo, the name, phone number, PG name, city, size and time slot given",
+                "The plan an owner paid for, the amount, the method, the payment references and the outcome; and, for a demo, the name, phone number, PG name, city, size and time slot given",
                 "Owners",
               ],
               [
                 "Fee records",
-                "Month, amount due (from the tenant's check-in date), amount paid, payment date, a cash / UPI / bank label, free-text notes, and the gateway's reference where rent was paid online",
+                "Month, amount due (from the tenant's check-in date), amount paid, payment date, a cash / UPI / bank label, free-text notes, and the payment's reference where rent was paid online",
                 "The resident",
               ],
               [
-                "UPI rent payments",
-                "The Owner's UPI ID and payee name, which the tenants of that PG can see; and for each UPI payment a tenant submits, the amount, the month, the UTR (transaction ID) they enter, and whether staff confirmed or rejected it, with any note",
-                "The Owner, and the tenant who paid",
+                "Online payments",
+                "For each payment made through PayU: who paid, for which property and which month or plan, the amount, the method, whether it went through, the references of PayU and the bank, and any refund or dispute. For rent, also when and with which bank reference it reached the Owner. If a resident's record has no email address, the one typed for the payment receipt is saved to it",
+                "The person who paid, and the Owner",
+              ],
+              [
+                "Where an Owner's rent is sent",
+                "The UPI ID an Owner gives and the name on it, and, where the Owner has a PayU account of their own, the reference of that account. The PAN and bank details PayU asks for to open one go to PayU and are not stored here",
+                "The Owner",
               ],
               [
                 "Complaints and leave",
@@ -339,25 +349,19 @@ export default function PrivacyPolicyPage() {
               decide anything about them.
             </li>
             <li>
-              <strong>No card number, bank account or CVV, and no tenant&rsquo;s UPI ID.</strong> This is still true now
-              that rent can be paid inside the app: those details are typed into{" "}
-              <strong>Razorpay&rsquo;s own checkout</strong> — which on Android runs inside the app — and go to Razorpay, never to {APP_NAME}. What
-              comes back is a reference saying that a payment of a stated amount succeeded. Rent
-              paid at the desk in cash is recorded by your warden as a cash entry. Rent paid by UPI
-              to the Owner is paid in your own UPI app, straight to the Owner&rsquo;s UPI ID;{" "}
-              {APP_NAME} stores only the UTR, amount and month you enter, and staff confirm it
-              against their own UPI app or bank. {APP_NAME} never holds your money in any of these
-              cases — see section 6.
+              <strong>No UPI PIN, card number or bank password.</strong> You pay on PayU&rsquo;s own
+              page and approve the payment in your UPI app or with your bank; {APP_NAME} never sees
+              them.
             </li>
             <li>
               <strong>No location history, no device contacts, no calendar, no biometric data, no
-              advertising identifier.</strong> The Android build declares fourteen permissions and
+              advertising identifier.</strong> The Android build declares twelve permissions and
               no others. Seven are ours: internet access; the ability to tell whether you are
               online; the camera, used only when you choose to photograph yourself, an identity
               document, a receipt, a complaint or your PG, and never opened on its own; permission
               to post notifications; <strong>precise location</strong> and approximate location
               (Android lets you choose which to give), asked for in words first and used only when
-              you tap &ldquo;PGs near you&rdquo; or set your PG&rsquo;s position; and the{" "}
+              you look for places near you or set your PG&rsquo;s position; and the{" "}
               <strong>biometric</strong> permission, used only by the optional app lock. Your
               location is read once, sent to the server only to measure distances to PGs, and not
               saved &mdash; not with your account and not in the security log. An owner&rsquo;s PG
@@ -369,26 +373,16 @@ export default function PrivacyPolicyPage() {
               the phone too.
               Four more are pulled in by the notification machinery itself &mdash; waking the
               device, vibrating, receiving the message and an internal, app-scoped receiver
-              permission. The last two come from Razorpay&rsquo;s checkout SDK: NFC, so a payment
-              card can be tapped, and a basic phone-state permission. {APP_NAME} reads neither of
-              Razorpay&rsquo;s two. One comes from Truecaller&rsquo;s sign-in: it lets the app ask the
+              permission. One comes from Truecaller&rsquo;s sign-in: it lets the app ask the
               Truecaller app on your phone whether you are signed in to it, and is used only when
               you tap Continue with Truecaller. The advertising-ID permission is stripped from the build
               explicitly, so that no future dependency can quietly reintroduce it.
             </li>
             <li>
-              {/* The Android app bundles Razorpay's native Checkout SDK, which runs its own
-                  device and session checks during a payment — that is exactly why the Data Safety
-                  form declares "Device or other IDs · Fraud prevention". Claiming no third-party
-                  tracking here would contradict the form the same app files, which is the most
-                  common privacy-related rejection there is. See legal_documents.dart, which
-                  carries the identical sentence. */}
               <strong>
                 No analytics, session replay or crash reporting of our own, no advertising, and no
                 tracking across other apps or sites.
               </strong>{" "}
-              Razorpay&rsquo;s checkout runs its own device and session checks while a payment is
-              open, for its own fraud prevention; {APP_NAME} receives none of it.
             </li>
             <li>
               <strong>No advertising and no profiling.</strong> Nothing here is used to build a
@@ -556,11 +550,11 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Wardens and Owner of your PG",
-                "Your check-out request; and each UPI payment you submit, which they confirm or reject",
+                "Your check-out request, and your rent record. The Owner also sees each online payment and what has been sent on to them",
               ],
               [
                 "Tenants of a PG",
-                "Its UPI ID and payee name, so they can pay",
+                "Their own rent records and online payments",
               ],
               [
                 "Anyone signed in who is looking for a PG",
@@ -568,7 +562,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Platform administrator",
-                "Platform-wide access for support and tenant administration, including demo requests, which platform staff use to call the Owner. Every action is written to the security log",
+                "Platform-wide access for support and tenant administration, including demo requests, which platform staff use to call the Owner, and online payments — who paid, for what, the amounts and the references — to send rent on to the Owner, trace a missing payment or return one. Every action is written to the security log",
               ],
             ]}
           />
@@ -600,14 +594,9 @@ export default function PrivacyPolicyPage() {
                 "Encrypted backup archives, retained 90 days",
               ],
               [
-                "Cashfree Payments",
-                "Taking rent paid in the app for most PGs and settling it to the PG Owner's own UPI ID (Cashfree Easy Split)",
-                "From a tenant who pays: name, phone, email and the amount; Cashfree's checkout runs inside the app and hands UPI payments to the UPI app the tenant picks, and those details never reach us. From an Owner who turns on online rent: legal name, email, phone, UPI ID, PAN and, if they have one, GSTIN, which Cashfree needs to verify them and settle to them. We keep the UPI ID and only the last four characters of the PAN, and receive back payment and settlement statuses, amounts, identifiers, bank references and UTRs. Cashfree keeps its own records under its own policy",
-              ],
-              [
-                "Razorpay",
-                "Processing an online rent payment for the PGs that still take rent through Razorpay, and an Owner's payment for an Apnivaas plan",
-                "Your name, email and phone, so the payment can be attributed to you. On Android its checkout runs inside the app: while a payment is open it takes the card, UPI or netbanking details you type and checks which UPI apps are installed so it can offer them, and those details go to Razorpay, never to us. We receive back only the amount, the identifiers and the method, and Razorpay keeps its own record under its own policy",
+                "PayU",
+                "Taking the payments made online: rent, and an Owner's plan. It tells us whether each payment went through, with its references",
+                "Your name, email address and mobile number, the amount, what it is for and an order reference, and whatever you enter on its page. An Owner with a PayU account of their own deals with PayU for that account under PayU's own terms",
               ],
               [
                 "Google",
@@ -640,8 +629,7 @@ export default function PrivacyPolicyPage() {
             Your location is worked out by your phone&rsquo;s own location service &mdash; on most
             Android phones that is Google Play services, under Google&rsquo;s own settings, which
             also shows the &ldquo;Turn on location&rdquo; prompt &mdash; and {APP_NAME} passes it to
-            nobody. A UPI payment is handled by your own UPI app and bank, not by {APP_NAME} or any
-            company named above.
+            nobody.
           </p>
           <p>
             Data is encrypted in transit and at rest. The DPDP Act permits transfer of personal data
@@ -755,7 +743,7 @@ export default function PrivacyPolicyPage() {
                 "Kept for as long as the hostel's workspace exists, and removed with it. The nightly job does not age these: a task names the staff member it was assigned to, and deleting it while that person still works there would erase the hostel's own operating history",
               ],
               [
-                "Fee, expense, revenue, UPI payment, subscription and plan payment records",
+                "Fee, expense, revenue, online payment, subscription and plan payment records",
                 "Kept indefinitely. This is the one exception, and it is not the hostel's to waive: a business has a statutory duty to keep records of money received, and those duties run for years",
               ],
               [

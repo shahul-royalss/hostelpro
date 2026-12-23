@@ -33,15 +33,6 @@ target 'Runner' do
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 
-  # THE RAZORPAY PIN, the iOS twin of the one in android/build.gradle.kts. razorpay_flutter
-  # 1.4.6's podspec says `s.dependency 'razorpay-pod'` with no version at all, but its Swift
-  # imports RazorpayCore and conforms to RazorpayEventCallback, which exist only from
-  # razorpay-pod 1.5.0 onward (earlier versions vendor a single Razorpay.xcframework and nothing
-  # else). An unversioned dependency resolves to whatever the spec source offers on the day, so
-  # a stale or mirrored source could hand back 1.4.x and the plugin would stop compiling. This
-  # states the floor the plugin actually needs, and lets fixes within 1.5 through.
-  pod 'razorpay-pod', '~> 1.5.8'
-
   target 'RunnerTests' do
     inherit! :search_paths
   end
@@ -56,11 +47,10 @@ post_install do |installer|
     #
     # Flutter 3.47.1 builds iOS plugins with Swift Package Manager by default (features.dart:
     # stable enabledByDefault true), and Runner.xcodeproj is already wired for it. Every plugin
-    # here ships a Package.swift except razorpay_flutter, so permission_handler_apple builds under
+    # here ships a Package.swift, so permission_handler_apple builds under
     # SPM, and under SPM its Package.swift switches each permission on by itself when the
     # matching NS*UsageDescription key is in Info.plist. NSCameraUsageDescription is there, so
-    # the camera works because of Info.plist, not because of this Podfile. The Podfile is still
-    # used, but only for razorpay_flutter.
+    # the camera works because of Info.plist, not because of this Podfile.
     #
     # Under COCOAPODS it is the other way round: nothing reads Info.plist, every permission is
     # compiled OUT unless a PERMISSION_* macro turns it on, and lib/data/capture.dart's

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 505" width="650" height="505">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e1ebdd"/><stop offset="1" stop-color="#fbebcc"/></linearGradient>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#fff6d8"/><stop offset="1" stop-color="#efd4a1"/></linearGradient>
+    <pattern id="slats" width="8" height="18" patternUnits="userSpaceOnUse"><path d="M3 0v18" stroke="#21574b" stroke-width="2"/></pattern>
+    <g id="pane">
+      <rect width="38" height="55" fill="#fff4d5"/>
+      <rect x="3" y="3" width="32" height="49" fill="#24534b"/>
+      <path d="M6 6h12v43H6zM21 6h11v43H21z" fill="#72a795"/>
+      <path d="M6 6h12v23L6 40zm15 0h11v8L21 26z" fill="#a6caba"/>
+      <path d="M-2 55h42" stroke="#24534b" stroke-width="4"/>
+    </g>
+    <g id="bush">
+      <path d="M0 0q-16-11-9-27Q0-23 1-9q2-19 11-24 4 17-6 29 7-12 18-10Q21-2 5 1z" fill="#347358"/>
+      <path d="M-4 1q-19-2-16-18Q-6-14-4 1M1-1q-9-20 1-30Q8-16 1-1" fill="#84a653"/>
+      <path d="M-11 0h24l-4 20H-7z" fill="#c75736"/><path d="M-12 2h26" stroke="#ef8453" stroke-width="5"/>
+    </g>
+    <g id="floor">
+      <use href="#pane" x="11"/><use href="#pane" x="69"/><use href="#pane" x="126"/>
+      <path d="M-9 62h192v11H-9z" fill="#387258"/><path d="M-9 73h192v5H-9z" fill="#194c41"/>
+      <path d="M0 78h174v8H12z" fill="#aa753c" opacity=".32"/>
+      <use href="#bush" x="59" y="42"/>
+      <path d="M-5 62V38h184v24" fill="url(#slats)" stroke="#1b5245" stroke-width="3"/>
+    </g>
+    <g id="tree">
+      <path d="M-7-174c-24 9-31 43-26 59-35 34-6 68 26 61C19-43 56-75 31-111c6-30-10-71-38-63Z" fill="#488564"/>
+      <path d="M-7-174q29 58 2 120c29 10 58-30 36-57 7-32-12-73-38-63Z" fill="#25604b"/>
+      <path d="M0 0v-144M0-83l20-26M0-104l-17-21" stroke="#153c34" fill="none" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="awning">
+      <path d="M0 0h20l7 31q-12 15-23 0z" fill="#ffe8bb"/>
+      <path d="M20 0h20l10 31q-11 15-23 0z" fill="#cf5638"/>
+    </g>
+  </defs>
+  <path d="M50 425V269C50 115 167 23 321 23s280 97 280 246v156Z" fill="url(#sky)"/>
+  <circle cx="447" cy="138" r="76" fill="#f9b445"/>
+  <path fill="#fffdf0" d="M72 204q0-16 24-17 11-35 45-22 19-24 44-3 13 9 14 23 25-3 31 19zm332-85q9-15 26-13 10-27 36-18 19 7 19 19 26-4 36 12z"/>
+  <path fill="none" stroke="#315b4d" stroke-width="3" stroke-linecap="round" d="M111 104q11-3 19 6 4-13 16-14m-5 30q10-3 15 4 5-10 16-10m169-53q9-3 17 7 7-12 17-12"/>
+  <path fill="#c6d4af" d="M49 418V302h28v-47h44v40h36v-70h72v94h159V196h43v48h32v-12h52v-48h33v75h43v92h9v67z"/>
+  <use href="#tree" transform="translate(568 431) scale(1.12 1.33)"/>
+  <path d="M13 454Q265 422 635 455q-201 37-622-1" fill="#e4dfc6"/>
+  <path d="M191 155h166v292H191z" fill="#ce8154"/>
+  <path d="M219 133v-21h12V93h50v22h38v16" fill="#2a6353"/>
+  <path d="M230 104h52m-52-13h52" stroke="#153c34" stroke-width="5"/>
+  <path fill="url(#wall)" d="M239 126h175v320H239z"/>
+  <path fill="#dda567" d="M180 147l59-21v320h-59z"/>
+  <path d="M173 142l65-22h184v11H236l-63 22z" fill="#21574b"/>
+  <path d="M240 132h174v9H240z" fill="#ecd3ab"/>
+  <use href="#floor" x="239" y="151"/><use href="#floor" x="239" y="241"/>
+  <path d="M194 162v58l28-9v-58zm0 87v58l28-9v-58z" fill="#386c57"/>
+  <path d="M208 158v58m0 28v58" stroke="#f2c182" stroke-width="4"/>
+  <path d="M239 327h175v121H239z" fill="#ffe9b9"/>
+  <path d="M285 444v-67a36 36 0 0 1 72 0v67" fill="#205047"/>
+  <path fill="#ad5937" d="M294 444v-68a27 27 0 0 1 54 0v68z"/>
+  <path d="M321 349v95m-52-1h104m-111 6h118" fill="none" stroke="#7d422e" stroke-width="5"/>
+  <path d="M315 403h12" stroke="#ffd273" stroke-width="6" stroke-dasharray="4 5"/>
+  <use href="#pane" x="366" y="354"/>
+  <path d="M91 446V278l80-62 85 62v168Z" fill="#f1aa78"/>
+  <path d="M81 285l90-72 96 72" stroke="#194c41" stroke-width="16" fill="none" stroke-linejoin="round"/>
+  <path d="M91 288l80-62 85 62v12l-85-63-80 63Z" fill="#904738" opacity=".26"/>
+  <use href="#pane" x="117" y="293"/><use href="#pane" x="191" y="293"/>
+  <path d="M88 361h171v8H88zM150 446v-67h49v67z" fill="#21574b"/>
+  <path d="M158 446v-60h32v60z" fill="#5f9074"/>
+  <use href="#bush" x="132" y="427"/><use href="#bush" x="222" y="427"/>
+  <path d="M397 446V285h151v161z" fill="#e7ad57"/>
+  <path d="M387 282h171v13H387z" fill="#255446"/>
+  <path d="M411 319h123v124H411z" fill="#184d44"/>
+  <path d="M417 351h61v62h-61zm68 0h43v84h-43z" fill="#7bb4a1"/>
+  <path d="M417 351h55l-55 60zm68 0h43v12l-43 50z" fill="#a5cbaf"/>
+  <path d="M391 307h161l15 34H375z" fill="#ed7753"/>
+  <use href="#awning" transform="translate(391 307) skewX(-33)"/><use href="#awning" transform="translate(431 307) skewX(-18)"/>
+  <use href="#awning" transform="translate(471 307) skewX(-5)"/><use href="#awning" transform="translate(511 307) skewX(11)"/>
+  <path d="M396 442h155" stroke="#93543d" stroke-width="9"/>
+  <use href="#tree" transform="translate(73 446) scale(1.03 1.04)"/>
+  <use href="#tree" transform="translate(593 446) scale(.86 .69)"/>
+  <path d="M35 447q-22-37 15-42 8-29 28-14 28-7 29 23 19 5 11 33zm492 0q-7-24 13-25 7-36 31-17 13-15 31 0 36 8 19 42z" fill="#709b54"/>
+  <use href="#bush" transform="translate(263 423) scale(1.25)"/>
+  <path d="M16 449h616m-567 14h63m286 4h145" stroke="#254f43" stroke-width="4" stroke-linecap="round"/>
+  <g fill="none" stroke="#163e35" stroke-width="4" stroke-linejoin="round">
+    <circle cx="383" cy="430" r="20"/><circle cx="449" cy="430" r="20"/>
+    <path d="M383 430l19-32 13 32h-32m32 0 23-31h-36l-6-14m53 45-16-50h12" stroke="#bb4a2d"/>
+    <path d="M387 385h18m27-6h14" stroke-linecap="round"/>
+  </g>
+</svg>

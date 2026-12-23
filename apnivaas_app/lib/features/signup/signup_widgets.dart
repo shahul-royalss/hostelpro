@@ -15,7 +15,7 @@ import '../auth/auth_scaffold.dart';
 
 /// "Step 2 of 4" and a segmented bar. The words carry the meaning; the bar is decoration.
 class StepIndicator extends StatelessWidget {
-  const StepIndicator({super.key, required this.step, this.of = 4});
+  const StepIndicator({super.key, required this.step, this.of = 5});
 
   final int step;
   final int of;
@@ -29,7 +29,7 @@ class StepIndicator extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Step $step of $of',
+          context.tr('Step {n} of {total}', {'n': '$step', 'total': '$of'}),
           style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: Space.xs),
@@ -149,11 +149,11 @@ Future<bool> askInWords(
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
+      title: Text(ctx.tr(title)),
+      content: Text(ctx.tr(message)),
       actions: [
-        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Not now')),
-        FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(confirm)),
+        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(ctx.tr('Not now'))),
+        FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(ctx.tr(confirm))),
       ],
     ),
   );
@@ -183,7 +183,7 @@ class ChoicePills<T> extends StatelessWidget {
       children: [
         for (final e in options.entries)
           ChoiceChip(
-            label: Text(e.value),
+            label: Text(context.tr(e.value)),
             selected: e.key == selected,
             onSelected: enabled ? (_) => onSelected(e.key) : null,
           ),
@@ -206,11 +206,11 @@ class GroupLabel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: t.textTheme.titleSmall),
+          Text(context.tr(text), style: t.textTheme.titleSmall),
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: Space.xxs),
-              child: Text(error!,
+              child: Text(context.tr(error!),
                   style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.error)),
             ),
         ],

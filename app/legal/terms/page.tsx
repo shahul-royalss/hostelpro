@@ -103,10 +103,8 @@ export default function TermsOfUsePage() {
               is deleted.
             </li>
             <li>
-              {APP_NAME} records rent payments. It never takes, holds or moves rent, and never sees a
-              card number, bank account or a tenant&rsquo;s UPI ID; rent paid by UPI goes straight
-              to the Owner&rsquo;s own UPI ID. An Owner&rsquo;s own plan is paid to us through
-              Razorpay and starts once our server has verified the payment.
+              Rent can be recorded at the desk or, where it is switched on, paid online through PayU.
+              The full rent goes to the property owner.
             </li>
             <li>
               How personal data is handled is set out separately in the{" "}
@@ -141,10 +139,16 @@ export default function TermsOfUsePage() {
             is delivered as a website and an Android app, and needs an internet connection.
           </p>
           <p>
+            It can also be used for flats and houses, shops and offices, and societies and other
+            groups. The app then shows only the parts that fit and uses the words that fit &mdash;
+            landlord, shopkeeper, member &mdash; and these terms apply in the same way.
+          </p>
+          <p>
             It is a record-keeping tool. It is <strong>not</strong> an accounting package, not a
             legal or tax adviser, and not a substitute for the agreement between a resident and
             their hostel. The rent, the deposit, the notice period and the house rules are matters
-            between those two; {APP_NAME} only records what they tell it.
+            between those two. {APP_NAME} keeps the records and, where it is switched on, lets rent be
+            paid online (section 6).
           </p>
         </Section>
 
@@ -220,9 +224,8 @@ export default function TermsOfUsePage() {
               a masked one would do;
             </li>
             <li>
-              write a review of a PG you have not stayed in, or one that is false or abusive; put
-              people in a PG&rsquo;s photos without their agreement; or enter a UTR for a UPI
-              payment you did not make;
+              write a review of a PG you have not stayed in, or one that is false or abusive, or put
+              people in a PG&rsquo;s photos without their agreement;
             </li>
             <li>
               copy, resell, sublicense or reverse-engineer the software, or extract data from it in
@@ -268,8 +271,8 @@ export default function TermsOfUsePage() {
               check-out requests promptly;
             </li>
             <li>
-              keeping the PG profile, its photos and the UPI ID accurate, and confirming a UPI
-              payment only after seeing it arrive in the Owner&rsquo;s UPI app or bank;
+              keeping the PG profile, its photos and the UPI ID the rent is sent to accurate, and
+              marking a transfer as received only once it is in the Owner&rsquo;s bank account;
             </li>
             <li>removing accounts for staff who leave.</li>
           </ul>
@@ -304,34 +307,39 @@ export default function TermsOfUsePage() {
             ]}
           />
           <p>
-            Rent reaches the hostel one of three ways, and {APP_NAME} is not holding it in any. A
-            warden records a payment already made in cash, by UPI or by bank transfer; or, if the
-            resident chooses, the payment is taken by <strong>Razorpay</strong> in
-            Razorpay&rsquo;s own checkout under Razorpay&rsquo;s terms, and {APP_NAME} passes it the
-            payer&rsquo;s name, email, phone and the amount, and receives back only a confirmation
-            and the transaction identifiers; or the resident pays <strong>by UPI</strong> from their
-            own UPI app straight to the Owner&rsquo;s UPI ID and enters the UTR, which counts as
-            paid only when the Owner or a Warden confirms it &mdash; the app never takes the
-            phone&rsquo;s word for it. In no case does {APP_NAME}{" "}
-            <strong>take, hold, transfer or refund money</strong>, and in no case does it store a
-            card number, a bank account number, a CVV or the resident&rsquo;s UPI ID.
+            <strong>Paying rent.</strong> Staff can record rent received at the desk. Where online
+            rent is switched on for a property, a resident can also pay through PayU, a payment
+            company, from any UPI app. The month is marked as paid once PayU confirms the payment to
+            our server &mdash; never because of a screenshot or a message on the phone. For the
+            resident that month is then settled, even while the money is on its way to the owner. Any
+            charge PayU adds is shown on its page before you pay.
           </p>
           <p>
-            A receipt reflects what a member of staff recorded or what the gateway confirmed; it is
-            not independent confirmation that money changed hands. If a receipt is wrong, the hostel
-            corrects it. Rent, deposits, refunds and any dispute about them are between the resident
-            and the hostel.
+            <strong>Where the rent goes.</strong> The full rent goes to the owner; we take nothing
+            out of it. PayU pays it into the owner&rsquo;s own PayU account or, where PayU has
+            approved that arrangement, to {OPERATOR.legalName}, which sends it on to the UPI ID the
+            owner gave. The owner can follow each payment in the app.
+          </p>
+          <p>
+            <strong>When something goes wrong.</strong> If money left your account but the month still
+            shows as due, do not pay again. Open the payment in the app, which asks PayU what
+            happened, or write to us. A payment made twice, or for a month that was already settled,
+            is returned through PayU to where it came from. Other refunds, deposits and disputes about
+            rent are between the resident and the hostel. See the{" "}
+            <Link href="/legal/refunds">cancellation and refund policy</Link>.
+          </p>
+          <p>
+            A receipt reflects what a member of staff recorded or what PayU confirmed; it is not
+            independent confirmation that money changed hands. If a receipt is wrong, the hostel
+            corrects it.
           </p>
           <p>
             <strong>An Owner&rsquo;s plan.</strong> An Owner who creates their own account gets their
-            first PG free for one month, once. After that a plan is bought in the app: the plans and
-            their prices are the ones the app shows at the time, set by us. The payment is taken by
-            Razorpay in its own checkout and is paid to us; {APP_NAME} never sees the card number,
-            UPI ID or bank account. The plan starts only once our server has verified the payment
-            with Razorpay, and adds its months to the end of the current plan. A plan does not renew
-            by itself. If a payment went wrong, write to us at the contact in section 8. A free demo
-            you book is a request for a call from us, which we confirm or rearrange. Fees for a
-            hostel set up by the platform administrator are agreed with the operator separately.
+            first PG free for one month, once. After that the PG needs a plan; the{" "}
+            <Link href="/pricing">pricing page</Link> lists what each one costs. A plan runs to its end
+            date and never renews or charges you by itself. A free demo you book is a request for a
+            call from us, which we confirm or rearrange. Fees for a hostel set up by the platform
+            administrator are agreed with the operator separately.
           </p>
         </Section>
 

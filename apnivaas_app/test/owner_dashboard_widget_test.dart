@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/data/models/models.dart';
+import 'package:mobile/data/models/workspace_category.dart';
+import 'package:mobile/data/people_providers.dart' show pendingJoinCountProvider;
 import 'package:mobile/data/providers.dart';
 import 'package:mobile/features/owner/owner_dashboard_screen.dart';
 import 'package:mobile/features/owner/owner_insights.dart';
@@ -111,6 +113,8 @@ Future<void> _pumpDashboard(
   List<Hostel> owned = const [],
   AsyncValue<List<ActivityItem>>? activity,
   bool throughShell = false,
+  int joinRequests = 0,
+  WorkspaceCategory category = WorkspaceCategory.pgHostel,
 }) async {
   // A phone-sized surface only builds what fits on it, and a ListView does not build what is
   // off screen — so a 600pt window would make "the section below the chart is missing" and
@@ -124,6 +128,8 @@ Future<void> _pumpDashboard(
     ProviderScope(
       overrides: [
         sessionProvider.overrideWithValue(_session),
+        workspaceProvider.overrideWithValue(category),
+        pendingJoinCountProvider.overrideWith((ref) => joinRequests),
         currentHostelIdProvider.overrideWithValue(_hostelId),
         currentPeriodMonthProvider.overrideWithValue(_period),
         myHostelsProvider.overrideWith((ref) => owned.isEmpty ? [_sunrise] : owned),
@@ -296,22 +302,60 @@ void main() {
     expect(find.textContaining('Nothing has happened yet'), findsNothing);
   });
 
-  testWidgets("the quick actions are the owner's own screens, one tap from Home",
+  testWidgets('four quick actions, and none that a tab or a tile above already opens',
       (tester) async {
     await _pumpDashboard(tester);
 
+    for (final label in ['Post a notice', 'Assign a task', 'Manage staff', 'Track expenses']) {
+      expect(find.text(label), findsOneWidget, reason: '$label is missing from Home');
+    }
     for (final label in [
-      'Post a notice',
       'Read complaints',
       'See who paid',
       'View rooms',
-      'Assign a task',
-      'Manage staff',
-      'Track expenses',
       'Edit layout',
+      'Expense trends',
     ]) {
-      expect(find.text(label), findsOneWidget, reason: '$label is missing from Home');
+      expect(find.text(label), findsNothing, reason: '$label is already a tab or a tile');
     }
+  });
+
+  testWidgets('somebody waiting for an answer comes before every figure', (tester) async {
+    await _pumpDashboard(tester, joinRequests: 2);
+
+    expect(find.text('2 people are waiting for your answer'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Join requests')).dy,
+        lessThan(tester.getTopLeft(find.text('Overview')).dy));
+    // And what needs the owner comes before what the owner may want to do.
+    expect(tester.getTopLeft(find.text('Needs your attention')).dy,
+        lessThan(tester.getTopLeft(find.text('Quick actions')).dy));
+  });
+
+  testWidgets('a new place is shown how its first person gets in, until somebody has',
+      (tester) async {
+    final empty = _stats(
+      studentsPaid: 0,
+      studentsUnpaid: 0,
+      feesCollected: 0,
+      feesPending: 0,
+      occupiedBeds: 0,
+      activeStudents: 0,
+    );
+    await _pumpDashboard(tester, stats: empty);
+    expect(find.text('Next: bring people in'), findsOneWidget);
+    expect(find.textContaining('choose PG & Hostel, then Tenant, and search for'), findsOneWidget);
+    expect(find.text('Add photos'), findsOneWidget);
+
+    // A shop owner reads their own words, not a PG's.
+    await tester.pumpWidget(const SizedBox());
+    await _pumpDashboard(tester, stats: empty, category: WorkspaceCategory.shops);
+    expect(find.textContaining('choose Shops & Offices, then Shopkeeper'), findsOneWidget);
+    expect(find.text('Shops rented'), findsOneWidget);
+    expect(find.text('Beds filled'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pumpDashboard(tester);
+    expect(find.text('Next: bring people in'), findsNothing);
   });
 
   testWidgets('a lapsed subscription is stated, and offers no button it cannot honour', (
@@ -326,6 +370,10 @@ void main() {
     expect(find.textContaining('read-only'), findsOneWidget);
     // Renewal is a Super Admin write. A "Renew" button here would be a dead end.
     expect(find.widgetWithText(FilledButton, 'Renew'), findsNothing);
+    expect(find.text('See your plan'), findsOneWidget);
+    // It stops everything else on the page from working, so it comes before the figures.
+    expect(tester.getTopLeft(find.text('Subscription expired 3 days ago')).dy,
+        lessThan(tester.getTopLeft(find.text('Overview')).dy));
     // And it is the ONE banner: the rent still owing waits behind it.
     expect(find.text('Rent still to collect'), findsNothing);
   });

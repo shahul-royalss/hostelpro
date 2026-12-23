@@ -13,11 +13,10 @@
 ///
 /// ── WHAT THIS FILE DRAWS, AND FOR WHOM ───────────────────────────────────────────────────
 ///
-/// [StaffHostelBar] names the PG at the top of the warden's and the manager's home screen.
-/// Until now neither said which PG it was showing (the masthead carries the greeting, not the
-/// property), which did not matter while the answer could only ever be one PG. It adds a
-/// Switch PG control ONLY for somebody with two or more; a warden with one PG sees the name and
-/// nothing else, because a switcher with one choice in it is furniture.
+/// [StaffHostelBar] is the Switch PG control at the top of the warden's and the manager's home
+/// screen, ONLY for somebody with two or more PGs. Which PG this is, the header says for
+/// everybody; a warden with one PG sees no card, because a switcher with one choice in it is
+/// furniture.
 ///
 /// ── WHY THE SESSION IS RE-READ, AND WHY THAT READ MAY NOT FAIL QUIETLY ───────────────────
 ///
@@ -32,6 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
@@ -89,11 +89,12 @@ Future<String?> switchStaffHostel(ProviderContainer container, String hostelId) 
 
 /// Opens the switch sheet and, when a switch lands, says where the person is now.
 ///
-/// The messenger is captured BEFORE the sheet opens. A successful switch rebuilds the whole
+/// The messenger and the words are captured BEFORE the sheet opens. A successful switch rebuilds the whole
 /// shell for the new PG, so the screen whose context opened the sheet is gone by the time
 /// there is anything to say; the app-level messenger is not.
 Future<void> openStaffHostelSwitcher(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
+  final done = context.tr('Now working in {name}');
   // A fresh list each time the sheet opens, drawn over the held one so nothing flickers. PGs
   // granted or taken away since the last read show up, and `is_active` is the server's word,
   // which is what lets [_StaffHostelSheetState._choose] notice a PG that moved elsewhere.
@@ -104,21 +105,15 @@ Future<void> openStaffHostelSwitcher(BuildContext context) async {
   );
   if (name == null) return;
   messenger.showSnackBar(
-    SnackBar(content: Text('Now working in $name'), behavior: SnackBarBehavior.floating),
+    SnackBar(content: Text(done.replaceAll('{name}', name)), behavior: SnackBarBehavior.floating),
   );
 }
 
-/// The PG this home screen belongs to, and the way to another one when there is one.
+/// The way to the other PG this person works in, when there is one: "You also work in" over its
+/// name, and Switch PG at the trailing edge. The header above names the PG on the screen.
 ///
-/// A card at the head of the home: the building from the Property tab, "Working in" over the
-/// PG's name, and Switch PG at the trailing edge for somebody with two or more. A card rather
-/// than a heading because it is the SCOPE of everything below it — every figure on the screen
-/// is this PG's — and a card reads as the frame those figures sit in, not as their first row.
-///
-/// THE NAME COMES FROM WHICHEVER READ HAS IT. The access list names every PG the person may
-/// work in; the hostel row (which both home screens already watch, so this costs nothing) names
-/// the current one. Either is enough, and a failed access list must not cost the warden the
-/// name of the PG they are standing in.
+/// IT ALWAYS LISTENS, even when it draws nothing: noticing that the PG moved on another device
+/// is this widget's job for everybody.
 class StaffHostelBar extends ConsumerWidget {
   const StaffHostelBar({super.key, required this.hostelId});
 
@@ -129,12 +124,7 @@ class StaffHostelBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context);
     final hostels = ref.watch(myStaffHostelsProvider).value ?? const <StaffHostel>[];
-    String? name;
-    for (final h in hostels) {
-      if (h.hostelId == hostelId) name = h.name;
-    }
-    name ??= ref.watch(hostelProvider(hostelId)).value?.name;
-    final several = hostels.length >= 2;
+    final others = [for (final h in hostels) if (h.hostelId != hostelId) h];
 
     // A FRESH LIST THAT DISAGREES WITH THE SESSION MEANS THE SESSION IS STALE. `is_active` is
     // the server's `users.hostel_id` as of this read, and [hostelId] is the session's copy. They
@@ -158,16 +148,17 @@ class StaffHostelBar extends ConsumerWidget {
       }
     });
 
+    if (others.isEmpty) return const SizedBox.shrink();
+    final name = others.length == 1 ? others.single.name : context.tr('{count} other PGs', {'count': '${others.length}'});
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
 
     final label = Semantics(
-      label: name == null ? 'Loading your PG' : 'Current PG: $name',
+      label: 'You also work in $name',
       container: true,
       excludeSemantics: true,
       child: Row(
         children: [
-          // The building, from the Property tab: this card is the scope of everything below.
           const ClayIcon(ClayIcons.navProperty, size: ClaySize.nav),
           const SizedBox(width: Space.sm),
           Flexible(
@@ -175,19 +166,19 @@ class StaffHostelBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Working in', style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  context.tr('You also work in'),
+                  style: muted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: Space.hair),
-                name == null
-                    // A quiet block while both reads are in flight: the name's own footprint,
-                    // so the page does not jump when it lands, and no invented "Your PG" in its
-                    // place.
-                    ? const Skeleton(width: 160, height: IconSize.md)
-                    : Text(
-                        name,
-                        style: t.textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                Text(
+                  name,
+                  style: t.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -207,9 +198,7 @@ class StaffHostelBar extends ConsumerWidget {
     // the same rule a list row follows. Up to the root's 1.4x ceiling they share one row, the
     // name giving way and the control not.
     final Widget body;
-    if (!several) {
-      body = label;
-    } else if (scale >= 1.6) {
+    if (scale >= 1.6) {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [label, switcher],
@@ -225,14 +214,8 @@ class StaffHostelBar extends ConsumerWidget {
     }
 
     return FlatSurface(
-      padding: EdgeInsets.fromLTRB(
-          Space.sm, Space.xs, several ? Space.xxs : Space.sm, Space.xs),
-      child: ConstrainedBox(
-        // The 48dp the control needs, kept when it is absent, so a warden who gains a second
-        // PG does not see the card grow.
-        constraints: const BoxConstraints(minHeight: Space.huge),
-        child: Align(alignment: AlignmentDirectional.centerStart, child: body),
-      ),
+      padding: const EdgeInsets.fromLTRB(Space.sm, Space.xs, Space.xxs, Space.xs),
+      child: Align(alignment: AlignmentDirectional.centerStart, child: body),
     );
   }
 }

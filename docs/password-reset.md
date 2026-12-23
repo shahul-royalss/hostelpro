@@ -191,13 +191,13 @@ tells the user to check spam and to fall back to asking their hostel owner.
 3. Supabase dashboard → **Authentication → URL Configuration** → add the callback to
    **Redirect URLs**:
    ```
-   https://hostelpro-three.vercel.app/reset-password/callback
+   https://apnivaas.vercel.app/reset-password/callback
    http://localhost:3000/reset-password/callback     (development only)
    ```
    GoTrue refuses any `redirectTo` that is not on this list, so **the flow cannot work until
    this is done** — the link will bounce to the site root instead.
 4. Set `NEXT_PUBLIC_APP_URL` in the Vercel project environment to
-   `https://hostelpro-three.vercel.app`. Reset links are built from configuration and never from
+   `https://apnivaas.vercel.app`. Reset links are built from configuration and never from
    the `Host` header (a header-derived link is a phishing primitive), and `appOrigin()` refuses a
    `localhost` value in production, so getting this wrong fails visibly rather than silently.
 

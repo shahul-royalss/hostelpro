@@ -44,7 +44,7 @@ final saHostelControlsProvider = Provider<SaHostelControls>(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// The changes a Super Admin can make from one hostel's screen.
-enum SaHostelAction { resetPassword, changeEmail, suspend, reactivate, cancelPlan, rename }
+enum SaHostelAction { resetPassword, changeEmail, suspend, reactivate, grantAccess, cancelPlan, rename }
 
 /// Which control, if any, is in flight for one hostel. Null when idle.
 ///
@@ -86,6 +86,11 @@ class SaHostelActionNotifier extends Notifier<SaHostelAction?> {
         (c) => c.setHostelStatus(hostelId, status),
         (_) => _refreshHostel(stats: true),
       );
+
+  Future<String> grantAccess(DateTime end) => _run(
+    SaHostelAction.grantAccess, (c) => c.grantAccess(hostelId, end),
+    (_) { _refreshHostel(stats: true); ref.invalidate(saSubscriptionHistoryProvider(hostelId)); },
+  );
 
   Future<int> cancelPlan(String reason) => _run(
         SaHostelAction.cancelPlan,
@@ -182,16 +187,17 @@ final saTabProvider = NotifierProvider<SaTab, int>(SaTab.new);
 /// Which hostels to list. Value equality so two identical searches share one cache entry and
 /// one request — without it every keystroke that produced the same text would refetch.
 final class SaHostelQuery {
-  const SaHostelQuery({this.search, this.subState, this.hostelStatus});
+  const SaHostelQuery({this.search, this.subState, this.hostelStatus, this.category});
 
   /// Matched by Postgres against hostel name, owner name, owner email and address. Debouncing
   /// keystrokes is the screen's job; each distinct value here is a distinct request.
   final String? search;
+  final String? category;
   final SubscriptionState? subState;
   final HostelStatus? hostelStatus;
 
   bool get isFiltered =>
-      (search ?? '').trim().isNotEmpty || subState != null || hostelStatus != null;
+      (search ?? '').trim().isNotEmpty || subState != null || hostelStatus != null || category != null;
 
   SaHostelQuery copyWith({
     String? search,
@@ -202,6 +208,7 @@ final class SaHostelQuery {
     bool clearHostelStatus = false,
   }) {
     return SaHostelQuery(
+      category: category,
       search: clearSearch ? null : (search ?? this.search),
       subState: clearSubState ? null : (subState ?? this.subState),
       hostelStatus: clearHostelStatus ? null : (hostelStatus ?? this.hostelStatus),
@@ -211,12 +218,12 @@ final class SaHostelQuery {
   @override
   bool operator ==(Object other) =>
       other is SaHostelQuery &&
-      other.search == search &&
+      other.search == search && other.category == category &&
       other.subState == subState &&
       other.hostelStatus == hostelStatus;
 
   @override
-  int get hashCode => Object.hash(search, subState, hostelStatus);
+  int get hashCode => Object.hash(search, subState, hostelStatus, category);
 }
 
 /// The Hostels tab's live query. Held apart from the list so changing a filter does not have to
@@ -280,6 +287,7 @@ class SaHostelListNotifier extends PagedNotifier<SaHostelRow> {
       ref.read(saRepositoryProvider).hostels(
             page: page,
             search: query.search,
+            category: query.category,
             subState: query.subState,
             hostelStatus: query.hostelStatus,
           );
@@ -296,13 +304,6 @@ final saHostelProvider =
 /// Backs the Overview — session-held per the lifetime policy, so a pull-to-refresh redraws the
 /// chart in place rather than blanking it, and the series is dropped the moment the admin
 /// signs out.
-/// Where one hostel's rent settles. autoDispose: it is read on one card of one screen, and it
-/// must be re-read after a change rather than served from a cache that predates it.
-final saPayoutProvider =
-    FutureProvider.autoDispose.family<SaPayout, String>((ref, hostelId) {
-  return ref.watch(saRepositoryProvider).payoutFor(hostelId);
-});
-
 final saOnboardingProvider = FutureProvider.autoDispose<List<OnboardingPoint>>((ref) {
   holdForSession(ref);
   return ref.watch(saRepositoryProvider).onboardingSeries();

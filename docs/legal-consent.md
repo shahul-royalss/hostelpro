@@ -37,9 +37,9 @@ recorded cannot be evidenced when it is questioned.
 
 | Play Console field | URL |
 |---|---|
-| Store listing → Privacy policy | `https://hostelpro-three.vercel.app/legal/privacy` |
-| App content → Data safety → account deletion | `https://hostelpro-three.vercel.app/legal/account-deletion` |
-| (not a Console field, but linked from the app) | `https://hostelpro-three.vercel.app/legal/terms` |
+| Store listing → Privacy policy | `https://apnivaas.vercel.app/legal/privacy` |
+| App content → Data safety → account deletion | `https://apnivaas.vercel.app/legal/account-deletion` |
+| (not a Console field, but linked from the app) | `https://apnivaas.vercel.app/legal/terms` |
 
 ---
 

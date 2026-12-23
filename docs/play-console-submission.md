@@ -12,7 +12,7 @@ versionCode 7, release name `1.1.0 (7)` ([Step 4](#step-4--versioncode-7-and-pro
 > **The rename (2026-10-12).** The product is now called **Apnivaas**, and the developer shown on
 > the listing, **ShaReshi Tech**, is the operator named in the Terms and the Privacy Policy. Only
 > names changed. The package, the upload key, the demo logins (`demo.*@nivora.app`), the
-> `hostelpro-three.vercel.app` legal URLs and the support mailbox all stay as they are. Instructions
+> `apnivaas.vercel.app` legal URLs and the support mailbox all stay as they are. Instructions
 > below that were carried out before the rename keep the old name where it describes what was done
 > then.
 
@@ -243,17 +243,17 @@ leave it alone and put 8 on top. Once 8 is up, 7 has no further use.
    against C to F.
 3. **The owner redeploys the changed Edge Functions** from their own terminal. The permission
    system refuses production deploys from Claude (Step 4 A3). That is every function whose code
-   changed (`email-verification`, `razorpay-order`), plus every function whose imports reach a
+   changed (`email-verification`), plus every function whose imports reach a
    changed file in `supabase/functions/_shared/` (`caller.ts`, `tenant.ts`, `verification.ts`,
    also pulled in through `accounts.ts` and `audit.ts`). The list as of 2026-10-13:
 
    ```bash
    npx supabase login
-   npx supabase functions deploy complaint-photo email-verification mobile-auth owner-create-staff razorpay-order sa-create-owner sa-owner-account warden-register-student warden-student-credentials --project-ref nimxvgzscbanhtvgnjll
+   npx supabase functions deploy complaint-photo email-verification mobile-auth owner-create-staff sa-create-owner sa-owner-account warden-register-student warden-student-credentials --project-ref nimxvgzscbanhtvgnjll
    ```
 
-   Not `push-send`, `razorpay-webhook` or `storage-erasure`: none of them imports a changed file. Never add
-   `--no-verify-jwt`; only `razorpay-webhook` takes it, and it is not in this list. If anything
+   Not `push-send` or `storage-erasure`: neither imports a changed file. Never add
+   `--no-verify-jwt`; only `payu-return` takes it, and it is not in this list. If anything
    under `supabase/functions/` changes again before the deploy, work the list out again. Check the
    deployed source against the repository as in Step 4 A3. Like B2, this names no app and is not
    ordered against the rest.
@@ -265,7 +265,7 @@ leave it alone and put 8 on top. Once 8 is up, 7 has no further use.
    now, and nothing on the site reads the `NEXT_PUBLIC_APP_NAME` hosting variable any more.
    Changing that variable does nothing, and it can be deleted from the Vercel project.
 2. Signed out, open `/legal/privacy`, `/legal/terms` and `/legal/account-deletion` on
-   `https://hostelpro-three.vercel.app`. Each must show "Apnivaas", "ShaReshi Tech" and "Last
+   `https://apnivaas.vercel.app`. Each must show "Apnivaas", "ShaReshi Tech" and "Last
    updated 12 October 2026". The deletion page must still print `com.nivorasr.app`.
 
 **D. Build 1.2.0.** It may be built at any time, but it must not be installed on any phone, yours
@@ -431,7 +431,7 @@ the record of what was given and as the answer sheet for the next time Console a
 | Content rating | Fill in the questionnaire (it is free and instant) | — |
 | Target audience | 18+; this is an operational tool for PG owners and residents | — |
 | News app | No | — |
-| Financial features | **"My app doesn't provide any financial features."** Rent for accommodation is paid to the hostel through Razorpay; Apnivaas offers no loans, banking, investment, crypto or money transfer, and holds no balance. Separately, because rent pays for a **physical service**, Play's billing requirement does not apply | [data-safety.md §5](data-safety.md) |
+| Financial features | Residents pay rent for a real place through PayU. No loans, banking, investment, insurance or crypto. Because rent pays for a **physical service**, Play's billing requirement does not apply. Read the note on the route through ShaReshi Tech before answering | [data-safety.md §5](data-safety.md) |
 | Government apps | No | — |
 | Health | No | — |
 | Data deletion | The in-app route and the web route both exist. The web page `/legal/account-deletion` prints the Android package from `ANDROID_PACKAGE`, now `com.nivorasr.app` (`lib/legal-config.ts:123`, shown at `app/legal/account-deletion/page.tsx:150`). The live site changes only when the website is pushed, so check that the page shows `com.nivorasr.app` before entering the URL on any submission. It did on 2026-09-20, re-checked signed out, and the URL is in the form | [account-deletion.md](account-deletion.md) |
@@ -463,7 +463,7 @@ re-checked on 2026-09-14 and the four logins confirmed active on 2026-09-20:
 - It was seeded so a reviewer lands on populated screens
   (`db/migrations/2026-09-13-demo-pg-play-review-seed.sql`): four months of expenses, a week's mess
   menu, notices, a pending and an approved leave, and visitors.
-- **No Razorpay account is linked to it, on purpose**, so nobody can move real money during review.
+- **Online rent is switched off for it, on purpose**, so nobody can move real money during review.
 - **The manager account exists.** `demo.manager@nivora.app` was created from the demo owner's staff
   screen and is active, so nothing has to be created before submitting. The steps that made it are
   kept under Set 3, as the way to recreate it if it is ever lost.
@@ -724,7 +724,7 @@ When a rebuild *is* wanted — any code change, which also means raising the `+N
 the upload key (`CN=HostelPro`, not a debug fallback), the launcher label (`Apnivaas`; it once shipped
 as "mobile", the Flutter project name), `libflutter.so` in
 every ABI directory, a versionCode
-matching `pubspec.yaml`, and no service-role key or Razorpay secret anywhere in the bundle, in
+matching `pubspec.yaml`, and no service-role key anywhere in the bundle, in
 either of the two encodings a Dart snapshot uses. It does not check the package name.
 
 ---

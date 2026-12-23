@@ -1,5 +1,8 @@
 # Round 4 spec (owner request, 2026-10-31)
 
+> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
+
 Builds on rounds 2 and 3, which are live: docs/self-signup-api.md, docs/round3-api.md. The same rules apply:
 - authorization lives on the server;
 - every client value is attacker-controlled;

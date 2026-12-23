@@ -405,7 +405,11 @@ void main() {
       expect(find.text('Add resident'), findsOneWidget);
       expect(find.text('Assign bed'), findsOneWidget);
       expect(find.text('Record payment'), findsOneWidget);
-      expect(find.text('Resolve complaint'), findsOneWidget);
+      expect(find.text('Visitors'), findsOneWidget);
+      // Tabs, or shown by themselves when there is something to answer.
+      for (final gone in ['Resolve complaint', 'Leave requests', 'Rooms & beds']) {
+        expect(find.text(gone), findsNothing);
+      }
     });
   });
 }

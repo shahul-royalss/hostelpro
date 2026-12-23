@@ -1,11 +1,14 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site-url";
 
-/**
- * Apnivaas is a private, invite-only workspace — there is nothing to index and the
- * login/auth screens should never appear in search results (checklist §17/§28).
- */
+// The product overview and policies are public. Keep auth and workspace URLs private.
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", disallow: "/" }],
+    rules: [{
+      userAgent: "*",
+      allow: ["/$", "/about$", "/pricing$", "/contact$", "/legal$", "/legal/", "/icons/", "/_next/static/"],
+      disallow: "/",
+    }],
+    sitemap: SITE_URL + "/sitemap.xml",
   };
 }

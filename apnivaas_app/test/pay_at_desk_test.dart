@@ -351,7 +351,7 @@ Future<void> _showOwnerPayments(WidgetTester tester, List<RecentPayment> rows,
 void main() {
   // ───────────────────────────────────────────────────────────────────────────
   // ONE PAY BUTTON since 2026-10-31: the owner asked for "pay cash at the desk" to go and for a
-  // single button (owner's UPI ID when set, Razorpay otherwise — see PayNowButton).
+  // single button.
   group('the resident pays in the app, with one button', () {
     testWidgets('the fees screen keeps the real figures and offers one Pay now',
         (tester) async {
@@ -770,10 +770,16 @@ void main() {
       // where a person belongs reads as "nobody took this money".
       await _showOwnerPayments(
         tester,
-        [_payment(recordedByName: null, recordedByRole: null)],
+        [_payment(recordedByName: '', recordedByRole: null)],
       );
 
       expect(find.text('No staff account on record'), findsOneWidget);
+    });
+
+    testWidgets('rent the server posted says it was paid online', (tester) async {
+      await _showOwnerPayments(tester, [_payment(recordedByName: null, recordedByRole: null)]);
+
+      expect(find.text('Paid online'), findsOneWidget);
     });
 
     testWidgets('two residents are two rows, newest first as the server ordered them',
@@ -792,7 +798,7 @@ void main() {
       await _showOwnerPayments(tester, const []);
 
       expect(find.text('No payments recorded yet'), findsOneWidget);
-      expect(find.textContaining("Rent is paid at the warden's desk"), findsOneWidget);
+      expect(find.textContaining('rent paid online'), findsOneWidget);
       // An empty list is not a refusal. rpc_recent_payments RAISES for a caller who may not
       // see a hostel's money, precisely so this screen never has to guess which it was.
       expect(find.textContaining('Try again'), findsNothing);

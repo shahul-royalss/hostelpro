@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../data/models/workspace_category.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../common/refresh.dart';
@@ -45,6 +46,7 @@ class SaSubscriptionsScreen extends ConsumerStatefulWidget {
 }
 
 class _SaSubscriptionsScreenState extends ConsumerState<SaSubscriptionsScreen> {
+  WorkspaceCategory? _category;
   final _scroll = ScrollController();
 
   @override
@@ -75,7 +77,7 @@ class _SaSubscriptionsScreenState extends ConsumerState<SaSubscriptionsScreen> {
   Future<void> _loadMore() async {
     if (_loadingMore || _loadMoreError != null) return;
     _loadingMore = true;
-    final query = SaHostelQuery(subState: ref.read(saSubscriptionFilterProvider));
+    final query = SaHostelQuery(category: _category?.wire, subState: ref.read(saSubscriptionFilterProvider));
     final failure = await ref.read(saHostelListProvider(query).notifier).loadMore();
     _loadingMore = false;
     if (!mounted || failure == null) return;
@@ -90,7 +92,7 @@ class _SaSubscriptionsScreenState extends ConsumerState<SaSubscriptionsScreen> {
   @override
   Widget build(BuildContext context) {
     final filter = ref.watch(saSubscriptionFilterProvider);
-    final query = SaHostelQuery(subState: filter);
+    final query = SaHostelQuery(category: _category?.wire, subState: filter);
     final list = ref.watch(saHostelListProvider(query));
 
     // The same corroboration the Hostels tab does, for the same reason: this tab is the same
@@ -101,10 +103,18 @@ class _SaSubscriptionsScreenState extends ConsumerState<SaSubscriptionsScreen> {
 
     return SaScreen(
       title: 'Subscriptions',
-      subtitle: 'One subscription per hostel',
+      subtitle: 'Choose a workspace to manage its subscription',
       scrollable: false,
       child: Column(
         children: [
+          DropdownButton<WorkspaceCategory?>(
+            value: _category, hint: const Text('All workspace types'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('All workspace types')),
+              for (final c in WorkspaceCategory.values) DropdownMenuItem(value: c, child: Text(c.label)),
+            ],
+            onChanged: (value) => setState(() { _category = value; _loadMoreError = null; }),
+          ),
           _Filters(selected: filter),
           Expanded(
             child: saAsync<PagedResult<SaHostelRow>>(
@@ -266,7 +276,9 @@ class _SubscriptionList extends ConsumerWidget {
                   SubscriptionState.active => 'No active subscriptions',
                   null => 'No subscriptions yet',
                 },
-                message: switch (filter) {
+                message: query.category != null
+                    ? 'No matching workspaces in ${WorkspaceCategory.parse(query.category).label}.'
+                    : switch (filter) {
                   SubscriptionState.expired =>
                     'Every hostel on the platform can still be written to.',
                   SubscriptionState.expiring =>
@@ -377,7 +389,7 @@ class _SubscriptionCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     const SizedBox(height: Space.xxs),
-                    Text(hostel.ownerName,
+                    Text('${WorkspaceCategory.parse(hostel.workspaceCategory).label} · ${hostel.ownerName}',
                         style: t.textTheme.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),

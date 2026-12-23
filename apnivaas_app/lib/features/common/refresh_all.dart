@@ -26,7 +26,7 @@ import '../../data/repositories/pg_profile_repository.dart';
 import '../../data/repositories/staff_request_repository.dart';
 import '../../data/repositories/stay_repository.dart';
 import '../../data/repositories/tenant_admin_repository.dart';
-import '../../data/repositories/upi_repository.dart';
+import '../../data/repositories/payments_repository.dart';
 import '../manager/data/manager_providers.dart';
 import '../owner/owner_providers.dart';
 import '../owner/staff/staff_providers.dart';
@@ -99,10 +99,10 @@ void refreshEverything(WidgetRef ref) {
     ..invalidate(managerExpensesProvider)
     ..invalidate(managerRevenuesProvider)
     ..invalidate(managerFinanceProvider)
-    ..invalidate(upiSettingsProvider)
-    ..invalidate(myPaymentClaimsProvider)
-    ..invalidate(pendingClaimsProvider)
-    ..invalidate(allClaimsProvider);
+    ..invalidate(onlineRentOnProvider)
+    ..invalidate(myOnlinePaymentsProvider)
+    ..invalidate(ownerRentSetupProvider)
+    ..invalidate(ownerOnlineRentProvider);
 
   // The PG's day: complaints, notices, menu, tasks, its public page.
   ref
@@ -128,7 +128,6 @@ void refreshEverything(WidgetRef ref) {
     ..invalidate(saAlertsProvider)
     ..invalidate(saOpenAlertCountProvider)
     ..invalidate(saSubscriptionHistoryProvider)
-    ..invalidate(saPayoutProvider)
     ..invalidate(saSignupsProvider)
     ..invalidate(saDeletedAccountsProvider);
 }

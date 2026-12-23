@@ -6,12 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/theme/typography.dart';
 import '../../../data/models/models.dart';
+import '../../../data/models/workspace_category.dart';
 import '../../../data/providers.dart';
 import '../../../shared/clay/clay.dart';
 import '../../payments/payments.dart';
 import 'common.dart';
 import 'format.dart';
-import '../pay_upi.dart';
+import '../pay_rent.dart';
 import '../../../core/i18n/i18n.dart';
 
 /// The rent cards — the one thing a resident opens this app to check.
@@ -93,7 +94,7 @@ class RentCard extends StatelessWidget {
   /// Printed on the receipt as "Resident". Null prints no line — never a guessed name.
   final String? payerName;
 
-  /// THIS MONTH'S REFUNDS, from `public.payment_refunds` — passed down by the screen, which
+  /// THIS MONTH'S REFUNDS, from `public.rent_refunds` — passed down by the screen, which
   /// already holds the [RefundIndex], rather than read here. One card is one month, so this is
   /// `index.forMonth(studentId, periodMonth)` and nothing else.
   ///
@@ -260,10 +261,7 @@ class RentCard extends StatelessWidget {
               // paying is one tap from opening the app — which is the reason the app gets
               // opened at all.
               //
-              // ONE BUTTON (owner, 2026-10-31): it pays the owner's UPI ID through the tenant's
-              // UPI app when one is set, and Razorpay checkout otherwise ([PayNowButton]). The
-              // "pay cash at the desk" note was removed at the same time.
-              //
+              // PayU validates the owner and balance before checkout.
               // ONLY WHEN SOMETHING IS OWED: the whole block sits inside `if (owes)`. A settled
               // month shows no button, because an app that offers to take money it is not owed
               // is one a resident stops trusting.
@@ -802,7 +800,11 @@ class RoomBedCard extends StatelessWidget {
     required this.bedNumber,
     this.roommates,
     this.hero = false,
+    this.category = WorkspaceCategory.pgHostel,
   });
+
+  /// Whose words to use: a shop has no bed, and nobody "places" a shopkeeper in it.
+  final WorkspaceCategory category;
 
   final String? roomNumber;
   final int? bedNumber;
@@ -854,17 +856,21 @@ class RoomBedCard extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const ClayIcon(ClayIcons.beds, size: ClaySize.tile),
+            ClayIcon(category.unitIcon, size: ClaySize.tile),
             const SizedBox(width: Space.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Your room', style: t.textTheme.bodySmall?.copyWith(color: quiet)),
+                  Text(context.tr(category.myUnit), style: t.textTheme.bodySmall?.copyWith(color: quiet)),
                   const SizedBox(height: Space.hair),
                   if (assigned)
                     Text(
-                      bedNumber == null ? 'Room $roomNumber' : 'Room $roomNumber · Bed $bedNumber',
+                      !category.isPg
+                          ? roomNumber!
+                          : bedNumber == null
+                              ? 'Room $roomNumber'
+                              : 'Room $roomNumber · Bed $bedNumber',
                       style: t.textTheme.headlineSmall?.copyWith(
                         color: mist
                             ? (dark ? ApnivaasColors.onSurface : ApnivaasColors.forest)
@@ -872,10 +878,12 @@ class RoomBedCard extends StatelessWidget {
                       ),
                     )
                   else ...[
-                    Text('Not assigned yet', style: t.textTheme.titleMedium),
+                    Text(context.tr('Not assigned yet'), style: t.textTheme.titleMedium),
                     const SizedBox(height: Space.hair),
                     Text(
-                      'Your warden will place you in a room and bed.',
+                      context.tr(category.isPg
+                          ? 'Your warden will place you in a room and bed.'
+                          : 'It appears here once the owner has set it.'),
                       style: t.textTheme.bodySmall?.copyWith(color: quiet),
                     ),
                   ],

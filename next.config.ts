@@ -26,6 +26,28 @@ const nextConfig: NextConfig = {
     unoptimized: true,
     remotePatterns: [{ protocol: "https", hostname: supabaseHost }],
   },
+  // Notifications carry the Android app's addresses. Where this website keeps the same thing on
+  // another page, go there instead of to "not found".
+  async redirects() {
+    const elsewhere = {
+      "/owner/payments": "/owner/finance",
+      "/owner/payment-claims": "/owner/finance",
+      "/owner/payment-settings": "/owner/finance",
+      "/owner/join-requests": "/owner/students",
+      "/owner/checkouts": "/owner/students",
+      "/owner/staff-requests": "/owner/staff",
+      "/owner/tasks": "/owner",
+      "/warden/payment-claims": "/warden/fees",
+      "/warden/join-requests": "/warden",
+      "/warden/checkouts": "/warden",
+      "/warden/notices": "/warden/announcements",
+      "/student/payments": "/student/pay",
+      "/student/notices": "/student",
+      "/super-admin/payments": "/super-admin",
+      "/super-admin/demo-requests": "/super-admin",
+    };
+    return Object.entries(elsewhere).map(([source, destination]) => ({ source, destination, permanent: false }));
+  },
   // Security headers are set per-request in middleware (nonce-based CSP); the
   // static fallbacks below cover assets that bypass middleware.
   async headers() {

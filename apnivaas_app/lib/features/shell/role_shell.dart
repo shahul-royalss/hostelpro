@@ -175,7 +175,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
           if (owner)
             OwnerHeader(tab: ownerTabs[index.clamp(0, ownerTabCount - 1)])
           else
-            _StudentHeader(onNotices: () => setState(() => _index = _studentNoticesTab)),
+            const _StudentHeader(),
           Expanded(child: _body(t, tabs, index)),
         ],
       ),
@@ -284,15 +284,10 @@ class _RoleShellState extends ConsumerState<RoleShell> {
 }
 
 
-/// The resident's Notices tab, which the header bell opens.
-const _studentNoticesTab = 3;
-
 /// THE RESIDENT'S TOP BAR, the owner's shape: their photo (opening the profile sheet, where
-/// "Change photo" lives), a greeting over their PG's name, and a bell that opens Notices.
+/// "Change photo" lives) and a greeting over their PG's name. Notices are a tab, so no bell.
 class _StudentHeader extends ConsumerWidget {
-  const _StudentHeader({required this.onNotices});
-
-  final VoidCallback onNotices;
+  const _StudentHeader();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -304,13 +299,6 @@ class _StudentHeader extends ConsumerWidget {
       greeting: first.isEmpty ? greetingFor(DateTime.now()) : '${greetingFor(DateTime.now())}, $first',
       title: pg ?? 'Apnivaas',
       leading: MyHeaderAvatar(onTap: () => showStaffProfile(context)),
-      actions: [
-        HeaderIconButton(
-          icon: Icons.notifications_none_rounded,
-          label: 'Notices',
-          onPressed: onNotices,
-        ),
-      ],
     );
   }
 }

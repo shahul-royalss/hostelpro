@@ -101,9 +101,8 @@ The five steps, and what failure in each one usually means:
 |---|---|
 | Flutter version and packages | A package cannot be resolved. Check `pubspec.lock` is committed and current |
 | Apply code signing | The integration name does not match, the API key lacks App Manager, or the bundle ID is not registered |
-| Install CocoaPods | The first real test of the committed `ios/Podfile`. Only Razorpay goes through CocoaPods (see below), so a failure here is almost always the `razorpay-pod` pin. The log names the line |
+| Install CocoaPods | A plugin that still goes through CocoaPods does not resolve. The log names the line |
 | Build the .ipa | An Xcode compile or signing error. The full log is kept as an artifact under `/tmp/xcodebuild_logs/` |
-| Report Razorpay's privacy-sensitive API use | Never fails. It prints what Razorpay's binaries call; read it on the first build (see [Privacy manifest](#privacy-manifest-the-one-thing-the-first-upload-decides)) |
 
 **Two lines to look for in the first build log.** Search it for `PERMISSION_CAMERA`: it must have
 resolved to `1`, or the camera will not work on the phone (see the camera item below). And read the
@@ -208,14 +207,14 @@ of them, so building costs nothing on either route.
 
 ### Option 1, recommended: the web app on the Home Screen
 
-The website, `https://hostelpro-three.vercel.app`, is already set up to install on an iPhone: its
+The website, `https://apnivaas.vercel.app`, is already set up to install on an iPhone: its
 manifest opens it full screen, and it carries Apple's home-screen tags and a 180×180 home-screen
 icon. It has every role: owner, manager, warden, resident and super admin. Same accounts, same
 data, same Supabase backend as the app.
 
 On the iPhone, in **Safari** (Chrome on iPhone cannot do this):
 
-1. Open `https://hostelpro-three.vercel.app` and sign in.
+1. Open `https://apnivaas.vercel.app` and sign in.
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 3. An Apnivaas icon appears on the Home Screen. It opens full screen, without Safari's address bar.
 
@@ -223,7 +222,7 @@ Free for any number of people, with no expiry and no device IDs. A change reache
 moment the website is deployed, and nobody installs an update.
 
 Be clear with yourself about what it is: the website's own interface, not the Flutter app. It looks
-and behaves like the website, and rent is paid through Razorpay's web checkout.
+and behaves like the website, and rent is paid on PayU's page.
 
 ### Option 2: send an unsigned .ipa, and each person sideloads it
 
@@ -308,10 +307,8 @@ existed. Every change has a comment at the site saying why it is there.
 | **The app is killed** when a resident saves a receipt | `NSPhotoLibraryAddUsageDescription` | `ios/Runner/Info.plist` |
 | Flutter's logo on the home screen, and an App Review rejection | The 15 placeholder icons replaced by the Apnivaas master, `public/brand/logo-square-1024.png` (1024×1024, RGB, no alpha) | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
 | Every TestFlight build held at "Missing Compliance" until answered by hand | `ITSAppUsesNonExemptEncryption` = false | `Info.plist` |
-| No UPI app tiles (GPay, PhonePe, Paytm) in checkout | `LSApplicationQueriesSchemes`, Razorpay's own list of 23 | `Info.plist` |
 | The verification link landing on "That page has moved" | `FlutterDeepLinkingEnabled` = false | `Info.plist` |
 | A notification arriving while the app is open never showing | Notification center delegate set before `super` | `ios/Runner/AppDelegate.swift` |
-| Razorpay's plugin failing to compile against an old SDK | `pod 'razorpay-pod', '~> 1.5.8'` | `ios/Podfile` |
 | The camera-denied message sending iPhone users to an Android screen | iOS wording, naming the iOS 18 path and the older one | `lib/data/capture.dart` |
 | A white flash on every cold start | Launch screen ground `#EEF0F8`, the same as Android's | `ios/Runner/Base.lproj/LaunchScreen.storyboard` |
 
@@ -325,9 +322,8 @@ one for reading the library. Without it iOS ends the process.
 This is easy to get wrong, and an earlier version of this page did.
 
 Flutter 3.47.1 builds iOS plugins with **Swift Package Manager** by default, and
-`Runner.xcodeproj` is already wired for it. Every plugin in this app ships a `Package.swift` except
-`razorpay_flutter`, so everything except Razorpay builds through SPM, and the Podfile exists only
-for Razorpay.
+`Runner.xcodeproj` is already wired for it. Only a plugin without a `Package.swift` still goes through the
+Podfile.
 
 Under SPM, `permission_handler_apple` switches a permission on by itself when the matching
 `NS*UsageDescription` key is in `Info.plist`. `NSCameraUsageDescription` is there, so **the camera
@@ -363,39 +359,16 @@ found and the macros it resolved. **Search the log for `PERMISSION_CAMERA` on th
 ## Privacy manifest: the one thing the first upload decides
 
 Apple refuses an upload (`ITMS-91053`) when a binary calls a "required reason" API, such as
-`UserDefaults` or file timestamps, without a declared reason. Flutter's engine and every plugin
-here ship their own `PrivacyInfo.xcprivacy`, and so does `RazorpayStandard`. But
-`Razorpay.framework` and `RazorpayCore.framework` ship none, and whether they call such an API
-cannot be read from source, because they arrive as compiled binaries.
-
-**Answered by the first build (2026-09-22, Codemagic build `6ab25af4260f4e4de257c0e9`).** The
-three Razorpay binaries were read out of the built .ipa:
-
-| Framework | Required-reason APIs referenced | Ships its own manifest |
-|---|---|---|
-| `Razorpay` | none | no, and needs none |
-| `RazorpayCore` | none | no, and needs none |
-| `RazorpayStandard` | `NSUserDefaults`, `NSFileModificationDate` | yes, but it declares only `UserDefaults` (CA92.1) |
-
-So the one real gap is **FileTimestamp**, which `RazorpayStandard` uses and does not declare. It
-does not affect a sideloaded or ad hoc build: Apple checks privacy manifests only on upload to App
-Store Connect. **Before the first TestFlight upload**, add an app-level
-`ios/Runner/PrivacyInfo.xcprivacy` declaring `NSPrivacyAccessedAPICategoryFileTimestamp` with
-reason `C617.1`, as a member of the Runner target (on a Mac: Xcode, File, New, File, App Privacy,
-target Runner). If Apple then emails `ITMS-91053` naming anything else, add that category too.
-
-The method, for re-checking after a Razorpay SDK update: unzip the .ipa, search each
-`Payload/Runner.app/Frameworks/*.framework` binary for the API names, and read any
-`PrivacyInfo.xcprivacy` beside it. The steps below describe the same check on a signed build.
+`UserDefaults` or file timestamps, without a declared reason. Flutter's engine and the plugins ship their
+own `PrivacyInfo.xcprivacy`. The one library that needed an extra declaration was the former payment
+library, and it is gone.
 
 The app has no privacy manifest of its own yet, deliberately. Adding one means editing
 `project.pbxproj` by hand, which a Windows machine cannot validate, and a malformed project file
-breaks every build. On a signed build, the last Codemagic step repeats the check:
+breaks every build.
 
-1. The last Codemagic step prints, for each Razorpay framework, which required-reason symbols it
-   uses and whether it ships a manifest.
-2. If Apple accepts the upload, nothing more is needed.
-3. If Apple emails `ITMS-91053`, the email names the exact API categories. Add an app-level
+1. If Apple accepts the upload, nothing more is needed.
+2. If Apple emails `ITMS-91053`, the email names the exact API categories. Add an app-level
    `ios/Runner/PrivacyInfo.xcprivacy` declaring each one (`UserDefaults` CA92.1, `SystemBootTime`
    35F9.1, `FileTimestamp` C617.1, `DiskSpace` E174.1 are the reasons that fit this app), and add it
    to the Runner target's Copy Bundle Resources. On a Mac: Xcode, File, New, File, App Privacy,
@@ -446,19 +419,13 @@ None of this is needed for TestFlight. All of it is needed before submitting to 
   ([`data-safety.md`](data-safety.md)): contact info, user content (photos), identifiers (user ID,
   device ID) and purchases, all linked to the user, none used for tracking. Add the privacy policy
   URL.
-- **The in-app privacy policy says Razorpay's checkout runs inside the app "on Android".** It runs
-  inside the app on iOS too, and probes UPI apps once the schemes above are listed. The policy text
-  is versioned and consent-gated, so correcting it means a new legal version, not a quiet edit.
+- **Opening a UPI app from PayU's page exists only on Android.** On an iPhone the page opens, but the
+  hand-off to a UPI app is not built. Build and test it before offering rent payments on iOS.
 - **App Review sign-in:** the same accounts the Play reviewers get, including the owner's two-step
   setup key. Keep the Demo PG email-verification exemption in place until review is approved.
 
 ## Known issues, deliberately not fixed here
 
-- **The Pay button can stay on "Opening…".** `razorpay_flutter`'s `open()` is declared `async void`,
-  so an error from the native side escapes the try/catch in `pay_rent.dart`, the result never
-  completes, and the button stays disabled until the screen is rebuilt. It happens only if the
-  native plugin fails to register, and on Android too. The fix is to run `open()` inside
-  `runZonedGuarded`. It is left for its own change because it is the payment path.
 - **Android has the same deep-link double delivery.** The manifest does not set
   `flutter_deeplinking_enabled` to false either, so the verification link also reaches the router
   there. Left alone while the Android release is in its closed test.
@@ -475,7 +442,7 @@ Everything above was concluded from source. These confirm it on a device.
    **Don't Allow** once: the message must name Settings, Apps, Apnivaas, Camera.
 3. As a resident, open a receipt, **Share**, **Save Image**. A Photos permission prompt appears
    and the app stays open.
-4. On a hostel with Razorpay linked, tap **Pay**: installed UPI apps appear as tiles.
+4. On a property with online rent switched on, tap **Pay rent**: PayU's page opens inside the app.
 5. Tap an email verification link in Mail. Apnivaas opens, and it does not show "That page has
    moved".
 6. On an iPad, share a receipt: the share sheet opens as a popover.

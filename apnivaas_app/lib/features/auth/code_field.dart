@@ -39,10 +39,12 @@ class CodeField extends StatelessWidget {
     this.hasError = false,
     this.length = 6,
     this.osAutofill = false,
+    this.keyboardType = TextInputType.number,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
+  final TextInputType keyboardType;
 
   /// Fired on every keystroke, so the caller can repaint the filled boxes.
   final ValueChanged<String> onChanged;
@@ -120,7 +122,7 @@ class CodeField extends StatelessWidget {
             controller: controller,
             focusNode: focusNode,
             enabled: enabled,
-            keyboardType: TextInputType.number,
+            keyboardType: keyboardType,
             maxLength: length,
             showCursor: false,
             // Only where a code can actually be autofilled. See [osAutofill].

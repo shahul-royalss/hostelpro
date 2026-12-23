@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../shared/clay/clay.dart';
 import '../../common/form_parts.dart';
@@ -74,7 +75,7 @@ Future<void> showTrialSheet(BuildContext context, {DateTime? trialEnd}) {
             Semantics(
               header: true,
               child: Text(
-                'Your first month is free',
+                ctx.tr('Your first month is free'),
                 textAlign: TextAlign.center,
                 style: t.textTheme.headlineSmall,
               ),
@@ -82,8 +83,9 @@ Future<void> showTrialSheet(BuildContext context, {DateTime? trialEnd}) {
             const SizedBox(height: Space.xs),
             Text(
               until == null
-                  ? 'Your PG is live. Everything is open to you for the first month.'
-                  : 'Your PG is live. Everything is open to you until $until.',
+                  ? ctx.tr('You are ready to start. Everything is open to you for the first month.')
+                  : ctx.tr('You are ready to start. Everything is open to you until {date}.',
+                      {'date': until}),
               textAlign: TextAlign.center,
               style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
             ),

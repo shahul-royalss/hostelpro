@@ -1,18 +1,18 @@
 // deno test supabase/functions/_shared/identity_test.ts
 // The pure helpers behind self sign-up. No network, no secrets.
-import { assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
+import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { HttpError } from "./http.ts";
 import {
   appSecretProof,
   displayName,
   indianMobile,
   isPkceVerifier,
+  isAuthorizationCode,
   parsePersona,
   passwordProblem,
   personaRole,
   syntheticEmail,
 } from "./identity.ts";
-import { verifyCheckoutSignature } from "./razorpay.ts";
 
 Deno.test("persona: allowlist only, absent means sign-in", () => {
   assertEquals(parsePersona(undefined), null);
@@ -55,6 +55,8 @@ Deno.test("PKCE verifier shape", () => {
   assertEquals(isPkceVerifier("a".repeat(42)), false);
   assertEquals(isPkceVerifier("a".repeat(129)), false);
   assertEquals(isPkceVerifier("a".repeat(42) + "!"), false);
+  assertEquals(isAuthorizationCode("auth+/encoded=value"), true);
+  for (const invalid of ["", "has space", "a\nb", "a".repeat(4097), null]) assertEquals(isAuthorizationCode(invalid), false);
 });
 
 Deno.test("appsecret_proof is HMAC-SHA256(token, secret) hex", async () => {
@@ -63,19 +65,6 @@ Deno.test("appsecret_proof is HMAC-SHA256(token, secret) hex", async () => {
     await appSecretProof("what do ya want for nothing?", "Jefe"),
     "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
   );
-});
-
-Deno.test("checkout signature: order_id|payment_id keyed with the secret", async () => {
-  Deno.env.set("RAZORPAY_KEY_SECRET", "Jefe");
-  const order = "order_ABCDEF123";
-  const payment = "pay_ABCDEF123";
-  const good = await appSecretProof(`${order}|${payment}`, "Jefe");
-  assertEquals(await verifyCheckoutSignature(order, payment, good), true);
-  assertEquals(await verifyCheckoutSignature(order, "pay_ZZZZZZ999", good), false);
-  assertEquals(await verifyCheckoutSignature(order, payment, "not-hex"), false);
-  assertEquals(await verifyCheckoutSignature(order, payment, undefined), false);
-  Deno.env.delete("RAZORPAY_KEY_SECRET");
-  await assertRejects(() => verifyCheckoutSignature(order, payment, good));
 });
 
 Deno.test("password sign-up rules mirror the app", () => {

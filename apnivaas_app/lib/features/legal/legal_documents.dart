@@ -33,7 +33,7 @@
 /// refuses a version it has never heard of, and at the gate the only thing a user may do is
 /// accept — so the wrong order locks every account out of the product: Agree fails with 22023
 /// "Unknown legal document version" and Sign out is the only way off the screen. The row for the
-/// version below is db/migrations/2026-10-26-legal-version-round3.sql; the rule it has to
+/// version below is db/migrations/2026-12-23-legal-version-payu.sql; the rule it has to
 /// satisfy is db/migrations/2026-09-02-legal-consent.sql §4.
 ///
 /// test/legal_consent_test.dart asserts (1) and (2) against each other, so the pair cannot
@@ -57,7 +57,7 @@ library;
 ///
 /// 2026-10-25 added self sign-up (Google; Facebook and Truecaller once switched on), profile
 /// photos, identity documents, the tenant's own details, approximate location for "PGs near
-/// you", the PG's position, join requests, demo requests and Razorpay plan payments, and moved
+/// you", the PG's position, join requests, demo requests and plan payments online, and moved
 /// the permission count to eleven. Row: db/migrations/2026-10-25-legal-version-signup.sql.
 ///
 /// 2026-10-26 (round 3) added email and password sign-up, staff sign-up requests, precise
@@ -76,18 +76,21 @@ library;
 /// (satellite) and OpenStreetMap; Truecaller sign-in runs through the Truecaller app; Google
 /// Play tells the app when a newer version exists. The permission count goes to fourteen: the
 /// Truecaller SDK's account-state permission. Row: db/migrations/2026-11-01-legal-version-round6.sql.
-/// 2026-11-04 (Cashfree): rent for most PGs is paid through Cashfree Payments and settled to the
-/// owner's own UPI ID with Cashfree Easy Split; owners give Cashfree their legal name, email,
-/// phone, UPI ID and PAN (and GSTIN if they have one) for that; Razorpay stays only for the PGs
-/// that keep it and for owners' plan payments. Row: db/migrations/2026-11-04-legal-version-cashfree.sql.
-const kLegalVersion = '2026-11-04';
+/// 2026-11-04: rent online through a payment provider that PayU has since replaced.
+///
+/// 2026-12-23 (PayU): every online payment goes through PayU, the month is marked paid once PayU
+/// confirms it to our server, and the text says where the rent goes from there. The app is also for
+/// flats and houses, shops and offices, and societies and groups, and asks one question when
+/// somebody joins one. Direct UPI claims are gone. The permission count is unchanged, at twelve.
+/// Row: db/migrations/2026-12-23-legal-version-payu.sql.
+const kLegalVersion = '2026-12-23';
 
 /// Human-readable form of [kLegalVersion], for the "last updated" line.
-const kLegalVersionLabel = '4 November 2026';
+const kLegalVersionLabel = '23 December 2026';
 
-const kTermsUrl = 'https://hostelpro-three.vercel.app/legal/terms';
-const kPrivacyUrl = 'https://hostelpro-three.vercel.app/legal/privacy';
-const kDeletionUrl = 'https://hostelpro-three.vercel.app/legal/account-deletion';
+const kTermsUrl = 'https://apnivaas.vercel.app/legal/terms';
+const kPrivacyUrl = 'https://apnivaas.vercel.app/legal/privacy';
+const kDeletionUrl = 'https://apnivaas.vercel.app/legal/account-deletion';
 
 /// ═══ VALUES THE OPERATOR OWNS, NOT THE ENGINEER ═══
 ///
@@ -191,7 +194,7 @@ const kLegalDocuments = <LegalDocument>[kPrivacyPolicy, kTermsOfUse];
 //
 // The in-app "Delete my account and data" control (features/legal/account_deletion.dart, added
 // 2026-09-13) is named below from version 2026-09-13, which changed this text anyway to correct
-// the permission list and to describe what Razorpay's in-app checkout handles.
+// the permission list.
 //
 // Version 2026-10-12 changed the product's name (to Apnivaas, through [kLegalProductName])
 // and named the operator, ShaReshi Tech, in section 1 and beside the terms' contact details. No
@@ -217,6 +220,12 @@ const kPrivacyPolicy = LegalDocument(
           'the Data Fiduciary itself — and so it is for an account you create yourself, with '
           'the photo, details and documents you add to it, the PGs you ask to join, a demo you '
           'book and a plan you pay for, until a PG accepts you as its resident or its staff.',
+        ),
+        Para(
+          '$kLegalProductName is also used for flats and houses, shops and offices, and societies '
+          'and other groups. There the app uses other words: landlord, shop owner or organiser for '
+          'the owner; tenant, shopkeeper or member for the resident. What this policy says about a '
+          'hostel or PG, its owner and its residents applies to them in the same way.',
         ),
         Para(
           '$kLegalProductName is operated by $kOperatorName. Wherever this policy says that '
@@ -257,7 +266,8 @@ const kPrivacyPolicy = LegalDocument(
         Rows([
           (
             term: 'Who you are',
-            detail: 'Full name, phone number, email address if you have one, and your role.',
+            detail: 'Full name, phone number, email address if you have one, your role, and which '
+                'kind of place you use the app for.',
           ),
           (
             term: 'Google sign-in',
@@ -304,9 +314,10 @@ const kPrivacyPolicy = LegalDocument(
           ),
           (
             term: 'Join requests',
-            detail: 'When a tenant asks to join a PG: which PG, an optional message, when it was '
-                'sent, and the answer — accepted, declined with an optional note, cancelled or '
-                'lapsed — with who gave it.',
+            detail: 'When a tenant asks to join a PG: which PG, an optional message, and the one '
+                'question the app asks — when you want to move in, how many people will live '
+                'there, or what your shop will sell. Also when it was sent, and the answer — '
+                'accepted, declined with an optional note, cancelled or lapsed — with who gave it.',
           ),
           (
             term: 'Staff requests',
@@ -321,7 +332,8 @@ const kPrivacyPolicy = LegalDocument(
           (
             term: 'Your PG',
             detail: 'If you are an owner: the PG\'s name, type, who it is for, address, locality, '
-                'city and pincode, its floors and rooms, and — only if you set it — its exact '
+                'city and pincode, how many floors, rooms, homes, shops or members it has, and — '
+                'only if you set it — its exact '
                 'position on the map, from your phone\'s precise location or a pin you place on '
                 'a map. While the PG is listed, people looking for a PG see that pin. '
                 'Also its profile: a logo, up to six cover photos, a description, amenities and '
@@ -335,20 +347,28 @@ const kPrivacyPolicy = LegalDocument(
           (
             term: 'Plan payments and demo requests',
             detail: 'If you are an owner: the plan you paid for, the amount, the method, the '
-                'Razorpay order and payment references and whether it succeeded; and, if you book '
-                'a demo, the name, phone number, PG name, city, size and time slot you give.',
+                'payment references and whether it succeeded; and, if you book a demo, the name, '
+                'phone number, PG name, city, size and time slot you give.',
           ),
           (
             term: 'Money',
             detail: 'Rent due from your check-in date, rent paid, the date and method of each '
                 'payment, and free-text notes a warden adds to a receipt. Where rent is paid '
-                'online, the reference the payment gateway issues.',
+                'online, the reference of that payment.',
           ),
           (
-            term: 'UPI rent payments',
-            detail: 'An owner\'s UPI ID and payee name, which the tenants of that PG can see. '
-                'When a tenant pays by UPI: the amount, the month, the UTR (transaction ID) they '
-                'enter, and whether staff confirmed or rejected it, with any note.',
+            term: 'Online payments',
+            detail: 'For each payment made through PayU: who paid, for which property and which '
+                'month or plan, the amount, the method, whether it went through, the references of '
+                'PayU and the bank, and any refund or dispute. For rent, also when and with which '
+                'bank reference it reached the owner. If your record has no email address, the one '
+                'you type for the payment receipt is saved to it.',
+          ),
+          (
+            term: 'Where an owner\'s rent is sent',
+            detail: 'The UPI ID an owner gives and the name on it, and, where the owner has a PayU '
+                'account of their own, the reference of that account. The PAN and bank details '
+                'PayU asks for to open one go to PayU and are not stored in $kLegalProductName.',
           ),
           (
             term: 'Things you raise',
@@ -401,54 +421,34 @@ const kPrivacyPolicy = LegalDocument(
           'No date of birth from anybody a hostel registers. Only a tenant who signs up gives '
               'one, on their own details form; nothing in $kLegalProductName uses it to decide '
               'anything about them.',
-          'No card number, CVV or bank account, and no tenant\'s UPI ID, is ever received or '
-              'stored by $kLegalProductName. '
-              'Where rent is paid online those details are typed into Razorpay\'s checkout, which '
-              'on Android runs inside this app, and go to Razorpay (see Razorpay below). What '
-              'comes back is a reference saying a payment of a stated amount succeeded. A UPI '
-              'payment to the owner is made in your own UPI app, straight to the owner\'s UPI '
-              'ID: $kLegalProductName never receives or holds that money, and stores only the '
-              'UTR, amount and month you enter.',
+          'No UPI PIN, card number or bank password. You pay on PayU\'s own page and approve the '
+              'payment in your UPI app or with your bank; $kLegalProductName never sees them.',
           'No location history, and no contacts, calendar, microphone or biometric data. The '
-              'Android app declares fourteen permissions and no others. Seven are '
+              'Android app requests twelve permissions and no others. Seven are '
               '$kLegalProductName\'s own: internet access; the ability to tell whether you are '
               'online; the camera, used only when you choose to take a photo of yourself, an '
               'identity document, a resident, a receipt or your PG; permission to show '
               'notifications; precise location and approximate location (Android lets you choose '
-              'which to give), asked for in words first and used only when you tap "PGs near '
-              'you" or set your PG\'s position; and the biometric permission, used only by the '
+              'which to give), asked for in words first and used only when you look for places '
+              'near you or set your PG\'s position; and the biometric permission, used only by the '
               'optional app lock. Four more are added by the libraries that '
               'deliver notifications and '
               'run the app: waking the device, vibrating, receiving a message, and an internal '
-              'permission only this app can hold. The last two come from Razorpay\'s checkout: '
-              'NFC, so a payment card can be tapped, and a basic phone-state permission; '
-              '$kLegalProductName reads neither. One comes from Truecaller\'s sign-in: it lets the '
+              'permission only this app can hold. A sign-in permission lets the '
               'app ask the Truecaller app on your phone whether you are signed in to it, and is '
               'used only when you tap Continue with Truecaller. The advertising-ID permission is '
               'removed from the app explicitly.',
           'No advertising, no advertising identifier and no profiling. Nothing here is used to '
               'build a picture of you or to make an automated decision about you.',
-          // NOT "there is no third-party tracking code in the app". That sentence was true of the
-          // WEBSITE and was copied here while the two documents were being harmonised, which made
-          // it false of the thing a resident actually installs: this app bundles razorpay_flutter,
-          // Razorpay's native Checkout SDK, and docs/play-submission-pack.md §2.9 records that it
-          // runs its own device and session telemetry during a payment — which is why the Data
-          // Safety form declares "Device or other IDs · Fraud prevention". A policy the user must
-          // accept cannot contradict the form the same app files. On the web that SDK at least
-          // runs inside a cross-origin iframe; here it runs in-process, so the claim was weaker
-          // still. What is true, and is what this now says, is that none of it is ours and none of
-          // it reaches us.
           'No analytics, session replay or crash reporting of our own, no advertising, and no '
-              'tracking across other apps or sites. Razorpay\'s checkout runs its own device and '
-              'session checks while a payment is open, for its own fraud prevention; '
-              '$kLegalProductName receives none of it.',
+              'tracking across other apps or sites.',
           'No marketing cookies. The only cookies are the session cookies that keep you signed '
               'in, read by the server alone.',
           'No SMS, no marketing email and no mailing list. The only emails sent are the ones '
               'that keep the account working — a confirmation link, a password reset.',
           'No location history and no tracking. Your precise location is read once, when you '
-              'ask for PGs near you, sent to the server only to measure distances, and not saved '
-              '— not with your account, not in the security log. An owner\'s PG position is '
+              'look for places near you, sent to the server only to measure distances, and not '
+              'saved — not with your account, not in the security log. An owner\'s PG position is '
               'different: that is saved, as the PG\'s location.',
           'No fingerprint, face or PIN. The optional app lock — on by default for owners — asks '
               'your phone\'s own screen lock to check it is you. That check happens on the phone; '
@@ -572,8 +572,10 @@ const kPrivacyPolicy = LegalDocument(
               'or the owner\'s contact details. A PG appears while it '
               'is listed and its plan or free month is running. The owner can read reviews but '
               'not change or remove them.',
-          'The tenants of a PG see its UPI ID and payee name, so they can pay. A UPI payment '
-              'they submit is seen by its wardens and owner, who confirm or reject it.',
+          'You see your own online payments. The owner sees those for their properties and what '
+              'has been sent to them; a warden sees the month as paid, with its receipt. Platform '
+              'administrators see who paid, for what, the amounts and the references, to send rent '
+              'on to the owner, trace a missing payment or return one.',
           'A demo you book is seen by you and by the platform\'s own staff, who call you to '
               'arrange it.',
           'A manager sees rooms, money and operations, and is cut off from resident personal '
@@ -605,26 +607,12 @@ const kPrivacyPolicy = LegalDocument(
                 'for 90 days.',
           ),
           (
-            term: 'Cashfree Payments',
-            detail: 'Takes rent paid in the app for most PGs and settles it to the PG owner\'s own '
-                'UPI ID. A tenant who pays gives Cashfree their name, phone, email and the '
-                'amount; Cashfree\'s checkout runs inside this app and hands UPI payments to the UPI '
-                'app the tenant picks, and the UPI details never reach us. An owner who turns on '
-                'online rent gives Cashfree their legal name, email, phone, UPI ID, PAN and, if '
-                'they have one, GSTIN, which Cashfree needs to verify them and settle to them; '
-                '$kLegalProductName keeps the UPI ID and only the last four characters of the PAN. '
-                'We receive back the payment\'s status, amount, identifiers and bank reference, and '
-                'the settlement\'s status and UTR. Cashfree keeps its own records under its own '
-                'privacy policy.',
-          ),
-          (
-            term: 'Razorpay',
-            detail: 'Only for the PGs that still take rent through Razorpay, and when an owner pays for a '
-                '$kLegalProductName plan. Receives your name, email, phone and the amount. Its checkout runs inside this app on Android: while a '
-                'payment is open it takes the card, UPI or netbanking details you type, and checks '
-                'which UPI apps are installed so it can offer them. Those details go to Razorpay '
-                'and never reach us. We get back the amount, the identifiers and the method. '
-                'Razorpay keeps its own record under its own policy.',
+            term: 'PayU',
+            detail: 'Takes the payments made online: rent, and an owner\'s plan. It receives your '
+                'name, email address and mobile number, the amount, what it is for and an order '
+                'reference, and whatever you enter on its page. It tells $kLegalProductName '
+                'whether the payment went through, with its references. An owner with a PayU '
+                'account of their own deals with PayU for that account under PayU\'s own terms.',
           ),
           (
             term: 'Google',
@@ -666,9 +654,7 @@ const kPrivacyPolicy = LegalDocument(
         Para(
           'Your location is worked out by your phone\'s own location service — on most Android '
           'phones that is Google Play services, under Google\'s own settings, which also shows '
-          'the "Turn on location" prompt — and $kLegalProductName passes it to nobody. A UPI '
-          'payment is handled by your own UPI app and bank, not by $kLegalProductName or any '
-          'company named above.',
+          'the "Turn on location" prompt — and $kLegalProductName passes it to nobody.',
         ),
         Para(
           'Data is encrypted in transit and at rest. The DPDP Act permits personal data to be '
@@ -768,7 +754,7 @@ const kPrivacyPolicy = LegalDocument(
                 'operating history of the hostel itself.',
           ),
           (
-            term: 'Fee, expense, revenue, UPI payment and plan payment records',
+            term: 'Fee, expense, revenue, online payment and plan payment records',
             detail: 'Kept indefinitely. This is the one exception and it is not ours to waive: '
                 'a business has a statutory duty to keep records of money received. Where that '
                 'collides with erasure the person is removed rather than the record — name, '
@@ -915,10 +901,15 @@ const kTermsOfUse = LegalDocument(
           'website and an Android app, and needs an internet connection.',
         ),
         Para(
-          'It is a record-keeping tool. It is not an accounting package, not a legal or tax '
-          'adviser, and not a substitute for the agreement between you and your hostel. The '
-          'rent, the deposit, the notice period and the house rules are matters between the '
-          'resident and the operator; $kLegalProductName only records what they tell it.',
+          'It can also be used for flats and houses, shops and offices, and societies and other '
+          'groups. The app then shows only the parts that fit and uses the words that fit — '
+          'landlord, shopkeeper, member — and these terms apply in the same way.',
+        ),
+        Para(
+          'The resident and the property operator agree on rent, deposits, notice periods and '
+          'house rules. $kLegalProductName keeps the records and, where it is switched on, lets '
+          'rent be paid online (section 6). Your agreement with the operator still applies. '
+          '$kLegalProductName does not provide legal, tax or accounting advice.',
         ),
       ],
     ),
@@ -971,9 +962,8 @@ const kTermsOfUse = LegalDocument(
               'anybody, or send a join request to a PG you do not mean to stay in.',
           'Upload an identity document that is not yours, or an Aadhaar that is not masked '
               'when a masked one would do.',
-          'Write a review of a PG you have not stayed in, or one that is false or abusive; put '
-              'people in a PG\'s photos without their agreement; or enter a UTR for a UPI '
-              'payment you did not make.',
+          'Write a review of a PG you have not stayed in, or one that is false or abusive, or put '
+              'people in a PG\'s photos without their agreement.',
           'Copy, resell, sublicense or reverse-engineer the software, or extract data from it '
               'in bulk by automated means, except where the law says you may despite this.',
         ]),
@@ -1003,8 +993,8 @@ const kTermsOfUse = LegalDocument(
           'Answering join requests honestly, and using a requester\'s photo and identity '
               'documents only to decide whether to accept them. Answering staff requests and '
               'check-out requests promptly.',
-          'Keeping your PG profile, its photos and your UPI ID accurate, and confirming a UPI '
-              'payment only after you have seen it arrive in your UPI app or bank.',
+          'Keeping your PG profile, photos and the UPI ID your rent is sent to accurate, and '
+              'marking a transfer as received only once you see it in your bank account.',
           'Removing accounts for staff who leave.',
         ]),
         Para(
@@ -1030,26 +1020,34 @@ const kTermsOfUse = LegalDocument(
         ),
         Para(
           'An owner who creates their own account gets their first PG free for one month, once. '
-          'After that a plan is bought in the app: the plans and their prices are the ones the '
-          'app shows at the time, set by us. The payment is taken by Razorpay in its own '
-          'checkout and is paid to us. The plan starts only once our server has verified the '
-          'payment with Razorpay, and adds its months to the end of the current plan. A plan '
-          'does not renew by itself. If a payment went wrong, write to us at the contact below. '
-          'A free demo you book is a request for a call from us, which we confirm or rearrange.',
+          'After that the PG needs a plan. A plan runs to its end date and never renews or charges '
+          'you by itself. A free demo you book is a request for a call from us, which we confirm '
+          'or rearrange.',
         ),
         Para(
-          'Rent is recorded at the desk by a warden, paid online through Razorpay on Razorpay\'s '
-          'own checkout under Razorpay\'s terms, or paid by UPI from the tenant\'s own UPI app '
-          'straight to the owner\'s UPI ID. A UPI payment counts as paid only when the owner or '
-          'a warden confirms the UTR the tenant entered; the app never takes the phone\'s word '
-          'for it. $kLegalProductName never takes, holds, transfers or refunds rent, and never '
-          'sees a card number, CVV, bank account or the tenant\'s UPI ID — for rent or for a '
-          'plan.',
+          'A warden can record rent at the desk. Where online rent is switched on for a property, '
+          'a resident can also pay through PayU, a payment company, from any UPI app. The month is '
+          'marked as paid once PayU confirms the payment to our server — never because of a '
+          'screenshot or a message on the phone. For the resident that month is then settled, even '
+          'while the money is on its way to the owner. Any charge PayU adds is shown on its page '
+          'before you pay.',
         ),
         Para(
-          'A receipt records what the hostel entered or what the gateway confirmed; it is not '
-          'independent proof that money changed hands. If a receipt is wrong, the hostel '
-          'corrects it. Refunds, deposits and disputes are between you and the hostel.',
+          'The full rent goes to the owner; we take nothing out of it. PayU pays it into the '
+          'owner\'s own PayU account or, where PayU has approved that arrangement, to '
+          '$kOperatorName, which sends it on to the UPI ID the owner gave. The owner can follow '
+          'each payment in the app.',
+        ),
+        Para(
+          'If money left your account but the month still shows as due, do not pay again. Open the '
+          'payment in the app, which asks PayU what happened, or write to us. A payment made '
+          'twice, or for a month that was already settled, is returned through PayU to where it '
+          'came from. Other refunds, deposits and disputes about rent are between you and the '
+          'hostel.',
+        ),
+        Para(
+          'A receipt records what the hostel entered or what PayU confirmed; it is not independent '
+          'proof that money changed hands. If a receipt is wrong, the hostel corrects it.',
         ),
       ],
     ),

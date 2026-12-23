@@ -198,57 +198,21 @@ final class FeeRepository extends Repository implements RentDesk {
           'total rather than adding to it, so sending the same one twice is safe.');
 
   /// Refunds against one RESIDENT — every month, because their history screen shows every
-  /// month. public.payment_refunds.
+  /// month. public.rent_refunds.
   ///
-  /// ═══ WHY THIS IS A SEPARATE READ AND NOT A COLUMN ═══
-  /// The refund migration changed no existing function, so `rpc_fee_ledger` and
-  /// `rpc_recent_payments` return exactly what they always did, and `fee_payments` grew no
-  /// column. A refund is a child row — one per refund, keyed by `razorpay_refund_id`, because a
-  /// month can be refunded twice and a single column cannot hold two figures idempotently. So
-  /// the fee rows and the refunds are two reads that a [RefundIndex] puts back together.
+  /// The fee reads do not carry refunds, so a [RefundIndex] puts the two back together.
   ///
-  /// ═══ NOT PAGINATED, DELIBERATELY ═══
-  /// The fee history IS paginated — it grows by a row a month forever. Refunds do not: they are
-  /// rare by construction (they exist only for online payments, and only where something went
-  /// wrong enough to send money back), and a resident with more than a handful has a problem
-  /// this list is the smallest part of. Paging them would mean a page of refunds that did not
-  /// line up with the page of months on screen, which is the one thing this read must not do.
-  ///
-  /// RLS scopes this to the caller: `payment_refunds_select` allows a resident their own rows
-  /// and a warden or owner their hostel's. The `.eq()` is there so the server does less work.
-  Future<List<RefundInfo>> refundsForStudent(String studentId) => guard(() async {
-        final rows = await db
-            .from('payment_refunds')
-            .select(RefundInfo.columns)
-            .eq('student_id', studentId)
-            .order('created_at', ascending: false)
-            .limit(_refundCeiling);
-        return rows.map(RefundInfo.fromJson).toList(growable: false);
-      });
+  /// The server returns only the caller's own refunds here.
+  Future<List<RefundInfo>> refundsForStudent(String studentId) => _refunds(const {});
 
-  /// Refunds against one HOSTEL. [periodMonth] narrows it to one month.
-  ///
-  /// TWO CALLERS, TWO SHAPES, ON PURPOSE. The warden's collections list is one month at a time
-  /// and passes it; the owner's "who paid" is a running list that walks backwards through
-  /// months as it pages, so it asks for the hostel's refunds outright. Both are served by
-  /// `payment_refunds_hostel_idx (hostel_id, created_at desc)`.
-  Future<List<RefundInfo>> refundsForHostel({
-    required String hostelId,
-    String? periodMonth,
-  }) =>
-      guard(() async {
-        var query =
-            db.from('payment_refunds').select(RefundInfo.columns).eq('hostel_id', hostelId);
-        if (periodMonth != null) query = query.eq('period_month', periodMonth);
-        final rows =
-            await query.order('created_at', ascending: false).limit(_refundCeiling);
-        return rows.map(RefundInfo.fromJson).toList(growable: false);
-      });
+  /// Refunds against one HOSTEL, for its warden or owner. [periodMonth] narrows it to one month.
+  Future<List<RefundInfo>> refundsForHostel({required String hostelId, String? periodMonth}) =>
+      _refunds({'p_hostel_id': hostelId, 'p_month': periodMonth});
 
-  /// A ceiling rather than a page. If a hostel ever genuinely exceeds this in one month the
-  /// screen is not the problem, but an unbounded read on a screen that draws one line per row
-  /// is — so the query is bounded and the bound is far above any real month.
-  static const _refundCeiling = 500;
+  Future<List<RefundInfo>> _refunds(Map<String, dynamic> params) => guard(() async {
+        final rows = await db.rpc<List<dynamic>>('rent_refunds', params: params);
+        return [for (final r in rows) RefundInfo.fromJson(r as Map<String, dynamic>)];
+      });
 
   /// Who paid, most recently recorded first. public.rpc_recent_payments.
   ///

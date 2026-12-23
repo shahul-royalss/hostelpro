@@ -212,22 +212,27 @@ Future<({_FakeAccess access, _StubAuth auth})> _pump(
   return (access: access, auth: auth);
 }
 
+/// The PG's row in the sheet: the card behind it names the other PG as well.
+Finder _inSheet(String name) =>
+    find.descendant(of: find.byType(StaffHostelSheet), matching: find.text(name));
+
 void main() {
   // ───────────────────────────────────────────────────────────────────────────
   // THE CONTROL
   // ───────────────────────────────────────────────────────────────────────────
   group('the Switch PG control', () {
-    testWidgets('is hidden for a warden with one PG, who still sees the PG name', (tester) async {
+    testWidgets('is not there for a warden with one PG: the header names it', (tester) async {
       await _pump(tester, allowed: const [_sunriseId]);
 
-      expect(find.text('Sunrise Residency'), findsOneWidget);
+      expect(find.text('You also work in'), findsNothing);
       expect(find.text('Switch PG'), findsNothing);
     });
 
     testWidgets('is shown for a warden with two PGs', (tester) async {
       await _pump(tester);
 
-      expect(find.text('Sunrise Residency'), findsOneWidget);
+      expect(find.text('You also work in'), findsOneWidget);
+      expect(find.text('Lakeview PG'), findsOneWidget);
       expect(find.text('Switch PG'), findsOneWidget);
     });
 
@@ -243,12 +248,11 @@ void main() {
       expect(button.height, greaterThanOrEqualTo(44));
     });
 
-    testWidgets('a failed access list draws no switcher, and keeps the PG name', (tester) async {
+    testWidgets('a failed access list draws no switcher and no error card', (tester) async {
       // The switcher is a convenience for the few with several PGs. An error card on every
       // warden's home because this one read failed would be a regression for all of them.
       await _pump(tester, myHostelsError: const OfflineFailure('offline'));
 
-      expect(find.text('Sunrise Residency'), findsOneWidget, reason: 'from the hostel row');
       expect(find.text('Switch PG'), findsNothing);
       expect(find.text('No connection'), findsNothing);
     });
@@ -260,7 +264,7 @@ void main() {
       await _tick(tester);
 
       expect(find.byType(StaffHostelSheet), findsOneWidget);
-      expect(find.text('Lakeview PG'), findsOneWidget);
+      expect(_inSheet('Lakeview PG'), findsOneWidget);
       expect(find.text('Current'), findsOneWidget);
       expect(find.textContaining('Your other devices will switch too.'), findsOneWidget);
     });
@@ -279,7 +283,7 @@ void main() {
 
       await tester.tap(find.text('Switch PG'));
       await _tick(tester);
-      await tester.tap(find.text('Lakeview PG'));
+      await tester.tap(_inSheet('Lakeview PG'));
       await _tick(tester);
 
       expect(fakes.access.switched, [_lakeviewId]);
@@ -320,7 +324,7 @@ void main() {
 
       await tester.tap(find.text('Switch PG'));
       await _tick(tester);
-      await tester.tap(find.text('Lakeview PG'));
+      await tester.tap(_inSheet('Lakeview PG'));
       await _tick(tester);
 
       expect(find.text('You do not have access to that PG.'), findsOneWidget);
@@ -338,7 +342,7 @@ void main() {
 
       await tester.tap(find.text('Switch PG'));
       await _tick(tester);
-      await tester.tap(find.text('Lakeview PG'));
+      await tester.tap(_inSheet('Lakeview PG'));
       await _tick(tester);
 
       expect(fakes.access.switched, [_lakeviewId]);
@@ -363,7 +367,7 @@ void main() {
 
       await tester.tap(find.text('Switch PG'));
       await _tick(tester);
-      await tester.tap(find.text('Lakeview PG'));
+      await tester.tap(_inSheet('Lakeview PG'));
       await _tick(tester);
       expect(fakes.access.server, _lakeviewId);
       expect(find.text('Session PG: $_sunriseId'), findsOneWidget);
@@ -390,7 +394,7 @@ void main() {
 
       await tester.tap(find.text('Switch PG'));
       await _tick(tester);
-      await tester.tap(find.text('Lakeview PG'));
+      await tester.tap(_inSheet('Lakeview PG'));
       await _tick(tester);
       expect(find.text('Session PG: $_sunriseId'), findsOneWidget);
       expect(fakes.auth.syncCalls, 0);
@@ -445,7 +449,7 @@ void main() {
 
       await tester.tap(find.text('Switch PG'));
       await _tick(tester);
-      await tester.tap(find.text('Lakeview PG'));
+      await tester.tap(_inSheet('Lakeview PG'));
       await _tick(tester);
 
       expect(find.text('Your sign-in expired. Sign in again.'), findsOneWidget);

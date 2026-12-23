@@ -63,7 +63,7 @@
  */
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload } from "npm:jose@5.9.6";
 import { audit, auditSystem, hashIdentifier } from "../_shared/audit.ts";
-import { clientIp, clientUserAgent, requireSession } from "../_shared/caller.ts";
+import { clientIp, clientUserAgent, requireCaller, requireSession, verifiedClaims } from "../_shared/caller.ts";
 import { HttpError, ok, preflight, readJsonBody, toResponse } from "../_shared/http.ts";
 import { consumeRateLimit, LIMITS, reportOnce, throttled } from "../_shared/ratelimit.ts";
 import { anonKey, projectUrl, serviceClient } from "../_shared/supabase.ts";
@@ -84,6 +84,7 @@ import {
   FACEBOOK_UNAVAILABLE,
   facebookConfig,
   indianMobile,
+  isAuthorizationCode,
   isPkceVerifier,
   linkExternalIdentity,
   type LoginAccount,
@@ -650,6 +651,7 @@ async function signInWithGoogle(req: Request, body: Record<string, unknown>): Pr
         fullName: displayName(claims["name"], claims["given_name"], email.split("@")[0]),
         phone: null,
         role,
+        category: body["category"],
         source: "self_google",
       });
       accounts = [{ user_id: userId, role, status: "active", deleted_at: null }];
@@ -777,6 +779,7 @@ interface ExternalLogin {
   phone: string | null;
   name: string | null;
   persona: Persona | null;
+  category?: unknown;
   source: SignupSource;
   label: string;
   unavailableMessage: string;
@@ -879,6 +882,7 @@ async function externalSignIn(req: Request, x: ExternalLogin): Promise<Response>
         fullName: displayName(x.name),
         phone: x.phone,
         role,
+        category: x.category,
         source: x.source,
       });
     } catch (e) {
@@ -937,22 +941,52 @@ async function signInWithFacebook(req: Request, body: Record<string, unknown>): 
     phone: null,
     name: profile.name,
     persona,
+    category: body["category"],
     source: "self_facebook",
     label: "Facebook",
     unavailableMessage: FACEBOOK_UNAVAILABLE,
   });
 }
 
-async function signInWithTruecaller(req: Request, body: Record<string, unknown>): Promise<Response> {
+async function truecallerProfile(req: Request, body: Record<string, unknown>) {
   if (!truecallerClientId()) throw notSetUp(TRUECALLER_NOT_SET_UP);
   const code = body["code"];
   const codeVerifier = body["codeVerifier"];
-  if (typeof code !== "string" || !/^[A-Za-z0-9\-._~]{4,2048}$/.test(code) || !isPkceVerifier(codeVerifier)) {
+  if (!isAuthorizationCode(code) || !isPkceVerifier(codeVerifier)) {
     throw new HttpError(400, TRUECALLER_FAILED);
   }
-  const persona = parsePersona(body["persona"]);
   await spendIpBudget(clientIp(req), TRUECALLER_UNAVAILABLE);
-  const profile = await verifyTruecallerCode(code, codeVerifier);
+  return await verifyTruecallerCode(code, codeVerifier);
+}
+
+async function linkTruecaller(req: Request, body: Record<string, unknown>): Promise<Response> {
+  const caller = await requireCaller(req, "owner", "student", "manager", "warden");
+  if (verifiedClaims(caller.jwt)?.aal !== "aal2") {
+    const {data,error} = await serviceClient().auth.admin.mfa.listFactors({userId:caller.id});
+    if (error || !data) throw unavailable(TRUECALLER_UNAVAILABLE);
+    if (data.factors.some((f: { status: string }) => f.status === "verified")) throw new HttpError(403, "Complete two-factor sign-in before linking Truecaller.");
+  }
+  const {data:account,error} = await serviceClient().from("users")
+    .select("phone,role,status,deleted_at,signup_source,email_verified_at").eq("id",caller.id).single();
+  if (error || !account) throw unavailable(TRUECALLER_UNAVAILABLE);
+  await assertMaySignIn({...account,user_id:caller.id}, "This account uses password sign-in.", TRUECALLER_UNAVAILABLE);
+  if (account.signup_source === "self_email" && !account.email_verified_at) {
+    throw new HttpError(403,"Verify your Apnivaas email address before linking Truecaller.");
+  }
+  const profile = await truecallerProfile(req, body);
+  if (!profile.phoneVerified || !profile.phone || profile.phone !== indianMobile(account.phone)) {
+    throw new HttpError(409,"Use the verified Truecaller number on your Apnivaas profile.");
+  }
+  if (!(await linkExternalIdentity("truecaller",profile.sub,caller.id))) {
+    throw new HttpError(409,"A different Truecaller profile or Apnivaas account is already linked.");
+  }
+  await audit("auth.truecaller_linked",caller,{targetType:"user",targetId:caller.id});
+  return ok({linked:true});
+}
+
+async function signInWithTruecaller(req: Request, body: Record<string, unknown>): Promise<Response> {
+  const persona = parsePersona(body["persona"]);
+  const profile = await truecallerProfile(req, body);
   return await externalSignIn(req, {
     provider: "truecaller",
     subject: profile.sub,
@@ -960,6 +994,7 @@ async function signInWithTruecaller(req: Request, body: Record<string, unknown>)
     phone: profile.phone,
     name: profile.name,
     persona,
+    category: body["category"],
     source: "self_truecaller",
     label: "Truecaller",
     unavailableMessage: TRUECALLER_UNAVAILABLE,
@@ -1015,7 +1050,7 @@ async function signUpWithPassword(req: Request, body: Record<string, unknown>): 
   let userId: string;
   try {
     userId = await createSelfSignupAccount({
-      email, fullName, phone, role, source: "self_email", password: rawPassword, city, pincode,
+      email, fullName, phone, role, category: body["category"], source: "self_email", password: rawPassword, city, pincode,
     });
   } catch (e) {
     if (e instanceof AccountExistsError) throw conflict(EMAIL_IN_USE_MESSAGE, ERROR_CODES.emailInUse);
@@ -1060,6 +1095,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return await signInWithFacebook(req, body);
       case "truecaller":
         return await signInWithTruecaller(req, body);
+      case "link_truecaller":
+        return await linkTruecaller(req, body);
       case "signup_password":
         return await signUpWithPassword(req, body);
       default:

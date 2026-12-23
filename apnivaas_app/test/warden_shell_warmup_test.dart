@@ -108,13 +108,13 @@ void main() {
     //
     // The header first carried "Hello, Priya", then became the drawn signature alone, then the
     // masthead block (the greeting with Apnivaas set as type beneath it). It is now the clay
-    // forest header every role's home shares: today's date over "Hello, Priya", the account
-    // avatar at the leading edge. A header that says who you are is more use at 8am than a
-    // logo on a screen you already know is ours, which is the call that has stuck each time.
+    // forest header every role's home shares: "Good morning, Priya" over the PG's name, the
+    // account avatar at the leading edge. A header that says who and where you are is more use at
+    // 8am than a logo on a screen you already know is ours, which is the call that has stuck.
     //
     // First name only — a full name read aloud is a database row.
     expect(find.byType(HeaderAvatar), findsOneWidget);
-    expect(find.text('Hello, Priya'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Good \w+, Priya$')), findsOneWidget);
     _expectNoLoadingIndicators('Home');
   });
 

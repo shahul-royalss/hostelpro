@@ -1,5 +1,8 @@
 # Round 3 spec (owner request, 2026-10-25)
 
+> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
+
 This builds on round 2 (docs/self-signup-onboarding-spec.md and docs/self-signup-api.md), which is live. The security rules from round 2 still hold:
 - every client value is attacker-controlled, so authorization lives on the server;
 - no secrets go in the app;

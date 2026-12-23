@@ -200,6 +200,7 @@ class MobileAuthEndpoint {
     required String idToken,
     required String nonce,
     String? persona,
+    String? category,
   }) =>
       _call(
         {
@@ -208,15 +209,15 @@ class MobileAuthEndpoint {
           'nonce': nonce,
           // ONLY from Create your account. Absent means "sign in only", which keeps the
           // sign-in body byte-for-byte what it was (docs/self-signup-api.md §1).
-          'persona': ?persona,
+          'category': ?category, 'persona': ?persona,
         },
         unavailable: googleUnavailable,
         rejected: googleRejected,
       );
 
   /// Facebook (docs/self-signup-api.md §1.2). Hidden in the UI until the app ID exists.
-  Future<AuthVerdict> signInWithFacebook({required String accessToken, String? persona}) => _call(
-        {'action': _actionFacebook, 'accessToken': accessToken, 'persona': ?persona},
+  Future<AuthVerdict> signInWithFacebook({required String accessToken, String? persona, String? category}) => _call(
+        {'action': _actionFacebook, 'accessToken': accessToken, 'category': ?category, 'persona': ?persona},
         unavailable: facebookUnavailable,
         rejected: facebookRejected,
       );
@@ -226,13 +227,14 @@ class MobileAuthEndpoint {
     required String code,
     required String codeVerifier,
     String? persona,
+    String? category,
   }) =>
       _call(
         {
           'action': _actionTruecaller,
           'code': code,
           'codeVerifier': codeVerifier,
-          'persona': ?persona,
+          'category': ?category, 'persona': ?persona,
         },
         unavailable: truecallerUnavailable,
         rejected: truecallerRejected,
@@ -242,6 +244,7 @@ class MobileAuthEndpoint {
   /// Manual sign-up (docs/round3-api.md §1.1). Same success body as [signIn].
   Future<AuthVerdict> signUpWithPassword({
     required String persona,
+    String? category,
     required String fullName,
     required String phone,
     required String email,
@@ -252,7 +255,7 @@ class MobileAuthEndpoint {
       _call(
         {
           'action': _actionSignupPassword,
-          'persona': persona,
+          'category': ?category, 'persona': persona,
           'fullName': fullName,
           'phone': phone,
           'email': email,

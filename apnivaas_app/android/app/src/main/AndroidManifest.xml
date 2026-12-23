@@ -55,16 +55,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <!-- NFC STAYS OPTIONAL WHATEVER A LIBRARY SAYS. NFC comes from Razorpay (standard-core asks for
-         the NFC permission for tap-to-pay cards) and is optional today only because Razorpay's own
-         manifest says required="false". If a Razorpay release ever flipped that to true, Google Play
-         would silently stop offering Apnivaas to every phone without NFC, which is many budget
-         phones in India, with no build error to warn anyone. tools:replace makes this line win
-         the manifest merge. Apnivaas itself never uses NFC. -->
-    <uses-feature
-        android:name="android.hardware.nfc"
-        android:required="false"
-        tools:replace="android:required" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <!-- Round 5: the Facebook SDK merges Android's ad-services permissions and the install-referrer
          binding. The app uses Facebook for sign-in only (event logging and the advertising ID are
@@ -246,29 +236,11 @@
             <data android:mimeType="text/plain"/>
         </intent>
 
-        <!--
-          UPI APPS MUST BE VISIBLE OR THEY DO NOT EXIST.
-
-          From Android 11 (API 30) — and this app targets 36 — package visibility is filtered by
-          default: an app cannot see what else is installed unless it declares what it is looking
-          for here. Razorpay's checkout builds its "Pay using GPay / PhonePe / Paytm" list by
-          resolving this exact intent, so WITHOUT this block that list resolves empty and the
-          sheet silently drops UPI intent altogether.
-
-          That is the single most-used way to pay rent in India, and the failure is invisible: no
-          crash, no error, no log — just a checkout that quietly offers cards and netbanking to a
-          resident who has never owned a card. It also cannot be caught on an older test device,
-          because the filtering only applies at API 30+.
-        -->
+        <!-- Only resolve UPI payment handlers for the PayU hosted checkout. -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="upi"/>
+            <data android:scheme="upi" android:host="pay"/>
         </intent>
-        <!-- R4.3: the four UPI apps the pay sheet offers by name (package-targeted intents). -->
-        <package android:name="com.phonepe.app"/>
-        <package android:name="net.one97.paytm"/>
-        <package android:name="com.google.android.apps.nbu.paisa.user"/>
-        <package android:name="in.org.npci.upiapp"/>
         <!-- Round 5: Continue with Facebook signs in through the Facebook app. -->
         <package android:name="com.facebook.katana"/>
         <!-- Round 6: Continue with Truecaller signs in through the Truecaller app. -->

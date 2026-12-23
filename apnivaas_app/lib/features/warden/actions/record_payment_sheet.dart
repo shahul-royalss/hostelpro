@@ -330,16 +330,16 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
             // This was a three-way picker: cash, UPI, bank. The product owner removed the other
             // two, and the reason is sound rather than cosmetic — a warden ticking "UPI" is
             // ASSERTING that money arrived in an account they cannot see. Nothing backs that
-            // assertion up. A real UPI payment reaches this ledger through the Razorpay
-            // webhook, which has an HMAC over the raw body and a payment id behind it, and a
-            // resident who wants to pay that way does it from their own dashboard.
+            // assertion up. A real online payment reaches this ledger from the server, after it
+            // has read the capture back from PayU, and a tenant who wants to pay that way does it
+            // from their own dashboard.
             //
             // WHAT THIS IS CAREFUL ABOUT. A correction opens on the row the ledger already
             // holds, and that row may well be an online payment — _toggleCorrecting does
             // `_mode = row.mode ?? _mode`. Dropping the other two values from a SegmentedButton
             // whose `selected` could still be one of them would have asserted at build time;
             // silently forcing it to cash would have been worse, quietly rewriting a verified
-            // Razorpay payment as money over the desk. So the method is now stated rather than
+            // online payment as money over the desk. So the method is now stated rather than
             // chosen: a new entry is cash, and a correction keeps and shows whatever the row
             // actually was.
             Row(

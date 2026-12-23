@@ -245,17 +245,23 @@ export async function createSelfSignupAccount(args: {
   phone: string | null;
   role: SignupRole;
   source: SignupSource;
+  category?: unknown;
   /** signup_password only; otherwise an unusable random one. */
   password?: string;
   city?: string | null;
   pincode?: string | null;
 }): Promise<string> {
+  const category = args.category ?? "pg_hostel";
+  if (typeof category !== "string" || !["pg_hostel", "apartments", "shops", "other"].includes(category)) {
+    throw new HttpError(400, "Choose a valid workspace category.");
+  }
   const admin = serviceClient();
   const { data, error } = await admin.auth.admin.createUser({
     email: args.email,
     password: args.password ?? randomPassword(),
     email_confirm: true,
     user_metadata: {},
+    app_metadata: { workspace_category: category },
   });
   if (error || !data?.user?.id) {
     const msg = error?.message ?? "";
@@ -442,11 +448,12 @@ export async function verifyFacebookToken(accessToken: string): Promise<Facebook
 export const TRUECALLER_NOT_SET_UP = "Truecaller sign-in is not set up yet";
 export const TRUECALLER_UNAVAILABLE = "Truecaller sign-in is temporarily unavailable. Please try again in a minute.";
 export const TRUECALLER_FAILED = "Truecaller sign-in didn't go through. Please try again.";
-export const PHONE_IN_USE_MESSAGE = "An account already uses this number — sign in with your password";
+export const PHONE_IN_USE_MESSAGE = "This number already has an account. Sign in with your password, then open Security and tap Link Truecaller.";
 
 export interface TruecallerProfile {
   sub: string;
   phone: string | null;
+  phoneVerified: boolean;
   name: string | null;
 }
 
@@ -457,6 +464,10 @@ export function truecallerClientId(): string | null {
 /** RFC 7636: 43–128 characters of [A-Za-z0-9-._~]. */
 export function isPkceVerifier(v: unknown): v is string {
   return typeof v === "string" && /^[A-Za-z0-9\-._~]{43,128}$/.test(v);
+}
+
+export function isAuthorizationCode(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 4096 && !/[^\x21-\x7e]/.test(value);
 }
 
 /** Authorization code + PKCE verifier → access token → userinfo (verified phone and name). */
@@ -493,6 +504,7 @@ export async function verifyTruecallerCode(code: string, codeVerifier: string): 
   return {
     sub,
     phone: indianMobile(info.body["phone_number"]),
+    phoneVerified: info.body["phone_number_verified"] === true,
     name: `${given} ${family}`.trim() || (typeof info.body["name"] === "string" ? info.body["name"] : null),
   };
 }

@@ -9,7 +9,7 @@ import { createServerClient } from "@supabase/ssr";
 import crypto from "node:crypto";
 import fs from "node:fs";
 
-const BASE = process.argv[2] ?? "https://hostelpro-three.vercel.app";
+const BASE = process.argv[2] ?? "https://apnivaas.vercel.app";
 const env = Object.fromEntries(fs.readFileSync(".env.local", "utf8").split(/\r?\n/)
   .filter((l) => l && !l.startsWith("#") && l.includes("="))
   .map((l) => { const i = l.indexOf("="); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));

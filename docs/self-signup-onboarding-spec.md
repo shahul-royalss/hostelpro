@@ -1,5 +1,8 @@
 # Self sign-up, onboarding, join requests, plans — build spec (2026-10-24)
 
+> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
+
 The owner asked for this on 2026-10-24. It supersedes the Phase B design in `docs/apnivaas-1.3-build-plan.md`
 wherever the two disagree. The one deliberate exception is that **an owner's first PG goes live
 immediately on a 1-month trial**, not after Super Admin approval. The plan's security machinery still applies:

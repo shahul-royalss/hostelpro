@@ -16,6 +16,8 @@ import 'package:mobile/core/version/release_check.dart';
 import 'package:mobile/core/version/update_banner.dart';
 import 'package:mobile/data/device/apps_launcher.dart';
 import 'package:mobile/data/models/signup.dart';
+import 'package:mobile/data/models/workspace_category.dart';
+import 'package:mobile/data/providers.dart' show workspaceProvider;
 import 'package:mobile/data/repositories/signup_repository.dart';
 import 'package:mobile/features/auth/login_screen.dart';
 import 'package:mobile/features/common/map_pin.dart';
@@ -241,7 +243,10 @@ void main() {
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
-        overrides: [signupApiProvider.overrideWithValue(api)],
+        overrides: [
+          signupApiProvider.overrideWithValue(api),
+          workspaceProvider.overrideWithValue(WorkspaceCategory.pgHostel),
+        ],
         child: MaterialApp(
           theme: ApnivaasTheme.light(),
           home: FindPgScreen(browseOnly: true, onRequested: (_) {}, onEditDetails: () {}),

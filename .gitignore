@@ -74,7 +74,7 @@ skills/
 # Stray perf probes from tooling runs.
 build/
 
-# Scratch copy of the Razorpay webhook secret, for pasting into the dashboard once.
+# A payment secret must never be committed, not even as a scratch copy.
 # Delete it after you have pasted it — the value also lives in .env.local.
 RAZORPAY-WEBHOOK-SECRET.txt
 
@@ -86,3 +86,14 @@ RAZORPAY-WEBHOOK-SECRET.txt
 # Codemagic API token (scripts/codemagic-ipa.sh reads it from the home directory, never the repo).
 # Listed so a stray copy dropped into the repository can never be committed.
 .codemagic-token
+
+# This repository is public. Personal documents, design sources and large media stay on this computer.
+gpc setup/
+design-3d/
+.codex/
+*.apk
+*.aab
+*.mp4
+/Apnivaas_8K_UHD.png
+/deno.lock
+/supabase/.temp/

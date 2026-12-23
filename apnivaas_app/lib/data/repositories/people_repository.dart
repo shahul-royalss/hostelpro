@@ -49,12 +49,6 @@ abstract interface class PeopleApi {
   // ── §7 plans ──
   Future<List<PlanOption>> planCatalog();
   Future<PlanStatus> planStatus(String hostelId);
-  Future<PlanOrder> createPlanOrder({required String hostelId, required String planId});
-  Future<PlanActivation> verifyPlanPayment({
-    required String orderId,
-    required String paymentId,
-    required String signature,
-  });
 
   // ── §4 demo requests (Super Admin) ──
   Future<List<DemoRequestRow>> demoRequests({String? status});
@@ -196,33 +190,6 @@ final class PeopleRepository implements PeopleApi {
     if (row == null) throw const SignupFailure('Hostel not found.');
     return PlanStatus.fromJson(row);
   }
-
-  @override
-  Future<PlanOrder> createPlanOrder({required String hostelId, required String planId}) async {
-    final data = await _fn('subscription-order', {
-      'action': 'create',
-      'hostelId': hostelId,
-      'planId': planId,
-    });
-    final order = PlanOrder.fromJson(data);
-    if (!order.usable) {
-      throw const SignupFailure('Plan payment is temporarily unavailable. Please try again in a minute.');
-    }
-    return order;
-  }
-
-  @override
-  Future<PlanActivation> verifyPlanPayment({
-    required String orderId,
-    required String paymentId,
-    required String signature,
-  }) async =>
-      PlanActivation.fromJson(await _fn('subscription-order', {
-        'action': 'verify',
-        'orderId': orderId,
-        'paymentId': paymentId,
-        'signature': signature,
-      }));
 
   @override
   Future<List<DemoRequestRow>> demoRequests({String? status}) async {

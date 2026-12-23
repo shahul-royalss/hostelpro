@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile/core/router/router.dart' show changePasswordRoute;
 import 'package:mobile/core/theme/theme.dart';
 import 'package:mobile/data/models/models.dart';
+import 'package:mobile/data/models/workspace_category.dart';
+import 'package:mobile/data/repositories/pg_profile_repository.dart' show myReviewProvider;
+import 'package:mobile/data/repositories/stay_repository.dart' show myCheckoutRequestProvider;
 import 'package:mobile/data/providers.dart';
 import 'package:mobile/features/student/fees_screen.dart';
 import 'package:mobile/features/student/home_screen.dart';
@@ -43,6 +46,20 @@ final _me = Student(
   createdAt: DateTime.utc(2026, 3, 7),
   updatedAt: DateTime.utc(2026, 8, 19),
 );
+
+/// The same resident, who moved in on [day].
+Student _joined(DateTime day) => Student(
+      id: _me.id,
+      hostelId: _me.hostelId,
+      userId: _me.userId,
+      fullName: _me.fullName,
+      phone: _me.phone,
+      dateOfJoining: day,
+      monthlyFee: _me.monthlyFee,
+      status: _me.status,
+      createdAt: _me.createdAt,
+      updatedAt: _me.updatedAt,
+    );
 
 const _contacts = HostelContacts(
   hostelName: 'Sunrise Residency',
@@ -155,6 +172,8 @@ Future<void> showScreen(
   AppFailure? roommatesFailure,
   AppFailure? complaintsFailure,
   AppFailure? menuFailure,
+  WorkspaceCategory category = WorkspaceCategory.pgHostel,
+  Student? me,
 
   /// The week's food. DEFAULTS TO A HOSTEL THAT HAS PLANNED NOTHING, which is the state the
   /// live tenant is actually in — no rows in public.menus at all — and which every test in this
@@ -179,7 +198,10 @@ Future<void> showScreen(
       overrides: [
         // Pinned so a test is not a different test in September.
         currentPeriodMonthProvider.overrideWithValue('2026-08'),
-        myStudentProvider.overrideWith((ref) async => resident ? _me : null),
+        workspaceProvider.overrideWithValue(category),
+        myReviewProvider.overrideWith((ref) async => null),
+        myCheckoutRequestProvider.overrideWith((ref) async => null),
+        myStudentProvider.overrideWith((ref) async => resident ? me ?? _me : null),
         myRentThisMonthProvider.overrideWith((ref) async {
           if (rentFailure != null) throw rentFailure;
           return rent;
@@ -250,11 +272,10 @@ void main() {
       notices: [_notice],
     );
 
-    // The greeting is the shell's forest header now ("Hello Rohan"), so the body does not say
-    // it a second time. The hostel's name — the one fact that situates the reader — sits beside
-    // the overview's heading.
+    // The greeting and the hostel's name are the shell's forest header, so the body says
+    // neither a second time.
     expect(find.text('Hi Rohan,'), findsNothing);
-    expect(find.text('Sunrise Residency'), findsOneWidget);
+    expect(find.text('Sunrise Residency'), findsNothing);
 
     // Rent, first and loudest, still full width and still carrying the one filled button.
     expect(find.text('Rent · August'), findsOneWidget);
@@ -267,7 +288,10 @@ void main() {
     expect(find.text('Room 101'), findsOneWidget);
     expect(find.text('Bed 3'), findsOneWidget);
     expect(find.text('Open complaints'), findsOneWidget);
-    expect(find.text('Notices'), findsWidgets, reason: 'the tile, and the quick action');
+    // The one thing done from here. Notices and fees are tabs, one tap below.
+    expect(find.text('Report a problem'), findsOneWidget);
+    expect(find.text('Notices'), findsNothing);
+    expect(find.text('Fee history'), findsNothing);
 
     // The open complaint and the newest notice, by name, under "Recent updates".
     expect(find.text('Recent updates'), findsOneWidget);
@@ -329,8 +353,7 @@ void main() {
     // that happened to be empty. The overview says the same thing in figures — and the updates
     // section, with nothing to say, is not drawn at all.
     expect(find.text('Open complaints'), findsOneWidget);
-    expect(find.text('Notices'), findsWidgets);
-    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('0'), findsOneWidget);
     expect(find.text('Recent updates'), findsNothing);
     expect(find.byType(ErrorNote), findsNothing);
   });
@@ -547,9 +570,40 @@ void main() {
     // The tonal tile: the destination's name and where it leads, with no figure.
     expect(find.text('Complaints'), findsOneWidget);
     // "Open complaints" is the label that only appears UNDER a figure, so its absence is the
-    // absence of the figure. Asserting no '0' anywhere would be wrong: the notices tile on
-    // the same screen legitimately shows 0, because THAT read succeeded and was empty.
+    // absence of the figure.
     expect(find.text('Open complaints'), findsNothing);
+    expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets('a shopkeeper sees a shop: no food, no bed, no roommates', (tester) async {
+    await showScreen(tester, const StudentHomeScreen(),
+        rent: partialRow, category: WorkspaceCategory.shops);
+    expect(find.text('Your shop'), findsOneWidget);
+    expect(find.text("Today's food"), findsNothing);
+    expect(find.text('Bed 3'), findsNothing);
+    expect(find.text('Report a problem'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await showScreen(tester, const StudentProfileScreen(),
+        rent: partialRow, category: WorkspaceCategory.shops);
+    expect(find.text('Sharing with you'), findsNothing);
+    expect(find.text('Guardian'), findsNothing);
+    expect(find.text('Request to leave'), findsOneWidget);
+    expect(find.text('Leave a review'), findsOneWidget);
+    expect(find.text('Find a shop'), findsOneWidget);
+    expect(find.textContaining('Bed'), findsNothing);
+  });
+
+  testWidgets('a review is asked for after a week, not on the first evening', (tester) async {
+    await showScreen(tester, const StudentProfileScreen(),
+        rent: partialRow, me: _joined(DateTime.now().subtract(const Duration(days: 2))));
+    expect(find.text('Rate your PG'), findsNothing);
+    expect(find.text('Request check-out'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await showScreen(tester, const StudentProfileScreen(),
+        rent: partialRow, me: _joined(DateTime.now().subtract(const Duration(days: 8))));
+    expect(find.text('Rate your PG'), findsOneWidget);
   });
 
   testWidgets('a refusal is not dressed up as a retry', (tester) async {

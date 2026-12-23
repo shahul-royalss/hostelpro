@@ -6,8 +6,6 @@ import 'package:mobile/data/models/tenant_admin.dart';
 import 'package:mobile/data/models/upi.dart';
 import 'package:mobile/data/repositories/signup_repository.dart';
 import 'package:mobile/data/repositories/tenant_admin_repository.dart';
-import 'package:mobile/data/repositories/upi_repository.dart';
-import 'package:mobile/features/student/pay_upi.dart';
 import 'package:mobile/features/warden/actions/rent_sheet.dart';
 import 'package:mobile/features/warden/home/rent_needed.dart';
 import 'package:mobile/features/warden/students/edit_tenant_sheet.dart';
@@ -37,22 +35,6 @@ class _FakeTenantAdmin implements TenantAdminApi {
   Future<void> updateProfile(String studentId, TenantProfilePatch patch) async {
     if (updateError != null) throw updateError!;
     patches.add(patch.toParams(studentId));
-  }
-}
-
-class _FakeLauncher implements UpiLauncher {
-  _FakeLauncher(this.installed, {this.response});
-  final Set<UpiApp> installed;
-  final String? response;
-  final launches = <({Uri uri, UpiApp? app})>[];
-
-  @override
-  Future<Set<UpiApp>> installedApps() async => installed;
-
-  @override
-  Future<UpiLaunchResult> launch(Uri uri, {UpiApp? app}) async {
-    launches.add((uri: uri, app: app));
-    return UpiLaunchResult(opened: true, response: UpiResponse.parse(response));
   }
 }
 
@@ -92,30 +74,7 @@ TenantProfile _profile({bool hasAccount = true}) => TenantProfile(
     );
 
 void main() {
-  group('R4.3 UPI intent', () {
-    test('a personal UPI ID gets pa, pn, am, cu and tn only', () {
-      final uri = buildUpiUri(
-        vpa: ' Owner.Name@OKHDFCBANK ',
-        payeeName: 'Ravi & Sons',
-        amount: 6500,
-        note: 'Rent November 2026 Sunrise Boys PG — Koramangala Block A',
-      );
-      final q = uri.queryParameters;
-      expect(uri.scheme, 'upi');
-      expect(uri.host, 'pay');
-      expect(q.keys.toSet(), {'pa', 'pn', 'am', 'cu', 'tn'});
-      for (final banned in ['mc', 'tr', 'mode', 'orgid']) {
-        expect(q.containsKey(banned), isFalse, reason: banned);
-      }
-      expect(q['pa'], 'owner.name@okhdfcbank');
-      expect(q['am'], '6500.00');
-      expect(q['cu'], 'INR');
-      expect(q['tn']!.length, lessThanOrEqualTo(40));
-      expect(RegExp(r'^[\x20-\x7E]*$').hasMatch(q['tn']!), isTrue);
-      expect(uri.toString(), contains('pn=Ravi%20%26%20Sons'));
-      expect(uri.toString(), isNot(contains('+')));
-    });
-
+  group('Bank credit validation', () {
     test('VPA validation', () {
       expect(isValidVpa('name@okhdfcbank'), isTrue);
       expect(isValidVpa('98765.43210@ybl'), isTrue);
@@ -126,64 +85,6 @@ void main() {
       expect(isValidVpa('name@paytm?x=1'), isFalse);
     });
 
-    test('the response string is read as a hint only', () {
-      final ok = UpiResponse.parse(
-          'txnId=AXI123&responseCode=00&Status=SUCCESS&txnRef=ABC&ApprovalRefNo=412345678901');
-      expect(ok.saysSuccess, isTrue);
-      expect(ok.utr, '412345678901');
-      final bad = UpiResponse.parse('Status=FAILURE&txnRef=x');
-      expect(bad.saysFailure, isTrue);
-      expect(bad.utr, isNull);
-      expect(UpiResponse.parse(null).status, isNull);
-      expect(UpiResponse.parse('garbage').status, isNull);
-      expect(UpiResponse.parse('status=<script>').status, isNull);
-    });
-
-    testWidgets('installed apps get their own buttons; the response prefills the UTR',
-        (tester) async {
-      final launcher = _FakeLauncher({UpiApp.phonepe, UpiApp.gpay},
-          response: 'Status=SUCCESS&ApprovalRefNo=412345678901');
-      await _pump(
-        tester,
-        const UpiPaySheet(
-          settings: UpiSettings(hostelId: 'h', vpa: 'owner@ybl', payeeName: 'Ravi Kumar'),
-          amount: 6500,
-          periodMonth: '2026-11',
-        ),
-        [upiLauncherProvider.overrideWithValue(launcher)],
-      );
-      expect(find.text('PhonePe'), findsOneWidget);
-      expect(find.text('Google Pay'), findsOneWidget);
-      expect(find.text('Paytm'), findsNothing);
-      expect(find.text('Other UPI app'), findsOneWidget);
-      expect(find.text('Copy UPI ID and pay by hand'), findsOneWidget);
-
-      await tester.tap(find.text('PhonePe'));
-      await tester.pumpAndSettle();
-      expect(launcher.launches.single.app, UpiApp.phonepe);
-      expect(launcher.launches.single.uri.queryParameters['pa'], 'owner@ybl');
-      // Never marked paid on the device's word: the UTR step always follows.
-      expect(find.text('Enter the UTR'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '412345678901'), findsOneWidget);
-      expect(find.text('Send for confirmation'), findsOneWidget);
-    });
-
-    testWidgets('no named app installed: the chooser and copy fallback remain', (tester) async {
-      final launcher = _FakeLauncher(const {});
-      await _pump(
-        tester,
-        const UpiPaySheet(
-          settings: UpiSettings(hostelId: 'h', vpa: 'owner@ybl', payeeName: 'Ravi Kumar'),
-          amount: 100,
-          periodMonth: '2026-11',
-        ),
-        [upiLauncherProvider.overrideWithValue(launcher)],
-      );
-      expect(find.text('Open UPI app'), findsOneWidget);
-      await tester.tap(find.text('Open UPI app'));
-      await tester.pumpAndSettle();
-      expect(launcher.launches.single.app, isNull);
-    });
   });
 
   group('R4.1 rent', () {

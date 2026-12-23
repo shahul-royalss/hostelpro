@@ -205,6 +205,7 @@ class SaHostelRow {
     required this.activeStudents,
     required this.openComplaints,
     required this.createdAt,
+    this.workspaceCategory = 'pg_hostel',
     this.address,
     this.ownerEmail,
     this.ownerPhone,
@@ -215,6 +216,7 @@ class SaHostelRow {
   });
 
   final String hostelId;
+  final String workspaceCategory;
   final String hostelName;
   final HostelStatus hostelStatus;
   final String? address;
@@ -239,6 +241,7 @@ class SaHostelRow {
     const src = 'rpc_sa_hostels';
     return SaHostelRow(
       hostelId: reqString(row, src, 'hostel_id'),
+      workspaceCategory: optString(row, 'workspace_category') ?? 'pg_hostel',
       hostelName: reqString(row, src, 'hostel_name'),
       hostelStatus: wireOrThrow(HostelStatus.values, row['hostel_status'], src, 'hostel_status'),
       address: optString(row, 'address'),

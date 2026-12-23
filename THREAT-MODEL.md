@@ -15,17 +15,16 @@ is the native Flutter app (`apnivaas_app/`, package `com.nivorasr.app`) on the s
 project; the old web wrapper was removed on 2026-10-14. **No** background
 workers/queues, **no** AI/LLM integration, **no** second backend.
 
-Since 24 Aug 2026 there IS a payment provider and there IS a webhook, and both widen this model:
-  * **Razorpay** processes online rent payments. Two server-side outbound calls now exist —
-    `app/api/health/route.ts` → the Supabase health URL, and `lib/razorpay.ts` → the Razorpay
-    orders API. Neither is built from user input.
-  * **`POST /api/webhooks/razorpay`** is a new UNAUTHENTICATED entry point: Razorpay is not a
-    signed-in user, so it is exempt from the session gate. Its authentication is an HMAC-SHA256
-    over the RAW request body, compared with `timingSafeEqual`. That signature check is the only
-    thing standing between the public internet and the fee ledger — treat it as the highest-value
-    control in the application and see §6 for what was tested against it.
-  * Razorpay's Checkout script runs in the browser, and the CSP grants its origins **only** on
-    `/student` routes rather than app-wide (`lib/security-headers.ts`).
+There IS a payment provider and there IS a webhook, and both widen this model:
+  * **PayU** takes online rent and plan payments (since December 2026; the earlier gateways are
+    gone). Four Edge Functions talk to it: `payu-checkout`, `payu-return`, `payu-worker` and
+    `payu-admin`. They call only PayU's fixed addresses, never one built from user input.
+  * **`payu-return`** is the one UNAUTHENTICATED entry point: PayU and the payer's browser are not
+    signed-in users. Nothing it receives is believed. It checks PayU's hash where there is one,
+    takes the payment number, and asks PayU's own status service what happened. Only that answer
+    can post rent, once per payment. Treat it as the highest-value control in the application.
+  * The website never loads PayU's scripts: it posts a form the server signed to PayU's page, and
+    the CSP allows form posts to `payu.in` only (`lib/security-headers.ts`).
 
 Trust boundaries, outermost first:
 

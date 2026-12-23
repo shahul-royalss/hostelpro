@@ -38,6 +38,51 @@ STARTED=$(date +%s)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\n\033[31mFAILED: %s\033[0m\n' "$*" >&2; exit 1; }
 
+# These are public client IDs, not provider secrets. All three must reach Dart or
+# the sign-in and sign-up screens hide their buttons, even when Android's SDK is present.
+SOCIAL_CONFIG="${APNIVAAS_SOCIAL_CONFIG:-$HOME/.hostelpro-keys/social.properties}"
+if [ -f "$SOCIAL_CONFIG" ]; then
+  while IFS='=' read -r key value; do
+    value="${value%$'\r'}"
+    case "$key" in
+      GOOGLE_WEB_CLIENT_ID|FACEBOOK_APP_ID|TRUECALLER_CLIENT_ID)
+        if [ -z "${!key:-}" ]; then printf -v "$key" '%s' "$value"; fi ;;
+    esac
+  done < "$SOCIAL_CONFIG"
+fi
+[[ "${GOOGLE_WEB_CLIENT_ID:-}" == *.apps.googleusercontent.com ]] ||
+  die "GOOGLE_WEB_CLIENT_ID is missing or invalid in $SOCIAL_CONFIG"
+[[ "${FACEBOOK_APP_ID:-}" =~ ^[0-9]+$ ]] ||
+  die "FACEBOOK_APP_ID is missing or invalid in $SOCIAL_CONFIG"
+[[ -n "${TRUECALLER_CLIENT_ID:-}" ]] ||
+  die "TRUECALLER_CLIENT_ID is missing in $SOCIAL_CONFIG"
+SOCIAL_DEFINES=(
+  "--dart-define=GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
+  "--dart-define=FACEBOOK_APP_ID=$FACEBOOK_APP_ID"
+  "--dart-define=TRUECALLER_CLIENT_ID=$TRUECALLER_CLIENT_ID"
+)
+encoded_defines=()
+for definition in "GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID" \
+    "FACEBOOK_APP_ID=$FACEBOOK_APP_ID" \
+    "TRUECALLER_CLIENT_ID=$TRUECALLER_CLIENT_ID"; do
+  encoded_defines+=("$(printf '%s' "$definition" | base64 -w0)")
+done
+DART_DEFINES_GRADLE="$(IFS=,; printf '%s' "${encoded_defines[*]}")"
+
+say "Source"
+# First, because they take a second and the build takes twenty minutes. The build uses a copy of this
+# same source.
+if grep -rnE "PAYU_MERCHANT_(KEY|SALT)" lib/; then
+  die "PayU credentials referenced in client source"
+fi
+# Nothing may open a browser: the product requirement is that every flow stays in the app. PayU's
+# payment page is the one page shown inside it, and it opens only a validated UPI instruction in a UPI app.
+if grep -rnE '(launchUrl|launchUrlString|WebViewController|InAppWebView)' lib/ \
+    | grep -v 'features/payments/payu_checkout.dart:'; then
+  die "a browser/WebView escape is present in client code"
+fi
+printf '  no secret reference, no browser escape — pass\n'
+
 say "Preparing a build tree outside OneDrive"
 # WHY BUILD ELSEWHERE, and why THIS way rather than the way I tried first.
 #
@@ -164,6 +209,7 @@ build_with_retry() {
         *" --split-per-abi "*)              props=(-Psplit-per-abi=true) ;;
         *" --target-platform android-arm64 "*) props=(-Ptarget-platform=android-arm64) ;;
       esac
+      props+=("-Pdart-defines=$DART_DEFINES_GRADLE")
       # TWO lessons encoded here, both paid for:
       #  - JAVA_HOME must be Android Studio's JBR (JDK 21). `flutter build` selects it
       #    automatically, but a direct gradlew call inherits the system JDK — 26 on this
@@ -196,11 +242,11 @@ build_with_retry() {
   die "$what failed three times on sync locks. Exclude apnivaas_app/build from OneDrive sync, or pause OneDrive for the build."
 }
 
-build_with_retry apk
+build_with_retry apk "${SOCIAL_DEFINES[@]}"
 # The per-CPU build further down writes to this SAME filename, so the universal artifact is put
 # somewhere it cannot be overwritten before that runs.
 cp build/app/outputs/flutter-apk/app-release.apk    build/app/outputs/flutter-apk/app-universal-release.apk
-build_with_retry appbundle
+build_with_retry appbundle "${SOCIAL_DEFINES[@]}"
 
 # ── AND ONE APK PER CPU, WHICH IS THE ONE A PERSON SHOULD ACTUALLY INSTALL ──────────────────
 #
@@ -225,7 +271,7 @@ build_with_retry appbundle
 #
 # The universal APK is still built and still staged: an armeabi-v7a handset, or anyone who cannot
 # tell which they have, needs a build that installs anywhere.
-build_with_retry apk --target-platform android-arm64
+build_with_retry apk --target-platform android-arm64 "${SOCIAL_DEFINES[@]}"
 mv build/app/outputs/flutter-apk/app-release.apk    build/app/outputs/flutter-apk/app-arm64-release.apk
 
 APK="build/app/outputs/flutter-apk/app-universal-release.apk"
@@ -261,48 +307,51 @@ say "Verifying the things that have been wrong before"
 # EVERY ARTIFACT THAT LEAVES THIS SCRIPT IS CHECKED, not just the first one built. The per-ABI
 # APK is now the one handed to people, and an unverified artifact going out under a trusted name
 # is the exact failure the rest of this section exists to prevent. Same gates, run over each.
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
-# Search an unpacked directory for anything that must never leave a build machine, in both of the
-# encodings a Dart snapshot uses. Exits the script on a hit; silent on a clean pass.
+# Python reads the archives, because Git Bash does not always come with unzip, and a missing tool
+# must not look like a clean scan.
+archive_names() { python3 -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$1"; }
+
+# Search an APK or AAB for anything that must never leave a build machine, in both of the encodings
+# a Dart snapshot uses. Exits the script on a hit, or when there was no snapshot to search.
 scan_for_secrets() {
-  local dir="$1" what="$2"
-  python3 - "$dir" "$what" <<'PYSCAN' || die "$what: a secret may be embedded — inspect before shipping"
-import os, re, sys
+  local archive="$1" what="$2"
+  python3 - "$archive" <<'PYSCAN' || die "$what: a secret may be embedded — inspect before shipping"
+import re, sys, zipfile
 
-root, what = sys.argv[1], sys.argv[2]
+# The Supabase key that bypasses every RLS policy: by name, inside a JWT (base64 at any of its three
+# alignments), or in the newer format.
+PATTERN = re.compile(rb"service_role|c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbGU|sb_secret_[A-Za-z0-9_-]{10,}")
+WANTED = re.compile(r"(?:base/)?(?:assets/flutter_assets/.+|lib/[^/]+/libapp\.so)")
 
-# service_role     — the Supabase key that bypasses every RLS policy
-# rzp_live/test_.. — a Razorpay key id followed by ':', i.e. an id:secret pair
-PATTERN = re.compile(rb"service_role|rzp_(?:live|test)_[A-Za-z0-9]{10,}:")
-
-hits = []
-for dirpath, _dirs, names in os.walk(root):
-    for name in names:
-        path = os.path.join(dirpath, name)
-        try:
-            blob = open(path, "rb").read()
-        except OSError:
+hits, snapshots = [], 0
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    for name in archive.namelist():
+        if not WANTED.fullmatch(name):
             continue
+        blob = archive.read(name)
+        snapshots += name.endswith("libapp.so")
         if PATTERN.search(blob):
-            hits.append(path + "  (utf-8)")
+            hits.append(name + "  (utf-8)")
         # A Dart string holding any non-ASCII character is a TwoByteString: UTF-16 in the
         # snapshot. Decoding the whole blob that way is crude but it is what makes such a
         # string visible to the same pattern at all.
         if PATTERN.search(blob.decode("utf-16-le", "ignore").encode("utf-8", "ignore")):
-            hits.append(path + "  (utf-16)")
+            hits.append(name + "  (utf-16)")
 
 for h in hits:
     print("    " + h, file=sys.stderr)
-sys.exit(1 if hits else 0)
+if not snapshots:
+    print("    no Dart snapshot was found to search", file=sys.stderr)
+sys.exit(1 if hits or not snapshots else 0)
 PYSCAN
 }
 
 verify_apk() {
-  local apk="$1" label="$2" badging certs entries unpack
+  local apk="$1" label="$2" badging certs entries
   badging="$("$BT/aapt2.exe" dump badging "$apk" 2>/dev/null || true)"
   certs="$("$BT/apksigner.bat" verify --print-certs "$apk" 2>/dev/null || true)"
-  entries="$(unzip -l "$apk" 2>/dev/null || true)"
+  entries="$(archive_names "$apk")"
 
   # 1. Signed with the real upload key, not Flutter's debug fallback. A debug-signed artifact is
   #    rejected by Play, and the template silently falls back when signing is misconfigured.
@@ -345,7 +394,8 @@ verify_apk() {
   #
   #    So the invariant is not "arm64 is present" but "no ABI is present WITHOUT an engine",
   #    which is the thing that actually has to be true for the file to launch.
-  abis="$(printf '%s' "$entries" | grep -o 'lib/[a-z0-9_-]*/' | sort -u | cut -d/ -f2)"
+  # Match ZIP paths rooted at lib/ so nested asset paths cannot look like ABIs.
+  abis="$(printf '%s\n' "$entries" | sed -nE 's#^lib/([^/]+)/[^/]+$#\1#p' | sort -u)"
   [ -n "$abis" ] || die "$label: no native libraries at all"
   case "$abis" in
     *arm64-v8a*) ;;
@@ -369,20 +419,17 @@ verify_apk() {
   done
 
   # 5. NO SECRETS ON THE DEVICE. An APK is a zip anyone can unpack. The service-role key bypasses
-  #    every RLS policy; the Razorpay secret authorises money movement. Neither may be in here.
-  #    Unpacked to its own directory so one APK's assets cannot be mistaken for another's.
+  #    every RLS policy; the PayU salt authorises money movement. Neither may be in here.
   #
   #    THIS USED TO SCAN A DIRECTORY THAT CANNOT CONTAIN A DART STRING. It extracted only
   #    assets/flutter_assets and grepped that. In a release AOT build every Dart string constant
-  #    lives in lib/<abi>/libapp.so, which was never extracted — so a service-role key or Razorpay
+  #    lives in lib/<abi>/libapp.so, which was never extracted — so a service-role key or a payment
   #    secret typed into Dart source would have walked straight through this gate reporting
   #    "no secrets — pass". The snapshot is now scanned too.
   #
   #    And it is scanned in BOTH encodings. Dart stores a string containing any non-ASCII
   #    character — an em dash is enough — as UTF-16, so a plain byte grep silently misses it.
-  unpack="$TMP/$label"; mkdir -p "$unpack"
-  unzip -o -q "$apk" -d "$unpack" 'assets/flutter_assets/*' 'lib/*/libapp.so' 2>/dev/null || true
-  scan_for_secrets "$unpack" "$label"
+  scan_for_secrets "$apk" "$label"
   printf '  %s: signature, label, arm64, bundled font, no secrets — pass\n' "$label"
 }
 
@@ -407,22 +454,9 @@ done
 printf '  versionCode: %s on both APKs, matching pubspec — pass
 ' "$want_code"
 
-aab_unpack="$TMP/aab"; mkdir -p "$aab_unpack"
-unzip -o -q "$AAB" -d "$aab_unpack" 'base/assets/flutter_assets/*' 'base/lib/*/libapp.so' 2>/dev/null || true
-scan_for_secrets "$aab_unpack" "aab"
+scan_for_secrets "$AAB" "aab"
 printf '  aab: no secrets in any ABI — pass
 '
-if grep -rq "RAZORPAY_KEY_SECRET" lib/ 2>/dev/null; then
-  die "Razorpay secret referenced in client source"
-fi
-
-# 6. Nothing may open a browser: the product requirement is that every flow stays in the app.
-if grep -rnE "^[^/]*(launchUrl|launchUrlString|WebViewController|InAppWebView)" lib/ 2>/dev/null; then
-  die "a browser/WebView escape is present in client code"
-fi
-
-printf '  source: no secret reference, no browser escape — pass\n'
-
 say "Staging"
 mkdir -p "$DIST"
 # THE arm64 BUILD IS THE ONE TO HAND ROUND. It is the architecture of every phone sold in the

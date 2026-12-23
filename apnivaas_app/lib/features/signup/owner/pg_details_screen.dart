@@ -1,30 +1,29 @@
-/// Tell us about your PG — an owner's step 4 (docs/self-signup-onboarding-spec.md, Flow 3).
+/// Tell us about your PG, property, shops or group — an owner's last step.
+///
+/// THE QUESTIONS FOLLOW THE CHOICE MADE ON STEP 2 ([WorkspaceCategory]). Everybody is asked for a
+/// name, what it is, how many there are, and where. Only a PG is asked who it is for and how many
+/// beds a room has; floors are asked where a building has them.
 ///
 /// One call, `ow_create_first_hostel`. The server checks every field again and refuses in its
 /// own sentences; a sentence whose `hint` names a field is shown under that field.
 library;
 
-import '../../common/map_pin.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/device/signup_device.dart';
 import '../../../data/models/signup.dart';
 import '../../../data/repositories/signup_repository.dart';
-import '../../../shared/clay/clay.dart';
 import '../../auth/auth_scaffold.dart';
 import '../../auth/verify_email_screen.dart';
 import '../../common/form_parts.dart';
+import '../../common/map_pin.dart';
 import '../signup_widgets.dart';
-
-const propertyTypes = <String, String>{
-  'pg': 'PG',
-  'hostel': 'Hostel',
-  'co_living': 'Co-living',
-  'flats': 'Flats',
-};
+import '../../../data/models/workspace_category.dart';
+import '../../../data/providers.dart' show workspaceProvider;
 
 const genderPolicies = <String, String>{'boys': 'Boys', 'girls': 'Girls', 'coed': 'Co-ed'};
 
@@ -50,7 +49,9 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
   final _floors = TextEditingController(text: '1');
   final _rooms = TextEditingController();
   final _beds = TextEditingController(text: '2');
-  String? _type = 'pg';
+
+  /// What the owner tapped; until then the first kind, which is the usual one.
+  PropertyKind? _picked;
   String? _gender;
   LocationFix? _pin;
   bool _locating = false;
@@ -58,6 +59,9 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
   bool _busy = false;
   String? _error;
   Map<String, String> _fieldErrors = const {};
+
+  WorkspaceCategory get _category => ref.read(workspaceProvider);
+  PropertyKind get _kind => _picked ?? _category.kinds.first;
 
   @override
   void dispose() {
@@ -76,8 +80,8 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
           explain: () => askInWords(
             context,
             title: 'Use your location?',
-            message: 'Apnivaas will ask your phone for your exact location to pin your PG '
-                'on the map. Tenants looking for a PG see the pin and can open it in Google '
+            message: 'Apnivaas will ask your phone for your exact location to set the pin on '
+                'the map. People looking for a place see the pin and can open it in Google '
                 'Maps. You can skip this and type the address only.',
           ),
         );
@@ -111,10 +115,10 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
       _error = null;
       _fieldErrors = const {};
     });
-    final typeOk = _type != null, genderOk = _gender != null;
-    if (!(_form.currentState?.validate() ?? false) || !typeOk || !genderOk) {
+    final isPg = _category.isPg, kind = _kind;
+    final genderOk = !isPg || _gender != null;
+    if (!(_form.currentState?.validate() ?? false) || !genderOk) {
       setState(() => _fieldErrors = {
-            if (!typeOk) 'property_type': 'Choose PG, Hostel, Co-living or Flats.',
             if (!genderOk) 'gender_policy': 'Choose Boys, Girls or Co-ed.',
           });
       return;
@@ -124,15 +128,15 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
     try {
       final hostel = await ref.read(signupApiProvider).createFirstHostel(
             name: name,
-            propertyType: _type!,
-            genderPolicy: _gender!,
+            propertyType: kind.wire,
+            genderPolicy: isPg ? _gender! : '',
             address: _address.text.trim(),
             locality: _locality.text.trim(),
             city: city,
             pincode: _pincode.text.trim(),
-            floors: int.parse(_floors.text.trim()),
+            floors: kind.hasFloors ? int.parse(_floors.text.trim()) : 1,
             rooms: int.parse(_rooms.text.trim()),
-            bedsPerRoom: int.parse(_beds.text.trim()),
+            bedsPerRoom: isPg ? int.parse(_beds.text.trim()) : 1,
             latitude: _pin?.latitude,
             longitude: _pin?.longitude,
           );
@@ -168,34 +172,64 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
     'floors', 'rooms', 'beds_per_room', 'latitude', 'longitude',
   };
 
-  String? _server(String field) => _fieldErrors[field];
+  String? _server(String field) {
+    final message = _fieldErrors[field];
+    return message == null ? null : context.tr(message);
+  }
 
   String? _range(String? v, int min, int max, String sentence) {
     final n = int.tryParse((v ?? '').trim());
-    return (n == null || n < min || n > max) ? sentence : null;
+    return (n == null || n < min || n > max) ? context.tr(sentence) : null;
   }
 
   String? _length(String? v, int min, int max, String sentence) {
     final n = (v ?? '').trim().length;
-    return (n < min || n > max) ? sentence : null;
+    return (n < min || n > max) ? context.tr(sentence) : null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final category = ref.watch(workspaceProvider);
+    final isPg = category.isPg;
+    final kind = _kind;
     final digits = [FilteringTextInputFormatter.digitsOnly];
     Widget gap() => const SizedBox(height: Space.sm);
+
+    TextFormField number(TextEditingController c, String label, String? Function(String?) check) =>
+        TextFormField(
+          controller: c,
+          enabled: !_busy,
+          keyboardType: TextInputType.number,
+          inputFormatters: digits,
+          decoration: InputDecoration(labelText: context.tr(label)),
+          validator: check,
+        );
+    final numbers = [
+      if (kind.hasFloors)
+        number(_floors, 'Floors',
+            (v) => _server('floors') ?? _range(v, 1, 50, 'Floors must be between 1 and 50.')),
+      number(_rooms, kind.countLabel,
+          (v) => _server('rooms') ?? _range(v, 1, 500, 'Enter a number between 1 and 500.')),
+      if (isPg)
+        number(
+            _beds,
+            'Beds per room',
+            (v) =>
+                _server('beds_per_room') ??
+                _range(v, 1, 20, 'Beds per room must be between 1 and 20.')),
+    ];
+
     return SignupPage(
       showSignOut: true,
       onBack: _busy ? null : () => leaveSignup(context, ref),
       children: [
         const SizedBox(height: Space.md),
-        const StepIndicator(step: 4),
+        const StepIndicator(step: 5),
         const SizedBox(height: Space.md),
-        const AuthHeading(
-          title: 'Tell us about your PG',
+        AuthHeading(
+          title: category.setupTitle,
           message: 'Your first month is free. You can change these later.',
-          icon: ClayIcons.rooms,
+          icon: category.icon,
         ),
         const SizedBox(height: Space.md),
         Form(
@@ -207,33 +241,58 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
                 controller: _name,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'PG name'),
+                decoration: InputDecoration(labelText: context.tr(category.nameLabel)),
                 validator: (v) =>
-                    _server('name') ??
-                    _length(v, 2, 120, 'Enter the PG name (2 to 120 characters).'),
+                    _server('name') ?? _length(v, 2, 120, 'Enter a name (2 to 120 characters).'),
               ),
-              GroupLabel('Type of property', error: _fieldErrors['property_type']),
-              ChoicePills<String>(
-                options: propertyTypes,
-                selected: _type,
+              GroupLabel(category.kindQuestion, error: _fieldErrors['property_type']),
+              ChoicePills<PropertyKind>(
+                options: {for (final k in category.kinds) k: k.label},
+                selected: kind,
                 enabled: !_busy,
-                onSelected: (v) => setState(() => _type = v),
+                onSelected: (k) => setState(() => _picked = k),
               ),
-              GroupLabel('For', error: _fieldErrors['gender_policy']),
-              ChoicePills<String>(
-                options: genderPolicies,
-                selected: _gender,
-                enabled: !_busy,
-                onSelected: (v) => setState(() => _gender = v),
-              ),
+              if (isPg) ...[
+                GroupLabel('For', error: _fieldErrors['gender_policy']),
+                ChoicePills<String>(
+                  options: genderPolicies,
+                  selected: _gender,
+                  enabled: !_busy,
+                  onSelected: (v) => setState(() => _gender = v),
+                ),
+              ],
               gap(),
+              // Short numbers share a row where they fit; large text or a long label gives each
+              // its own line rather than squeezing three labels into a 360dp row.
+              LayoutBuilder(builder: (context, box) {
+                final wide =
+                    isPg && box.maxWidth / MediaQuery.textScalerOf(context).scale(1) > 330;
+                if (!wide) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, field) in numbers.indexed) ...[if (i > 0) gap(), field],
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, field) in numbers.indexed) ...[
+                      if (i > 0) const SizedBox(width: Space.xs),
+                      Expanded(child: field),
+                    ],
+                  ],
+                );
+              }),
+              const GroupLabel('Where is it?'),
               TextFormField(
                 controller: _address,
                 enabled: !_busy,
                 minLines: 2,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Full address'),
+                decoration: InputDecoration(labelText: context.tr('Full address')),
                 validator: (v) =>
                     _server('address') ??
                     _length(v, 5, 500, 'Enter the full address (5 to 500 characters).'),
@@ -243,7 +302,7 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
                 controller: _locality,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Locality'),
+                decoration: InputDecoration(labelText: context.tr('Locality')),
                 validator: (v) =>
                     _server('locality') ??
                     _length(v, 2, 120, 'Enter the locality (2 to 120 characters).'),
@@ -253,7 +312,7 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
                 controller: _city,
                 enabled: !_busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'City'),
+                decoration: InputDecoration(labelText: context.tr('City')),
                 validator: (v) =>
                     _server('city') ?? _length(v, 2, 80, 'Enter the city (2 to 80 characters).'),
               ),
@@ -263,65 +322,13 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
                 enabled: !_busy,
                 keyboardType: TextInputType.number,
                 inputFormatters: [...digits, LengthLimitingTextInputFormatter(6)],
-                decoration: const InputDecoration(labelText: 'Pincode'),
+                decoration: InputDecoration(labelText: context.tr('Pincode')),
                 validator: (v) =>
                     _server('pincode') ??
                     (RegExp(r'^[1-9]\d{5}$').hasMatch((v ?? '').trim())
                         ? null
-                        : 'Enter a valid 6-digit pincode.'),
+                        : context.tr('Enter a valid 6-digit pincode.')),
               ),
-              gap(),
-              // Three short numbers. They wrap onto their own lines when the text is large,
-              // rather than squeezing three labels into a 360dp row.
-              LayoutBuilder(builder: (context, box) {
-                final wide = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) > 330;
-                final fields = [
-                  TextFormField(
-                    controller: _floors,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: digits,
-                    decoration: const InputDecoration(labelText: 'Floors'),
-                    validator: (v) =>
-                        _server('floors') ?? _range(v, 1, 50, 'Floors must be between 1 and 50.'),
-                  ),
-                  TextFormField(
-                    controller: _rooms,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: digits,
-                    decoration: const InputDecoration(labelText: 'Rooms'),
-                    validator: (v) =>
-                        _server('rooms') ?? _range(v, 1, 500, 'Rooms must be between 1 and 500.'),
-                  ),
-                  TextFormField(
-                    controller: _beds,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: digits,
-                    decoration: const InputDecoration(labelText: 'Beds per room'),
-                    validator: (v) =>
-                        _server('beds_per_room') ??
-                        _range(v, 1, 20, 'Beds per room must be between 1 and 20.'),
-                  ),
-                ];
-                if (!wide) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [fields[0], gap(), fields[1], gap(), fields[2]],
-                  );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: fields[0]),
-                    const SizedBox(width: Space.xs),
-                    Expanded(child: fields[1]),
-                    const SizedBox(width: Space.xs),
-                    Expanded(child: fields[2]),
-                  ],
-                );
-              }),
             ],
           ),
         ),
@@ -344,6 +351,7 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
         if (_error != null) ...[
           const SizedBox(height: Space.sm),
           FormNote(_error!),
+          // The server's exact sentence: it decides whether the way to fix it is offered.
           if (_error == 'Verify your email address before adding a PG.')
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -351,17 +359,15 @@ class _PgDetailsScreenState extends ConsumerState<PgDetailsScreen> {
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const VerifyEmailScreen()),
                 ),
-                child: const Text('Verify my email'),
+                child: Text(context.tr('Verify my email')),
               ),
             ),
         ],
         const SizedBox(height: Space.md),
-        BusyFilledButton(label: 'Create my PG', busy: _busy, onPressed: _busy ? null : _submit),
-        const SizedBox(height: Space.xs),
-        Text(
-          'Your PG goes live today on a free month. No payment now.',
-          textAlign: TextAlign.center,
-          style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+        BusyFilledButton(
+          label: category.createLabel,
+          busy: _busy,
+          onPressed: _busy ? null : _submit,
         ),
       ],
     );
@@ -391,9 +397,9 @@ class _LocationRow extends StatelessWidget {
         children: [
           Icon(Icons.place_rounded, color: t.colorScheme.primary),
           const SizedBox(width: Space.xs),
-          Expanded(child: Text('Map pin set', style: t.textTheme.bodyMedium)),
-          TextButton(onPressed: onMap, child: const Text('Adjust')),
-          TextButton(onPressed: onClear, child: const Text('Remove')),
+          Expanded(child: Text(context.tr('Map pin set'), style: t.textTheme.bodyMedium)),
+          TextButton(onPressed: onMap, child: Text(context.tr('Adjust'))),
+          TextButton(onPressed: onClear, child: Text(context.tr('Remove'))),
         ],
       );
     }
@@ -405,7 +411,7 @@ class _LocationRow extends StatelessWidget {
           onPressed: onMap,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           icon: const Icon(Icons.map_rounded),
-          label: const Text('Set the pin on the map (optional)'),
+          label: Text(context.tr('Set the pin on the map (optional)')),
         ),
         const SizedBox(height: Space.xs),
         OutlinedButton.icon(
@@ -414,7 +420,7 @@ class _LocationRow extends StatelessWidget {
           icon: busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.my_location_rounded),
-          label: const Text('Use my current location'),
+          label: Text(context.tr('Use my current location')),
         ),
       ],
     );

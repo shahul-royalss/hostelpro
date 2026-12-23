@@ -1,5 +1,8 @@
 # Security sign-off — Apnivaas mobile release (apnivaas_app)
 
+> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
+
 **Date:** 2026-09-04 (round 2). The 2026-08-29 pass is kept below from §2 onward; this header
 and §1 supersede it.
 **Scope:** the Flutter mobile app (`apnivaas_app/`), all ten deployed Supabase Edge Functions, the

@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { AlertTriangle, CalendarClock, Lock } from "lucide-react";
 import type { HostelContext } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -25,14 +26,14 @@ export function SubscriptionBanner({ ctx, role, className }: { ctx: HostelContex
     return (
       <Banner tone="red" icon={Lock} className={className}>
         <strong>Subscription expired — read-only mode.</strong> You can view everything, but no changes can be saved until
-        the subscription is renewed{role === "owner" ? `. Contact ${LEGAL.productName} to renew.` : " by the owner."}
+        the subscription is renewed{role === "owner" ? <>. <Link href="/owner/plan" className="underline">Renew now</Link>.</> : " by the owner."}
       </Banner>
     );
   }
   if (role === "owner" && subscriptionState === "expiring") {
     return (
       <Banner tone="sand" icon={CalendarClock} className={className}>
-        <strong>Subscription ends in {daysLeft} day{daysLeft === 1 ? "" : "s"}.</strong> Renew soon to avoid read-only mode.
+        <strong>Subscription ends in {daysLeft} day{daysLeft === 1 ? "" : "s"}.</strong> <Link href="/owner/plan" className="underline">Renew</Link> to avoid read-only mode.
       </Banner>
     );
   }

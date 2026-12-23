@@ -61,12 +61,11 @@ The policy has to name what the Data safety form declares:
 - names, phone numbers, addresses, ID-proof images, photographs and payment records of residents;
   that they are stored in Supabase (Postgres + private object storage) and served from Vercel; that
   hostel staff of the same tenant can see them; and retention
-- **Razorpay**: on Android its checkout runs inside the app. While a payment is open it takes the
-  card, UPI or netbanking details typed and checks which UPI apps are installed. Card and UPI details
-  go to Razorpay, never to Apnivaas (`app/legal/privacy/page.tsx:251-253` and `:440-442`)
+- **PayU**: its payment page opens inside the app. Card, UPI and netbanking details are typed there and go
+  to PayU, never to Apnivaas
 - **Google**, through Firebase Cloud Messaging, which delivers push: it receives the device's
   registration token and each notification's title and body (`:444-447`)
-- the ten Android permissions (`:259-269`)
+- the twelve Android permissions (`:259-269`)
 - how a person asks for deletion, including the in-app route (`:618-619`)
 
 Two sentences on that page still disagree with the Android app as of 2026-09-13. Fixing them is a
@@ -85,13 +84,10 @@ other IDs, Installed apps or App interactions. Answer the form from
 
 - **§2** is the data-type table: collected, shared, ephemeral, required or optional, purposes, and
   the code behind each row. It includes **Device or other IDs**, which covers the FCM registration
-  token in `public.push_devices.token`. It also includes **App activity › App interactions**, whose
-  existing purpose is Fraud prevention, security and compliance and which gains App functionality.
+  token in `public.push_devices.token`.
 - **§3.2** explains why **Financial info › User payment info** is Yes: collected, not shared,
   optional, with App functionality and Fraud prevention, security and compliance as purposes.
-- **§3.4** covers Razorpay Checkout running inside the app on Android. It is the reasoning for
-  **App activity › Installed apps** = Yes (the SDK detects UPI apps through the manifest's `upi:`
-  `<queries>` intent) and for the App functionality purpose on App interactions.
+- **§3.11** says which rows changed with PayU, and when to change them.
 - **§3.5** covers the FCM registration token.
 
 The 2026-09-13 privacy text is live; submit the answers that rely on it together with
@@ -125,19 +121,9 @@ Security practices section:
   have no leave feature in the Android app; wardens handle leave requests
   (`apnivaas_app/lib/features/warden/home/warden_home_screen.dart:208-212`).
 - **Ads**: no. There is no ad SDK and no advertising ID.
-- **Financial features**: no; the reasoning is in `docs/data-safety.md` §5. This used to say the
-  app only records payments that happened elsewhere, which stopped being true when residents began
-  paying rent in the app through Razorpay. Apnivaas takes no commission and holds no balance. The live
-  database has four hostels and none has a `razorpay_account_id`. Only Kushi Hostels is approved
-  for direct settlement (`razorpay_direct_for_owner` equals its `owner_user_id`), into a Razorpay
-  merchant account owned by that hostel's owner.
-  - **Android:** `razorpay-order` refuses every other hostel with a 409, "Online payment is not set
-    up for this hostel yet. Please pay your warden directly.", before any Razorpay order is created
-    (`supabase/functions/razorpay-order/index.ts:233-241`). That includes Demo PG, the hostel Play
-    reviewers sign into.
-  - **Web:** the order path (`lib/actions/payments.ts`, `createRentOrder`) makes no such check. It
-    creates the Razorpay order (`:128`) before calling `rz_open_intent` (`:146`) and never sends
-    transfers. That is a latent defect, flagged as a separate code task and not fixed.
+- **Financial features**: the answer and the reasoning are in `docs/data-safety.md` §5. A property can take
+  rent online only after a Super Admin has set its route (`docs/payments.md`). Demo PG, the property Play's
+  reviewers sign into, has none.
 - **Target API level**: `targetSdk = 36` satisfies the current requirement. Play raises the
   floor every August — expect to bump `compileSdk`/`targetSdk` and re-upload each year, or
   the listing stops accepting updates and eventually stops being served to new devices.

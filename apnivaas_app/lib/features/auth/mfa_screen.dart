@@ -6,6 +6,7 @@ import '../../core/theme/tokens.dart';
 import '../../shared/clay/clay_icons.dart';
 import '../common/form_parts.dart';
 import 'auth_scaffold.dart';
+import 'authenticator_keypad.dart';
 import 'code_field.dart';
 
 /// Second factor.
@@ -103,15 +104,15 @@ class _MfaScreenState extends ConsumerState<MfaScreen> {
           message: 'Enter the 6-digit code from your authenticator app.',
         ),
         const SizedBox(height: Space.xl),
-        CodeField(
+        AuthenticatorKeypad(enabled: !busy, focusNode: _focus, builder: (focus) => CodeField(
           controller: _controller,
-          focusNode: _focus,
+          focusNode: focus,
           enabled: !busy,
           hasError: error != null,
           length: _len,
           onChanged: (_) => setState(() {}),
           onCompleted: _verify,
-        ),
+        )),
         if (error != null) ...[
           const SizedBox(height: Space.sm),
           // The theme-resolved TEXT red with a glyph, never the canonical GRAPHIC red — that

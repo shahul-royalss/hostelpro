@@ -199,7 +199,10 @@ RLS client → `ok()` / `fail(errorMessage(e))` → `revalidatePath()`. Client-s
 
 ## Live deployment
 
-**Production:** https://hostelpro-three.vercel.app (Vercel project `dhrishta/hostelpro`)
+**Production:** https://apnivaas.vercel.app (Vercel project `dhrishta/hostelpro`)
+
+The first address, `hostelpro-three.vercel.app`, serves the same site. Keep it: app versions up to
+1.8.3 open their legal pages and the install page there.
 
 Environment variables are configured in Vercel for Production + Preview:
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,

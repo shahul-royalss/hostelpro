@@ -26,10 +26,8 @@ import '../../core/i18n/i18n.dart';
 /// it is now, so the ground can be the app's own and the tour arrives at the sign-in screen
 /// without changing colour on the way.
 ///
-/// THE COPY SAYS WHAT Apnivaas DOES, which differs from theirs in one way that matters: rent
-/// settles into the PG owner's own account rather than the platform's. Page three says so,
-/// because it is the thing an owner most needs to hear and the thing a competitor cannot claim
-/// without having built Razorpay Route.
+/// THE COPY SAYS WHAT Apnivaas DOES. Page three promises that the full rent reaches the owner,
+/// which holds for every route a payment can take, and does not promise how fast.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onDone});
 
@@ -78,8 +76,8 @@ const _pages = <_Page>[
     first: ClayIcons.money,
     second: ClayIcons.bankTransfer,
     title: 'Rent that reaches the owner',
-    body: 'Residents pay by UPI or card, or hand cash to the warden. Either way it settles into '
-        'the PG owner’s own account.',
+    body: 'Tenants pay in the app or at the desk. Every payment is recorded, and the full rent '
+        'goes to the owner.',
   ),
   _Page(
     art: ClayIcons.announcement,

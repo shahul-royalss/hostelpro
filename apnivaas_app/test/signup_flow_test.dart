@@ -7,6 +7,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ import 'package:mobile/core/auth/auth_endpoint.dart';
 import 'package:mobile/core/auth/google_id_token.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/core/auth/social_sign_in.dart';
+import 'package:mobile/core/i18n/i18n.dart';
 import 'package:mobile/core/router/routes.dart';
 import 'package:mobile/core/theme/theme.dart';
 import 'package:mobile/data/device/signup_device.dart';
@@ -23,6 +25,7 @@ import 'package:mobile/data/media/avatar_image.dart';
 import 'package:mobile/data/media/jpeg_encoder.dart';
 import 'package:mobile/data/models/models.dart' show Hostel;
 import 'package:mobile/data/models/signup.dart';
+import 'package:mobile/data/models/workspace_category.dart';
 import 'package:mobile/data/repositories/signup_repository.dart';
 import 'package:mobile/features/auth/login_screen.dart';
 import 'package:mobile/features/auth/social_buttons.dart';
@@ -49,7 +52,7 @@ class _StubAuth extends AuthController {
   Future<AuthPhase> build() async => phase;
 
   @override
-  Future<SocialAttempt> continueWithGoogle({bool quietly = false, SignupPersona? persona}) async {
+  Future<SocialAttempt> continueWithGoogle({bool quietly = false, SignupPersona? persona, String? category}) async {
     if (quietly) return const SocialAttempt(null);
     personas.add(persona);
     return googleAttempt;
@@ -171,8 +174,12 @@ class _FakeApi implements SignupApi {
   }
 
   @override
-  Future<void> requestJoin(String hostelId, {String? message}) async =>
-      calls.add('requestJoin:$hostelId');
+  Future<void> requestJoin(String hostelId, {String? message}) async {
+    lastMessage = message;
+    calls.add('requestJoin:$hostelId');
+  }
+
+  String? lastMessage;
 
   @override
   Future<void> cancelJoinRequest() async => calls.add('cancel');
@@ -210,14 +217,17 @@ const _owner = ApnivaasSession(
   phone: '9876543210',
 );
 
-/// A 360 x 640 dp phone at text scale 1.4.
+/// A 360 x 640 dp phone at text scale 1.4, unless the test asks for a smaller one.
 Future<void> _pump(
   WidgetTester tester, {
   required List<Override> overrides,
   required Map<String, Widget> routes,
   String initial = '/',
+  double width = 360,
+  double scale = 1.4,
+  AppLanguage language = AppLanguage.english,
 }) async {
-  tester.view.physicalSize = const Size(1080, 1920);
+  tester.view.physicalSize = Size(width * 3, 1920);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final router = GoRouter(
@@ -232,8 +242,15 @@ Future<void> _pump(
       child: MaterialApp.router(
         theme: ApnivaasTheme.light(),
         routerConfig: router,
+        locale: language.locale,
+        supportedLocales: supportedAppLocales,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
       ),
@@ -243,11 +260,31 @@ Future<void> _pump(
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// The page's main button, by its label.
+FilledButton _button(WidgetTester tester, String label) => tester.widget<FilledButton>(
+      find.ancestor(of: find.text(label), matching: find.byType(FilledButton)).last,
+    );
+
+/// Somebody who signed up for [category].
+ApnivaasSession _person(WorkspaceCategory category, UserRole role) => ApnivaasSession(
+      userId: 'u-9',
+      role: role,
+      fullName: 'Test Person',
+      status: 'active',
+      mustChangePassword: false,
+      phone: '9876543210',
+      workspaceCategory: category.wire,
+    );
+
 /// A round provider button, by its screen-reader label.
 Finder _social(String label) =>
     find.byWidgetPredicate((w) => w is SocialCircleButton && w.label == label);
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
+  // Typing scrolls its own field into view, over the next few frames. Let that finish first, or
+  // it pulls the page away from under the tap.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
   // Centred, not just "visible": a control scrolled flush to the top edge can sit under the
   // page's own padding and miss the tap.
   final context = tester.element(finder);
@@ -261,6 +298,31 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  for (final category in WorkspaceCategory.values) {
+    testWidgets('signup shows the roles for ${category.label}', (tester) async {
+      await _pump(tester, initial: startRoute, overrides: [
+        personaStorageProvider.overrideWithValue(MemoryPersonaStorage()),
+      ], routes: {
+        startRoute: const CategoryPickerScreen(),
+        roleRoute: Builder(builder: (context) => RolePickerScreen(category:
+          WorkspaceCategory.parse(GoRouterState.of(context).uri.queryParameters['category']))),
+      });
+      expect(find.text('Step 2 of 5'), findsOneWidget);
+      // Nothing is picked for anybody: what an account is cannot be changed later.
+      expect(_button(tester, 'Continue').onPressed, isNull);
+      await _tap(tester, find.text(category.label));
+      await _tap(tester, find.text('Continue'));
+      expect(find.text('Step 3 of 5'), findsOneWidget);
+      expect(_button(tester, 'Continue').onPressed, isNull);
+      for (final role in SignupPersona.values) {
+        expect(find.text(category.role(role).title), findsWidgets);
+        expect(find.text(category.role(role).description), findsOneWidget);
+      }
+      await _tap(tester, find.text(category.payer.description));
+      expect(_button(tester, 'Continue').onPressed, isNotNull);
+    });
+  }
+
   // ═══ wire formats ══════════════════════════════════════════════════════════════════════════
   group('mobile-auth bodies and refusals (docs/self-signup-api.md §1)', () {
     late List<Map<String, Object?>> sent;
@@ -415,17 +477,17 @@ void main() {
         '/login': const Text('login'),
       });
 
-      expect(find.text('Step 2 of 4'), findsOneWidget);
+      expect(find.text('Step 3 of 5'), findsOneWidget);
       expect(find.text('Owner'), findsOneWidget);
       expect(find.text('Tenant'), findsOneWidget);
       expect(find.text('Staff'), findsOneWidget);
 
       await _tap(tester, find.text('Tenant'));
-      await _tap(tester, find.text('Continue as tenant'));
+      await _tap(tester, find.text('Continue'));
 
       expect(storage.value, SignupPersona.tenant);
       expect(find.text('Create your account'), findsOneWidget);
-      expect(find.text('You are signing up as a tenant.'), findsOneWidget);
+      expect(find.text('PG & Hostel · Tenant'), findsOneWidget);
       expect(_social('Continue with Google'), findsOneWidget);
       // Hidden until their IDs exist.
       expect(_social('Continue with Facebook'), findsNothing);
@@ -444,9 +506,9 @@ void main() {
         '/login': const Text('login'),
       });
       await _tap(tester, find.text('Staff'));
-      await _tap(tester, find.text('Continue as staff'));
+      await _tap(tester, find.text('Continue'));
       expect(storage.value, SignupPersona.staff);
-      expect(find.textContaining('signing up as staff'), findsOneWidget);
+      expect(find.text('PG & Hostel · Staff'), findsOneWidget);
       // Staff give no address.
       expect(find.widgetWithText(TextFormField, 'City'), findsNothing);
     });
@@ -635,8 +697,10 @@ void main() {
       expect(find.text('2.4 km'), findsOneWidget);
 
       await _tap(tester, find.text('Request to join'));
+      await _tap(tester, find.text('This month'));
       await _tap(tester, find.text('Send request'));
       expect(api.calls, contains('requestJoin:h-9'));
+      expect(api.lastMessage, 'Moving in: This month');
       expect(find.text('Waiting for Kota Stay to accept'), findsOneWidget);
 
       await _tap(tester, find.text('Cancel request'));
@@ -693,7 +757,203 @@ void main() {
     });
   });
 
-  testWidgets('Book a demo stands alone too (the More entry) and fits at 1.4x', (tester) async {
+  // ═══ Every type asks its own questions ════════════════════════════════════════════════════
+  for (final category in WorkspaceCategory.values) {
+    group(category.label, () {
+      List<Override> world(_FakeApi api, UserRole role) => [
+            sessionProvider.overrideWithValue(_person(category, role)),
+            authControllerProvider.overrideWith(
+                () => _StubAuth(phase: AuthSignedIn(_person(category, role)))),
+            myHostelsProvider.overrideWith((ref) async => const <Hostel>[]),
+            signupApiProvider.overrideWithValue(api),
+            coarseLocatorProvider.overrideWithValue(_Locator()),
+            avatarEncoderProvider.overrideWithValue((b) async => b),
+          ];
+
+      testWidgets('the owner is asked about ${category.place.toLowerCase()}, kind by kind',
+          (tester) async {
+        final api = _FakeApi();
+        await _pump(tester, overrides: world(api, UserRole.owner), routes: {
+          '/': const SignupGate(child: Text('owner home')),
+        });
+        expect(find.text(category.setupTitle), findsOneWidget);
+        expect(find.text(category.kindQuestion), findsOneWidget);
+        for (final kind in category.kinds) {
+          await _tap(tester, find.text(kind.label));
+          expect(find.widgetWithText(TextFormField, kind.countLabel), findsOneWidget);
+          expect(find.widgetWithText(TextFormField, 'Floors'),
+              kind.hasFloors ? findsOneWidget : findsNothing);
+          expect(find.widgetWithText(TextFormField, 'Beds per room'),
+              category.isPg ? findsOneWidget : findsNothing);
+          expect(find.text('Girls'), category.isPg ? findsOneWidget : findsNothing);
+        }
+
+        final last = category.kinds.last;
+        await tester.enterText(find.widgetWithText(TextFormField, category.nameLabel), 'Lakeview');
+        if (category.isPg) await _tap(tester, find.text('Co-ed'));
+        await tester.enterText(find.widgetWithText(TextFormField, 'Full address'), '12, 3rd Cross');
+        await tester.enterText(find.widgetWithText(TextFormField, 'Locality'), 'HSR Layout');
+        await tester.enterText(find.widgetWithText(TextFormField, 'City'), 'Bengaluru');
+        await tester.enterText(find.widgetWithText(TextFormField, 'Pincode'), '560102');
+        await tester.enterText(find.widgetWithText(TextFormField, last.countLabel), '12');
+        await _tap(tester, find.text(category.createLabel));
+        expect(api.lastHostel['type'], last.wire);
+        expect(api.lastHostel['rooms'], 12);
+        expect(find.textContaining('24 November 2026'), findsOneWidget);
+      });
+
+      testWidgets('${category.payer.title.toLowerCase()}: details, find, one question, waiting',
+          (tester) async {
+        final api = _FakeApi()
+          ..browse = [
+            HostelHit(
+              hostelId: 'h-9',
+              name: 'Lakeview',
+              propertyType: category.kinds.first.wire,
+              genderPolicy: 'coed',
+              locality: 'HSR Layout',
+              city: 'Bengaluru',
+            ),
+          ];
+        await _pump(tester, overrides: world(api, UserRole.student), routes: {
+          '/': const SignupGate(child: Text('tenant home')),
+        });
+        await tester.pump(const Duration(milliseconds: 300));
+        // Only a PG asks who to call in an emergency; only somebody moving in shows a face.
+        expect(find.text('Emergency contact'), category.isPg ? findsOneWidget : findsNothing);
+        await _tap(tester, find.text('Continue'));
+
+        expect(find.text(category.findTitle), findsOneWidget);
+        expect(find.text(category.nearLabel), findsOneWidget);
+        expect(find.text(category.listTitle), findsOneWidget);
+        await _tap(tester, find.text('Request to join'));
+        final question = category.joinQuestion;
+        if (question == null) {
+          expect(find.text('Message (optional)'), findsOneWidget);
+        } else if (question.choices.isNotEmpty) {
+          expect(find.text(question.question), findsOneWidget);
+          await _tap(tester, find.text(question.choices.first));
+        } else {
+          await tester.enterText(find.widgetWithText(TextField, question.question), ' Tailoring ');
+        }
+        await tester.enterText(find.widgetWithText(TextField, 'Message (optional)'), 'Hello');
+        await _tap(tester, find.text('Send request'));
+        expect(api.lastMessage, switch (question) {
+          null => 'Hello',
+          JoinQuestion(:final prefix, choices: []) => '$prefix: Tailoring. Hello',
+          JoinQuestion(:final prefix, :final choices) => '$prefix: ${choices.first}. Hello',
+        });
+        expect(find.text('Waiting for Lakeview to accept'), findsOneWidget);
+      });
+
+      for (final (width, scale) in const [(320.0, 1.0), (320.0, 2.0), (360.0, 2.0)]) {
+        testWidgets('every page fits ${width.toInt()}dp at ${scale}x', (tester) async {
+          for (final page in <Widget>[
+            CategoryPickerScreen(initial: category),
+            RolePickerScreen(category: category),
+            const CreateAccountScreen(),
+          ]) {
+            await _pump(tester, width: width, scale: scale, overrides: [
+              ...world(_FakeApi(), UserRole.owner),
+              personaStorageProvider.overrideWithValue(MemoryPersonaStorage()),
+              googleIdTokenSourceProvider.overrideWithValue(_Google()),
+            ], routes: {
+              '/': page,
+            });
+            await tester.pumpWidget(const SizedBox());
+          }
+          for (final role in const [UserRole.owner, UserRole.student]) {
+            await _pump(tester,
+                width: width,
+                scale: scale,
+                overrides: world(_FakeApi(), role),
+                routes: {'/': const SignupGate(child: Text('home'))});
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(find.byType(FilledButton), findsWidgets);
+            await tester.pumpWidget(const SizedBox());
+          }
+        });
+      }
+    });
+  }
+
+  // ═══ The whole path speaks the chosen language ════════════════════════════════════════════
+  for (final language in AppLanguage.values.skip(1)) {
+    for (final category in WorkspaceCategory.values) {
+      testWidgets('${language.englishName}: ${category.label}, first question to last',
+          (tester) async {
+        final left = <String>{};
+        String tr(String english) => translate(english, language.code);
+        Future<void> page(Widget child, UserRole role, [Future<void> Function()? then]) async {
+          final api = _FakeApi()
+            ..browse = [
+              HostelHit(
+                hostelId: 'h-9',
+                name: '9',
+                propertyType: category.kinds.first.wire,
+                genderPolicy: 'coed',
+                locality: '8',
+                city: '7',
+              ),
+            ];
+          final person = ApnivaasSession(
+            userId: 'u-9',
+            role: role,
+            fullName: '666',
+            status: 'active',
+            mustChangePassword: false,
+            phone: '9876543210',
+            workspaceCategory: category.wire,
+          );
+          await _pump(tester, scale: 1.3, language: language, overrides: [
+            sessionProvider.overrideWithValue(person),
+            authControllerProvider.overrideWith(() => _StubAuth(phase: AuthSignedIn(person))),
+            myHostelsProvider.overrideWith((ref) async => const <Hostel>[]),
+            signupApiProvider.overrideWithValue(api),
+            coarseLocatorProvider.overrideWithValue(_Locator()),
+            avatarEncoderProvider.overrideWithValue((b) async => b),
+            personaStorageProvider.overrideWithValue(MemoryPersonaStorage()),
+            googleIdTokenSourceProvider.overrideWithValue(_Google()),
+          ], routes: {
+            '/': child,
+          });
+          await tester.pump(const Duration(milliseconds: 300));
+          left.addAll(_english(tester));
+          await then?.call();
+          await tester.pumpWidget(const SizedBox());
+        }
+
+        Future<void> press(String english) async {
+          final label = find.text(tr(english));
+          if (label.evaluate().isEmpty) {
+            left.add('not on the page: $english');
+            return;
+          }
+          await _tap(tester, label.last);
+          left.addAll(_english(tester));
+        }
+
+        await page(CategoryPickerScreen(initial: category), UserRole.owner);
+        await page(RolePickerScreen(category: category), UserRole.owner);
+        await page(const CreateAccountScreen(), UserRole.owner);
+        await page(const SignupGate(child: Text('1')), UserRole.owner, () async {
+          for (final kind in category.kinds) {
+            await press(kind.label);
+          }
+          await press(category.createLabel);
+        });
+        await page(const SignupGate(child: Text('1')), UserRole.student, () async {
+          await press('Continue');
+          await press('Request to join');
+          await press('Send request');
+        });
+        await page(BookDemoScreen(clock: () => DateTime.utc(2026, 11, 1, 2, 30)), UserRole.owner);
+        expect(left, isEmpty);
+      });
+    }
+  }
+
+  testWidgets('Book a demo stands alone too (the plan page) and fits at 1.4x', (tester) async {
     final api = _FakeApi();
     await _pump(tester, overrides: [
       sessionProvider.overrideWithValue(_owner),
@@ -711,6 +971,22 @@ void main() {
     expect(api.calls, contains('bookDemo'));
     expect(find.text('Demo booked'), findsOneWidget);
   });
+}
+
+/// Every sentence on the page that is still English: names that stay in Latin letters are fine,
+/// any other run of Latin letters is not. Dates are written "Sun 1 Nov, 10:00 AM" in every
+/// language, as in the rest of the app.
+Set<String> _english(WidgetTester tester) {
+  final names = RegExp(
+      r'Apnivaas|Google Maps|Google|Facebook|Truecaller|PayU|UPI|UIDAI|PAN|PG|ID|you@example\.com|'
+      r'\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat|Nov|November|AM|PM)\b');
+  final latin = RegExp('[A-Za-z]{2,}');
+  return {
+    for (final e in find.byType(RichText).evaluate())
+      if ((e.widget as RichText).text case final span)
+        if (span.toPlainText(includePlaceholders: false) case final text)
+          if (latin.hasMatch(text.replaceAll(names, ''))) text,
+  };
 }
 
 int _indexOf(List<int> bytes, List<int> sig) {
