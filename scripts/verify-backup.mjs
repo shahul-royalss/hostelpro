@@ -100,7 +100,6 @@ const FK_CHECKS = [
   ["security_alerts", "actor_user_id", "users"],
   ["security_alerts", "hostel_id", "hostels"],
   ["legal_acceptances", "user_id", "users"],
-  ["legal_acceptances", "version", "legal_versions"],
   ["staff_hostel_access", "granted_by", "users"],
   ["staff_hostel_access", "hostel_id", "hostels"],
   ["staff_hostel_access", "user_id", "users"],

@@ -170,6 +170,9 @@ export const RESTORE_ORDER = [
   { table: "app_releases" },
 ];
 
+/** PostgREST lists these beside the tables. They are made from other rows, so there is nothing to restore. */
+export const VIEWS = ["sa_workspace_subscriptions"];
+
 /** Tables whose id is a bigserial/identity — their sequence must be re-seeded after a restore. */
 export const SEQUENCE_TABLES = ["audit_log", "security_alerts", "legal_acceptances"];
 
@@ -450,7 +453,7 @@ async function main() {
 
   const live = await discoverTables(url, serviceKey);
   const missing = EXPECTED_TABLES.filter((t) => !live.includes(t)); // in manifest, gone from the DB
-  const added = live.filter((t) => !EXPECTED_TABLES.includes(t) && !LEAVING_TABLES.includes(t)); // in the DB, not yet reviewed
+  const added = live.filter((t) => ![...EXPECTED_TABLES, ...LEAVING_TABLES, ...VIEWS].includes(t)); // in the DB, not yet reviewed
   log(`  discovered ${live.length} table(s) via PostgREST`);
 
   // Dump parents before children. PostgREST gives no cross-table snapshot, so a row
