@@ -466,8 +466,12 @@ void main() {
       await _pump(t, _Repo(), _owner);
       expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged, isNull);
       await _pump(t, _Repo(), const SizedBox());
-      await _pump(t, _Repo(mode: const OwnerRentSetup(route: RentRoute.platform, upi: 'ravi@okaxis')), _owner);
-      expect(find.byType(SwitchListTile), findsNothing);
+      // A PayU route never hides the free way: PayU may not even be connected.
+      for (final route in RentRoute.values) {
+        await _pump(t, _Repo(), const SizedBox());
+        await _pump(t, _Repo(mode: OwnerRentSetup(route: route, upi: 'ravi@okaxis')), _owner);
+        expect(t.widget<SwitchListTile>(find.byType(SwitchListTile).first).onChanged, isNotNull, reason: route.wire);
+      }
     });
 
     testWidgets('is warned about a mistyped UPI ID but may save it', (t) async {

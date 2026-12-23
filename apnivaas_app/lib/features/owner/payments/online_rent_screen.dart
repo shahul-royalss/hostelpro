@@ -109,14 +109,10 @@ class OnlineRentScreen extends ConsumerWidget {
             ],
             if (s != null) ...[
               _Status(setup: s),
-              if (s.route == null || s.route == RentRoute.platform) ...[
-                const SizedBox(height: Space.md),
-                _SendTo(hostelId: hostelId, setup: s),
-              ],
-              if (s.route == null) ...[
-                const SizedBox(height: Space.md),
-                _PayMyUpi(hostelId: hostelId, setup: s),
-              ],
+              const SizedBox(height: Space.md),
+              _SendTo(hostelId: hostelId, setup: s),
+              const SizedBox(height: Space.md),
+              _PayMyUpi(hostelId: hostelId, setup: s),
             ],
             if (rows != null) ...[
               for (final t in _openTransfers(rows)) ...[
@@ -164,11 +160,11 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final text = switch (setup.route) {
+      _ when setup.directOn => 'Tenants pay to your UPI ID. You confirm each payment. No fee.',
       RentRoute.platform => 'Tenants pay in the app. Apnivaas sends the full rent to your UPI ID.',
       RentRoute.owner => 'Tenants pay in the app. PayU sends the full rent to your own PayU account.',
       RentRoute.own => 'Tenants pay in the app. The money goes to your PayU account.',
       null when setup.upi == null => 'Add your UPI ID. Then tenants can pay you directly, with no fee.',
-      null when setup.directOn => 'Tenants pay to your UPI ID. You confirm each payment. No fee.',
       null => 'Your UPI ID is saved. Switch it on below and tenants can pay you directly, with no fee.',
     };
     final on = setup.route != null || setup.directOn;

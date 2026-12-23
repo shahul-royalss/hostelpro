@@ -6,12 +6,13 @@ Play counts the characters *inside* the tags, not the tags themselves.
 
 ---
 
-## v1.10.0 (versionCode 33) — free rent by UPI, PayU, sign-up for every kind of property
+## v1.10.1 (versionCode 34) — free rent by UPI, PayU, sign-up for every kind of property
 
-Upload `dist/APNIVAAS-1.10.0.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
+Upload `dist/APNIVAAS-1.10.1.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
 only after the database and the website of this version are live: the app asks everyone once to accept the
 Terms and Privacy Policy of 24 December 2026, and that needs their row in `public.legal_versions`.
-Version 1.9.0 was never uploaded, so these notes cover both.
+Versions 1.9.0 and 1.10.0 were not uploaded, so these notes cover all three. In 1.10.0 the Pay button did
+nothing when PayU was chosen but not connected.
 
 ```
 <en-US>

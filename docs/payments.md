@@ -76,7 +76,8 @@ In this order. Each step works with the version before it, and nothing is delete
    delete the old functions and their secrets in Supabase and Vercel. This cannot be undone.
 
 Version 1.10.0 adds free rent to the owner's UPI ID. Order: `2026-12-24-direct-rent.sql` and
-`2026-12-24-legal-version-direct-rent.sql`, then the website, then the app.
+`2026-12-24-legal-version-direct-rent.sql`, then `2026-12-24-free-rent-first.sql`, then the website, then the app.
+When an owner has free UPI on, tenants see it even if a PayU route is set. PayU is used when free UPI is off.
 
 ## Day to day (Super Admin, Payments)
 

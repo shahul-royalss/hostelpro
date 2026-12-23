@@ -35,6 +35,9 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
   String? _note;
   bool _hold = false;
 
+  /// PayU cannot take a payment for this property now. Free UPI still can, once the owner has it on.
+  bool _off = false;
+
   int get _paise => (widget.amount * 100).round();
 
   @override
@@ -42,7 +45,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
     super.didUpdateWidget(old);
     if (widget.periodMonth != old.periodMonth || widget.amount != old.amount) {
       _note = null;
-      _hold = _asked = _canRestart = false;
+      _hold = _off = _asked = _canRestart = false;
     }
   }
 
@@ -61,6 +64,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
         reply = await repo.rent(month, open: true, paise: paise, email: typed, restart: restart);
       }
       if (!mounted || stale()) return;
+      if (open && reply.step == PayStep.none) throw const FormatException('no payment and no reason');
       if (reply.step == PayStep.ready) {
         final order = PayuOrder.parse(reply.data, month: month, paise: paise);
         await Navigator.of(context)
@@ -99,8 +103,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
         false,
       ),
       PayStep.changed => ('Your rent changed to {amount}. Check it, then pay.', false),
-      // The way to pay is read again after every answer, and it says what to do now.
-      PayStep.notReady => (null, false),
+      PayStep.notReady => ('Online rent is not switched on for your property yet. Pay at the desk.', true),
       PayStep.planEnded => ('Online rent is off because your property\'s plan has ended. Pay at the desk.', true),
       PayStep.needPhone => ('Your record has no phone number. Ask the office to add it, then pay.', false),
       PayStep.noStay || PayStep.noRent => ('There is no rent to pay online for this month.', true),
@@ -115,6 +118,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
               'reason': r.note == null ? '' : context.tr(r.note!),
             }).replaceAll('  ', ' ');
       _hold = hold;
+      _off = r.step == PayStep.notReady;
       _canRestart = r.step == PayStep.waiting && r.canRestart;
     });
   }
@@ -129,7 +133,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
     }
     // The owner's "not received" waits for an answer, however rent is paid now.
     final missing = way?.missingFor(widget.periodMonth) != null;
-    if (way?.kind == RentWayKind.desk && _note == null) {
+    if (way?.kind == RentWayKind.desk && (_note == null || _off)) {
       final desk = InfoNote(
         icon: Icons.storefront_outlined,
         message: context.tr('Online rent is not switched on for your property yet. Pay at the desk.'),
@@ -147,11 +151,11 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
       });
     }
     // A PayU payment that is still open is settled first, whatever the owner chose since.
-    final online = way?.kind == RentWayKind.direct && open == null && !_hold ? null : _online(t, ready: way != null || asked.hasError);
+    final online = way?.kind == RentWayKind.direct && open == null && (!_hold || _off) ? null : _online(t, ready: way != null || asked.hasError);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_note case final note?) ...[
+        if (_note case final note? when online != null || !_off) ...[
           Semantics(
             liveRegion: true,
             child: InfoNote(icon: _hold ? Icons.hourglass_top_rounded : Icons.info_outline_rounded, message: note),

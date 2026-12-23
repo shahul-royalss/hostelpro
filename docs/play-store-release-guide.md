@@ -1,8 +1,8 @@
-# Releasing Apnivaas 1.10.0 on Google Play: step by step
+# Releasing Apnivaas 1.10.1 on Google Play: step by step
 
-The file to upload is **`dist/APNIVAAS-1.10.0.aab`** (version 1.10.0, version code 33, signed with the upload key).
+The file to upload is **`dist/APNIVAAS-1.10.1.aab`** (version 1.10.1, version code 34, signed with the upload key).
 Play only needs the newest build. If a draft release with an older build is open in Production, remove it
-from the draft and add build 33.
+from the draft and add build 34.
 Do the steps in order. Each one says where to click.
 
 ---
@@ -22,8 +22,8 @@ Do the steps in order. Each one says where to click.
 1. Go to **play.google.com/console** → choose the **ShaReshi Tech** account → open **Apnivaas**.
 2. Left menu: **Test and release → Production** (or **Testing → Internal testing** if you want to try it with
    your own phone first, which is recommended). Click **Create new release**.
-3. **App bundles → Upload** → choose `dist/APNIVAAS-1.10.0.aab`. Wait for "1.10.0 (33)" to appear.
-4. **Release name:** `1.10.0 (33)`.
+3. **App bundles → Upload** → choose `dist/APNIVAAS-1.10.1.aab`. Wait for "1.10.1 (34)" to appear.
+4. **Release name:** `1.10.1 (34)`.
 5. **Release notes** (paste under `<en-IN>`):
    ```
    • Free rent by UPI: tenants pay the owner's UPI ID from their own payment app, the owner confirms
@@ -83,7 +83,7 @@ Open each item below and press **Save** in each one.
 1. Keep the name **Apnivaas** and the short and full descriptions. Add one line about "create your account
    and pay rent by UPI" if you like.
 2. **Phone screenshots:** replace them with new ones of the redesigned app, at least 4: sign-in, owner home,
-   tenant home and payments. Take them on your phone with build 33 installed. Use portrait, 1080×1920 or larger.
+   tenant home and payments. Take them on your phone with build 34 installed. Use portrait, 1080×1920 or larger.
 3. **Save**.
 
 ---

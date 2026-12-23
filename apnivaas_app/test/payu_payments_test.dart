@@ -44,8 +44,8 @@ class _Repo implements PaymentsRepository {
   final calls = <String>[];
   Object? refuse;
 
-  /// Online rent is switched off while the tenant's app is open.
-  bool offAfterCall = false;
+  /// The owner changes how rent is paid while the tenant's app is open.
+  RentWay? wayAfterCall;
 
   Future<void> _did(String what) async {
     calls.add(what);
@@ -54,7 +54,7 @@ class _Repo implements PaymentsRepository {
 
   @override
   Future<RentWay> rentWay() async =>
-      RentWay(on && !(offAfterCall && calls.isNotEmpty) ? RentWayKind.payu : RentWayKind.desk);
+      wayAfterCall != null && calls.isNotEmpty ? wayAfterCall! : RentWay(on ? RentWayKind.payu : RentWayKind.desk);
   @override
   Future<List<DirectRent>> directRents() async => const [];
   @override
@@ -207,7 +207,7 @@ void main() {
       ({'state': 'something new'}, 'Update the app', false),
     ]) {
       testWidgets('reads "$said" for ${reply['state']}', (t) async {
-        final repo = _Repo(replies: [reply])..offAfterCall = reply['state'] == 'not_ready';
+        final repo = _Repo(replies: [reply]);
         await _pump(t, repo, _pay);
         await t.tap(find.textContaining('6,200'));
         await t.pumpAndSettle();
@@ -217,6 +217,24 @@ void main() {
         expect(find.byType(PayuCheckoutPage), findsNothing);
       });
     }
+
+    // Version 1.10.0 showed nothing at all here, and the tenant could not tell why.
+    testWidgets('when PayU is not connected, free UPI takes over as soon as the owner has it on', (t) async {
+      final repo = _Repo(replies: [{'state': 'not_ready'}])
+        ..wayAfterCall = const RentWay(RentWayKind.direct, upi: 'ravi@ptyes', payee: 'Ravi');
+      await _pump(t, repo, _pay);
+      await t.tap(find.text('Pay ₹6,200 now'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Pay at the desk'), findsNothing);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
+    });
+
+    testWidgets('an answer without a reason is never silent', (t) async {
+      await _pump(t, _Repo(replies: [{'state': 'none'}]), _pay);
+      await t.tap(find.textContaining('6,200'));
+      await t.pumpAndSettle();
+      expect(find.text('This payment could not be started. Please try again.'), findsOneWidget);
+    });
 
     testWidgets('gives an e-mail once when their record has none', (t) async {
       final repo = _Repo(replies: [{'state': 'need_email'}, {'state': 'paid'}]);
@@ -333,10 +351,10 @@ void main() {
       expect(repo.calls, ['arrived p1']);
     });
 
-    testWidgets('is not asked for a UPI ID when PayU pays them directly', (t) async {
+    testWidgets('reads where PayU sends the rent, and can still choose free UPI', (t) async {
       await _pump(t, _Repo(rentSetup: const OwnerRentSetup(route: RentRoute.owner)), screen);
       expect(find.textContaining('your own PayU account'), findsOneWidget);
-      expect(find.text('Send my rent to'), findsNothing);
+      expect(find.text('Add UPI ID'), findsOneWidget);
     });
   });
 
@@ -428,6 +446,20 @@ void main() {
       await t.tap(find.text('Save'));
       await t.pumpAndSettle();
       expect(repo.calls, ['sent a UTR123456 500000']);
+    });
+
+    testWidgets('is warned before choosing PayU while it is not connected', (t) async {
+      final repo = _Repo(
+        connection: const PayuSetup(keysSet: false, live: true, works: false),
+        places: const [PropertyRoute(hostelId: 'h1', property: 'Lake PG', owner: 'Ravi')],
+      );
+      await _pump(t, repo, const SaRentPaymentsScreen(tab: 2), size: const Size(390, 1200));
+      await t.tap(find.text('Lake PG'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('PayU is not connected yet'), findsNothing);
+      await t.tap(find.text('My own property'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('PayU is not connected yet'), findsOneWidget);
     });
 
     testWidgets('sets a property\'s route, and sees the server\'s refusal', (t) async {

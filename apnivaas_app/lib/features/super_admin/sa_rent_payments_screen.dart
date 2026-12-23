@@ -681,6 +681,10 @@ class _RouteSheetState extends ConsumerState<_RouteSheet> {
                 ),
             ]),
           ),
+          if (_route != null && ref.watch(payuSetupProvider).value?.works == false) ...[
+            const SizedBox(height: Space.sm),
+            const FormNote('PayU is not connected yet, so tenants cannot pay this way. Choose Off, or save the PayU key and salt first.'),
+          ],
           if (_route == RentRoute.owner) ...[
             const SizedBox(height: Space.sm),
             TextField(

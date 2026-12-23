@@ -186,7 +186,15 @@ begin
   perform pg_temp.ok(public.payu_open_rent(t1, v_next, null, v_dig) ->> 'state' = 'none', '4 another month is free');
   perform pg_temp.as_user(t3);
   j := public.st_rent_way();
-  perform pg_temp.ok(j ->> 'way' = 'payu' and j ->> 'upi_id' is null and j ->> 'payee' is null and not (j ->> 'business')::boolean, '4 PayU comes first: ' || j::text);
+  -- Needs 2026-12-24-free-rent-first.sql.
+  perform pg_temp.ok(j ->> 'way' = 'direct' and j ->> 'upi_id' = v_upi, '4 free UPI comes first when it is on: ' || j::text);
+  perform pg_temp.as_postgres();
+  update public.hostel_upi_settings set direct_on = false where hostel_id = v_pgA;
+  perform pg_temp.as_user(t3);
+  j := public.st_rent_way();
+  perform pg_temp.ok(j ->> 'way' = 'payu' and j ->> 'upi_id' is null and j ->> 'payee' is null and not (j ->> 'business')::boolean, '4 and PayU when it is off: ' || j::text);
+  perform pg_temp.as_postgres();
+  update public.hostel_upi_settings set direct_on = true where hostel_id = v_pgA;
   perform pg_temp.as_service();
   v_tx := public.payu_open_rent(t3, v_mon, 400000, v_dig) ->> 'txn_id';
   perform pg_temp.as_user(t3);
