@@ -67,11 +67,15 @@ class OnlinePayment {
   final int paise, refundedPaise;
   final DateTime? openedAt, paidAt;
 
-  /// False on a captured payment means the month was already paid and this money goes back.
+  /// False on a captured payment means a person still has to decide about it.
   final bool posted;
   final String? payuId, refundState;
 
-  bool get isOpen => state == 'open' || state == 'review';
+  /// The bank has not answered, or the money is here but in no rent book yet. Ask before offering to pay.
+  bool get unsettled =>
+      state == 'open' ||
+      state == 'review' ||
+      (state == 'captured' && !posted && refundState != 'requested' && refundedPaise < paise);
 
   factory OnlinePayment.fromJson(Map j) => OnlinePayment(
     txnId: '${j['txn_id']}',
@@ -136,9 +140,16 @@ class OwnerOnlineRent {
     this.payoutId,
     this.bankRef,
     this.sentOn,
+    this.sentPaise = 0,
+    this.transferOpen = false,
   });
   final String txnId, tenant, month;
   final int paise;
+
+  /// The bank transfer that covered this payment: its whole amount, and whether the owner still has
+  /// to say that it arrived. A later refund changes neither.
+  final int sentPaise;
+  final bool transferOpen;
   final RentMoney money;
   final DateTime? paidAt, sentOn;
   final String? payoutId, bankRef;
@@ -153,6 +164,8 @@ class OwnerOnlineRent {
     payoutId: _str(j['payout_id']),
     bankRef: _str(j['bank_ref']),
     sentOn: _time(j['sent_on']),
+    sentPaise: _int(j['sent_paise']),
+    transferOpen: j['sent_open'] == true,
   );
 }
 
@@ -271,7 +284,11 @@ class AdminPayment {
   final DateTime? openedAt, capturedAt, settledOn, payoutOn;
 
   bool get captured => state == 'captured';
-  bool get canRefund => captured && (refundState == null || refundState == 'failed') && refundedPaise == 0;
+
+  /// What is still here. PayU's dashboard can return a part of a payment.
+  int get leftPaise => paise - refundedPaise;
+  bool get canRefund => captured && refundState != 'requested' && leftPaise > 0;
+  bool get canSplitAgain => splitState == 'failed' && refundState != 'requested' && refundedPaise == 0;
 }
 
 /// Rent PayU paid to Apnivaas that still has to go to one property's owner (`sa_payu_payables`).

@@ -16,12 +16,18 @@ type Payment = {
   state: "open" | "captured" | "closed" | "review";
   posted: boolean;
   refund_state: string | null;
+  refunded_paise: number;
 };
 
+/** The bank has not answered, or the money is here but not in the rent book: ask before offering to pay. */
+const unsettled = (p: Payment) =>
+  p.state === "open" || p.state === "review" ||
+  (p.state === "captured" && !p.posted && p.refund_state !== "requested" && p.refunded_paise < p.amount_paise);
+
 function paymentWords(p: Payment) {
-  if (p.refund_state === "done") return "Refunded";
-  if (p.refund_state) return "Refund started";
-  if (p.state === "captured") return p.posted ? "Paid" : "Received, will be refunded";
+  if (p.refunded_paise >= p.amount_paise) return "Refunded";
+  if (p.refund_state === "requested") return "Refund started";
+  if (p.state === "captured") return !p.posted ? "Received, we are checking it" : p.refunded_paise > 0 ? "Partly refunded" : "Paid";
   if (p.state === "closed") return "Not paid";
   return "Waiting for the bank";
 }
@@ -42,7 +48,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
     .sort((a, b) => a.month.localeCompare(b.month));
   // The payment PayU just sent them back from, which is the newest one.
   const last = returned === "1" ? paid[0] : undefined;
-  const ask = new Set(paid.filter((p) => p === last || p.state === "open" || p.state === "review").map((p) => p.period_month));
+  const ask = new Set(paid.filter((p) => p === last || unsettled(p)).map((p) => p.period_month));
 
   return (
     <MobilePage role="student" title="Rent" backHref="/student">

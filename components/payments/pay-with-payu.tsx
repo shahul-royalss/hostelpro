@@ -20,7 +20,7 @@ function words(r: PayReply, plan: boolean): { text: string; hold: boolean } {
     case "paid":
       return { text: "This month is already paid.", hold: true };
     case "failed":
-      return { text: `No money was taken. ${r.note ?? ""}`.trim(), hold: false };
+      return { text: `This payment did not go through. ${r.note ?? ""} If money left your account, it will come back in a few days.`, hold: false };
     case "changed":
       return { text: `The amount changed to ${amount}. Refresh this page, then pay.`, hold: true };
     case "not_ready":

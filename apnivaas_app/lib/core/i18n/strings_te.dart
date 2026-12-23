@@ -539,7 +539,7 @@ const teluguStrings = <String, String>{
   "Your bank has not answered yet. If money left your account, do not pay again.": "మీ బ్యాంకు ఇంకా సమాధానం ఇవ్వలేదు. మీ ఖాతా నుండి డబ్బు వెళ్లి ఉంటే మళ్లీ చెల్లించవద్దు.",
   "We are checking this payment. Do not pay again. We will tell you when it is done.": "ఈ చెల్లింపును తనిఖీ చేస్తున్నాం. మళ్లీ చెల్లించవద్దు. పూర్తయ్యాక మీకు చెబుతాం.",
   "This month is already paid.": "ఈ నెల ఇప్పటికే చెల్లించారు.",
-  "No money was taken. {reason}": "డబ్బు తీసుకోలేదు. {reason}",
+  "This payment did not go through. {reason} If money left your account, it will come back in a few days.": "ఈ చెల్లింపు పూర్తి కాలేదు. {reason} మీ ఖాతా నుండి డబ్బు వెళ్లి ఉంటే, అది కొన్ని రోజుల్లో తిరిగి వస్తుంది.",
   "Cancelled before paying.": "చెల్లించే ముందు రద్దు చేశారు.",
   "The payment page was closed.": "చెల్లింపు పేజీ మూసివేయబడింది.",
   "The bank did not approve it.": "బ్యాంకు దీన్ని ఆమోదించలేదు.",

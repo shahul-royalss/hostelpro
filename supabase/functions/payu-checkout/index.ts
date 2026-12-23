@@ -28,6 +28,12 @@ interface Order extends Omit<Payment, "state"> {
   due_paise?: number;
 }
 
+/** PayU's test cards are public, so in test mode only the user IDs in PAYU_TEST_USERS can pay. */
+function accountFor(userId: string) {
+  const a = payuAccount();
+  return a && (a.live || (Deno.env.get("PAYU_TEST_USERS") ?? "").split(",").some((id) => id.trim() === userId)) ? a : null;
+}
+
 const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 
@@ -48,7 +54,7 @@ Deno.serve(async (req) => {
     if (wait > 0) throw throttled("Too many tries. Please wait a moment.", wait);
 
     const db = serviceClient();
-    const account = payuAccount();
+    const account = accountFor(caller.id);
     const digest = account ? await accountDigest(account) : "";
     const order = async (forNew: boolean): Promise<Order> => {
       try {

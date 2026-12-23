@@ -841,7 +841,7 @@ async function externalSignIn(req: Request, x: ExternalLogin): Promise<Response>
     //     phone was never verified, so matching it would hand that account to whoever owns the SIM.
     if (!account && x.provider === "truecaller" && x.phone && await phoneInUse(x.phone)) {
       await failed("phone-in-use");
-      throw new HttpError(409, PHONE_IN_USE_MESSAGE, { extra: { code: ERROR_CODES.phoneInUse } });
+      throw new HttpError(409, `${PHONE_IN_USE_MESSAGE} The newest version of the app can link Truecaller under Security.`, { extra: { code: ERROR_CODES.phoneInUse } });
     }
   }
 

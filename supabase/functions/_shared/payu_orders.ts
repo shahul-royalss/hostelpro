@@ -17,6 +17,7 @@ export interface Payment {
   refund_state: "requested" | "done" | "failed" | null;
   refund_token: string | null;
   refund_at?: string | null;
+  refunded_paise?: number;
 }
 
 const MINUTE = 60_000;
@@ -88,7 +89,7 @@ export async function checkSplit(db: SupabaseClient, account: PayuAccount, p: Pa
 /** Reads the refunds of one payment, including any made in the PayU dashboard. */
 export async function checkRefund(db: SupabaseClient, account: PayuAccount, p: Payment): Promise<void> {
   const r = readRefunds(await askRefunds(account, p.txn_id), p.refund_token);
-  if (r.refundedPaise > 0) {
+  if (r.refundedPaise > (p.refunded_paise ?? 0)) {
     await rpc(db, "payu_refund_result", {
       p_txn_id: p.txn_id,
       p_state: "done",

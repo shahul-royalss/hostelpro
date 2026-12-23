@@ -37,7 +37,8 @@ Deno.serve(async (req) => {
     if (!account || await consumeRateLimit("payu-worker", { max: 3, windowSeconds: 60 }) > 0) return ok({ checked: 0 });
     const db = serviceClient();
     const mine = await accountDigest(account);
-    const due = (await rpc<Payment[]>(db, "payu_claim_due", { p_limit: 25 })).filter((p) => p.merchant_digest === mine);
+    const claimed = await rpc<Payment[]>(db, "payu_claim_due", { p_limit: 25 });
+    const due = claimed.filter((p) => p.merchant_digest === mine);
 
     let failed = 0;
     const attempt = async (work: () => Promise<unknown>) => {
@@ -48,6 +49,11 @@ Deno.serve(async (req) => {
         console.error("[payu-worker]", e instanceof Error ? e.message : "failed");
       }
     };
+    // The key was changed after these were opened, so PayU cannot be asked about them any more. Without a
+    // person's decision they would block that month or plan for ever.
+    for (const p of claimed.filter((p) => p.merchant_digest !== mine && p.state === "open")) {
+      await attempt(() => rpc(db, "payu_review", { p_txn_id: p.txn_id, p_note: "Started with another PayU key. Look it up in that PayU account." }));
+    }
     await attempt(async () => failed += await recordAll(db, account, due.filter((p) => p.state !== "captured")));
     for (const p of due.filter((p) => p.state === "captured")) {
       if (p.refund_state === "requested") await attempt(() => checkRefund(db, account, p));

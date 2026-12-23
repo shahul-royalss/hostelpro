@@ -539,7 +539,7 @@ const tamilStrings = <String, String>{
   "Your bank has not answered yet. If money left your account, do not pay again.": "உங்கள் வங்கி இன்னும் பதிலளிக்கவில்லை. உங்கள் கணக்கிலிருந்து பணம் போயிருந்தால் மீண்டும் செலுத்த வேண்டாம்.",
   "We are checking this payment. Do not pay again. We will tell you when it is done.": "இந்தக் கட்டணத்தைச் சரிபார்க்கிறோம். மீண்டும் செலுத்த வேண்டாம். முடிந்ததும் உங்களுக்குச் சொல்வோம்.",
   "This month is already paid.": "இந்த மாதம் ஏற்கெனவே செலுத்தப்பட்டது.",
-  "No money was taken. {reason}": "பணம் எடுக்கப்படவில்லை. {reason}",
+  "This payment did not go through. {reason} If money left your account, it will come back in a few days.": "இந்தக் கட்டணம் நிறைவேறவில்லை. {reason} உங்கள் கணக்கிலிருந்து பணம் போயிருந்தால், அது சில நாட்களில் திரும்பி வரும்.",
   "Cancelled before paying.": "செலுத்தும் முன் ரத்து செய்யப்பட்டது.",
   "The payment page was closed.": "கட்டணப் பக்கம் மூடப்பட்டது.",
   "The bank did not approve it.": "வங்கி இதை அனுமதிக்கவில்லை.",

@@ -55,7 +55,7 @@ declare
   v_next text := to_char(app.today() + interval '1 month', 'YYYY-MM');
   v_dig  text := repeat('a', 64);
   v_day  int  := extract(day from app.today());
-  j jsonb; tx1 text; tx2 text; tx3 text; tx4 text; tx5 text; txp text; v_txt text; v_pay uuid; v_n int; v_end date; r record;
+  j jsonb; tx1 text; tx2 text; tx3 text; tx4 text; tx5 text; txp text; txq text; v_txt text; v_pay uuid; v_n int; v_end date; r record;
 begin
   -- ─── Fixtures ───
   select id into v_sa from public.users where role = 'super_admin' and status = 'active' and deleted_at is null limit 1;
@@ -177,7 +177,20 @@ begin
   perform public.payu_refund_result(tx2, 'failed', null, null, 'Low balance');
   j := public.payu_refund_begin(v_sa, tx2, 'Paid twice');
   perform pg_temp.ok(j ->> 'refund_token' <> v_txt, '6 a new try has a new token');
+  perform public.payu_refund_result(tx2, 'done', 100000, '776');
+  perform pg_temp.as_user(v_sa);
+  perform pg_temp.ok((select count(*) from public.sa_payu_payments('attention') p where p.txn_id = tx2) = 1, '6 after part of an extra payment went back, the rest still needs a decision');
+  perform pg_temp.as_service();
+  j := public.payu_refund_begin(v_sa, tx2, 'The rest');
+  perform pg_temp.ok((j ->> 'refunded_paise')::int = 100000 and j ->> 'refund_state' = 'requested', '6 the rest can be refunded: ' || j::text);
+  perform public.payu_refund_result(tx2, 'done', 100000, '777');
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok((select refund_state = 'requested' and next_check_at is not null from public.payu_payments where txn_id = tx2), '6 old news does not end the new refund');
+  perform pg_temp.as_service();
   perform public.payu_refund_result(tx2, 'done', 300000, '777');
+  perform pg_temp.ok(pg_temp.refused(format('select public.payu_refund_begin(%L, %L, %L)', v_sa, tx2, 'more')) like '22023%', '6 nothing left to refund');
+  perform pg_temp.as_user(v_sa);
+  perform pg_temp.ok((select count(*) from public.sa_payu_payments('attention') p where p.txn_id = tx2) = 0, '6 and it leaves the list');
   perform pg_temp.as_postgres();
   perform pg_temp.ok((select amount_paid from public.fee_payments where student_id = s2 and period_month = v_mon) = 3000, '6 refunding the extra leaves the month paid');
   perform pg_temp.as_service();
@@ -209,7 +222,7 @@ begin
   perform pg_temp.as_postgres();
   select * into r from public.fee_payments where student_id = s2 and period_month = v_mon;
   perform pg_temp.ok(r.amount_paid = 0 and r.status <> 'paid', '6 full refund opens the month again');
-  perform pg_temp.ok((select count(*) from public.notifications where user_id = t2 and title = 'Refund sent') = 3, '6 the tenant is told of each refund');
+  perform pg_temp.ok((select count(*) from public.notifications where user_id = t2 and title = 'Refund sent') = 4, '6 the tenant is told of each refund');
   perform pg_temp.as_service();
   perform pg_temp.ok((public.payu_open_rent(t2, v_mon, null, v_dig)) ->> 'state' = 'none', '6 the tenant can pay again');
 
@@ -234,9 +247,9 @@ begin
   perform pg_temp.ok(pg_temp.refused(format('select public.ow_payu_payout_received(%L)', v_pay)) like '22023%', '7 another owner cannot confirm');
   perform pg_temp.as_user(v_ownA);
   select * into r from public.ow_payu_payments(v_pgA) p where p.txn_id = tx1;
-  perform pg_temp.ok(r.money = 'sent' and r.bank_ref = 'UTRTEST0003' and r.tenant_name = 'Asha One', '7 the owner sees it was sent');
+  perform pg_temp.ok(r.money = 'sent' and r.bank_ref = 'UTRTEST0003' and r.tenant_name = 'Asha One' and r.sent_open and r.sent_paise = 500000, '7 the owner sees it was sent');
   perform public.ow_payu_payout_received(v_pay);
-  perform pg_temp.ok((select money from public.ow_payu_payments(v_pgA) p where p.txn_id = tx1) = 'received', '7 received');
+  perform pg_temp.ok((select money = 'received' and not sent_open from public.ow_payu_payments(v_pgA) p where p.txn_id = tx1), '7 received');
   perform pg_temp.as_user(v_sa);
   perform pg_temp.ok(pg_temp.refused(format('select public.sa_undo_payu_payout(%L)', v_pay)) like '22023%', '7 a confirmed transfer stays');
   perform pg_temp.ok(not exists (select 1 from public.sa_payu_payables() where hostel_id = v_pgA), '7 nothing left to send');
@@ -248,7 +261,19 @@ begin
   perform pg_temp.ok(j ->> 'route' = 'owner' and j ->> 'child_key' = 'ChildKey1', '8 the order carries the owner''s key');
   j := public.payu_captured(tx4, 400000, '3234567890', 'BANK4', 'UPI');
   perform pg_temp.ok(j ->> 'split_state' = 'pending' and (j ->> 'posted')::boolean, '8 waiting for PayU to split');
+  perform public.payu_refund_begin(v_sa, tx4, 'Wrong month');
+  perform public.payu_refund_result(tx4, 'failed', null, null, 'Low balance');
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok((select next_check_at is not null from public.payu_payments where txn_id = tx4), '8 a failed refund does not stop the split check');
+  perform pg_temp.as_service();
+  perform public.payu_refund_begin(v_sa, tx4, 'Wrong month');
   perform public.payu_split_result(tx4, false, 'Child account is on hold');
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok((select next_check_at is not null from public.payu_payments where txn_id = tx4), '8 a failed split does not stop the refund check');
+  perform pg_temp.as_user(v_sa);
+  perform pg_temp.ok((select count(*) from public.sa_payu_payments('attention') p where p.txn_id = tx4) = 0, '8 while the refund runs there is nothing to decide');
+  perform pg_temp.as_service();
+  perform public.payu_refund_result(tx4, 'failed', null, null, 'Low balance');
   perform pg_temp.as_postgres();
   perform pg_temp.ok(exists (select 1 from public.notifications where dedupe_key = 'payu:split:' || tx4 || ':' || v_sa), '8 the admin is told');
   perform pg_temp.as_service();
@@ -286,10 +311,21 @@ begin
   perform pg_temp.as_user(v_sa);
   perform public.sa_payu_close(tx5, 'Nothing in PayU');
   perform pg_temp.ok(pg_temp.refused(format('select public.sa_payu_close(%L, %L)', tx5, 'again')) like '22023%', '10 decided once');
+  perform pg_temp.ok((select p.state = 'closed' and p.note = 'Nothing in PayU' from public.sa_payu_payments('all', 50, 0, tx5) p), '10 one payment can be read whatever its state');
   j := public.sa_payu_overview();
   perform pg_temp.ok((j ->> 'routes_ready')::int >= 1 and (j ->> 'month_paise')::bigint >= 900000 and j ? 'attention', '10 overview: ' || j::text);
   perform pg_temp.as_service();
   perform pg_temp.ok(public.payu_disputed('3234567890', 'Chargeback, reply by 30 Dec') and not public.payu_disputed('1', 'x'), '10 dispute');
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok((select amount_paid from public.fee_payments where student_id = s3 and period_month = v_mon) = 4000, '10 paid until the bank decides');
+  perform pg_temp.as_user(v_sa);
+  perform public.sa_payu_close(tx4, 'The bank decided for the tenant', true);
+  select * into r from public.sa_payu_payments('all', 50, 0, tx4);
+  perform pg_temp.ok(r.refund_state = 'done' and r.refunded_paise = 400000 and r.disputed_at is null and not r.needs_admin
+    and r.note = 'The bank decided for the tenant', '10 a lost dispute counts as money returned: ' || row_to_json(r)::text);
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok((select amount_paid from public.fee_payments where student_id = s3 and period_month = v_mon) = 0, '10 and the month is open again');
+  perform pg_temp.as_service();
 
   -- ─── 11. Plans ───
   perform pg_temp.ok((public.payu_open_plan(v_ownB, v_pgB, null, v_dig)) ->> 'state' = 'none', '11 nothing started');
@@ -304,12 +340,50 @@ begin
   perform pg_temp.ok(app.hostel_writable(v_pgB), '11 the property works again');
   perform pg_temp.ok((select subscription_id is not null from public.payu_payments where txn_id = txp), '11 linked');
   perform pg_temp.as_service();
+  -- The owner paid twice. The first one goes back, and the second one then starts today.
+  j := public.payu_open_plan(v_ownB, v_pgB, v_txt, v_dig);  txq := j ->> 'txn_id';
+  perform public.payu_captured(txq, (j ->> 'amount_paise')::bigint, '4234567891', 'BANK6', 'CC');
   j := public.payu_refund_begin(v_sa, txp, 'Bought by mistake');
   perform pg_temp.ok(j ->> 'refund_at' is not null, '11 the worker can tell how old a refund is');
   perform public.payu_refund_result(txp, 'done');
   perform pg_temp.as_postgres();
   perform pg_temp.ok((select b.cancelled_at is not null and b.cancelled_by = v_sa from public.subscriptions b
-    join public.payu_payments p on p.subscription_id = b.id where p.txn_id = txp) and not app.hostel_writable(v_pgB), '11 a refunded plan ends');
+    join public.payu_payments p on p.subscription_id = b.id where p.txn_id = txp) and app.hostel_writable(v_pgB), '11 a refunded plan ends');
+  select b.start_date, b.end_date into r from public.subscriptions b join public.payu_payments p on p.subscription_id = b.id where p.txn_id = txq;
+  perform pg_temp.ok(r.start_date = app.today() and abs(r.end_date - v_end) <= 3, '11 the later plan moves up to today: ' || row_to_json(r)::text);
+  perform pg_temp.as_service();
+  perform public.payu_refund_begin(v_sa, txq, 'That one too');
+  perform public.payu_refund_result(txq, 'done');
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok(not app.hostel_writable(v_pgB), '11 without any plan the property is read-only');
+  -- A plan that was paid for but could not be started is not sold a second time.
+  perform pg_temp.as_service();
+  j := public.payu_open_plan(v_ownB, v_pgB, v_txt, v_dig);
+  perform public.payu_captured(j ->> 'txn_id', (j ->> 'amount_paise')::bigint, '4234567892', 'BANK7', 'CC');
+  perform pg_temp.as_postgres();
+  update public.payu_payments set posted_at = null where txn_id = j ->> 'txn_id';
+  perform pg_temp.as_service();
+  perform pg_temp.ok((public.payu_open_plan(v_ownB, v_pgB, v_txt, v_dig)) ->> 'state' = 'checking', '11 not sold twice');
+
+  -- ─── 11b. The desk takes cash while an online payment is under way ───
+  perform pg_temp.as_user(v_sa);
+  perform public.sa_set_payu_route(v_pgA, 'own');
+  perform pg_temp.as_service();
+  txq := (public.payu_open_rent(t2, v_next, 300000, v_dig)) ->> 'txn_id';
+  perform pg_temp.as_postgres();
+  insert into public.fee_payments (hostel_id, student_id, period_month, amount_due, amount_paid, paid_on, mode) values (v_pgA, s2, v_next, 3000, 1000, app.today(), 'cash');
+  perform pg_temp.as_service();
+  j := public.payu_captured(txq, 300000, '5234567890', 'BANK8', 'UPI');
+  perform pg_temp.ok(not (j ->> 'posted')::boolean, '11b more than the month needs');
+  perform pg_temp.ok((public.payu_open_rent(t2, v_next, null, v_dig)) ->> 'state' = 'checking'
+    and (public.payu_open_rent(t2, v_next, 200000, v_dig)) ->> 'state' = 'checking', '11b the tenant is not asked for more');
+  perform public.payu_refund_result(txq, 'done', 100000, '780');
+  perform pg_temp.as_postgres();
+  perform pg_temp.ok((select f.amount_paid = 3000 and f.status = 'paid' from public.fee_payments f where f.student_id = s2 and f.period_month = v_next)
+    and (select posted_at is not null from public.payu_payments where txn_id = txq), '11b once the extra went back, the rest is posted by itself');
+  perform pg_temp.as_service();
+  perform pg_temp.ok((public.payu_open_rent(t2, v_next, null, v_dig)) ->> 'state' = 'paid', '11b and the month is paid');
+  perform pg_temp.as_postgres();
 
   -- ─── 12. A new owner does not inherit the route; an erased tenant leaves the payment ───
   update public.hostels set owner_user_id = v_ownB where id = v_pgA;

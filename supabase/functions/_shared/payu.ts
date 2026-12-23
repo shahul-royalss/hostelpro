@@ -186,7 +186,7 @@ export async function splitNow(a: PayuAccount, payuId: string, txnId: string, ch
 
 // ───────────────────────── Refunds ─────────────────────────
 
-/** Asks PayU to return the whole payment. PayU refuses a token it has seen, so a repeat cannot pay twice. */
+/** Asks PayU to return a payment, or what is left of it. PayU refuses a token it has seen, so a repeat cannot pay twice. */
 export async function askRefund(
   a: PayuAccount,
   r: { payuId: string; token: string; paise: number; childKey: string | null; reason: string },
@@ -224,7 +224,7 @@ export function readRefunds(reply: Record<string, unknown>, token: string | null
     refundedPaise,
     requestId: text(ours?.RequestID) || null,
     seen: ours !== undefined,
-    failed: refundedPaise === 0 && /^fail/i.test(text(ours?.Status)),
+    failed: /^fail/i.test(text(ours?.Status)),
   };
 }
 

@@ -539,7 +539,7 @@ const kannadaStrings = <String, String>{
   "Your bank has not answered yet. If money left your account, do not pay again.": "ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಇನ್ನೂ ಉತ್ತರಿಸಿಲ್ಲ. ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಹಣ ಹೋಗಿದ್ದರೆ ಮತ್ತೆ ಪಾವತಿಸಬೇಡಿ.",
   "We are checking this payment. Do not pay again. We will tell you when it is done.": "ಈ ಪಾವತಿಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದೇವೆ. ಮತ್ತೆ ಪಾವತಿಸಬೇಡಿ. ಮುಗಿದ ನಂತರ ನಿಮಗೆ ತಿಳಿಸುತ್ತೇವೆ.",
   "This month is already paid.": "ಈ ತಿಂಗಳು ಈಗಾಗಲೇ ಪಾವತಿಯಾಗಿದೆ.",
-  "No money was taken. {reason}": "ಹಣ ತೆಗೆದುಕೊಂಡಿಲ್ಲ. {reason}",
+  "This payment did not go through. {reason} If money left your account, it will come back in a few days.": "ಈ ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿಲ್ಲ. {reason} ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಹಣ ಹೋಗಿದ್ದರೆ, ಅದು ಕೆಲವು ದಿನಗಳಲ್ಲಿ ಹಿಂತಿರುಗುತ್ತದೆ.",
   "Cancelled before paying.": "ಪಾವತಿಸುವ ಮೊದಲು ರದ್ದು ಮಾಡಲಾಗಿದೆ.",
   "The payment page was closed.": "ಪಾವತಿ ಪುಟ ಮುಚ್ಚಲಾಗಿದೆ.",
   "The bank did not approve it.": "ಬ್ಯಾಂಕ್ ಇದನ್ನು ಅನುಮೋದಿಸಲಿಲ್ಲ.",

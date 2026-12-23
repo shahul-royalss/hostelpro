@@ -46,7 +46,24 @@ const nextConfig: NextConfig = {
       "/super-admin/payments": "/super-admin",
       "/super-admin/demo-requests": "/super-admin",
     };
-    return Object.entries(elsewhere).map(([source, destination]) => ({ source, destination, permanent: false }));
+    const oldAddress = { type: "host" as const, value: "hostelpro-three.vercel.app" };
+    return [
+      ...Object.entries(elsewhere).map(([source, destination]) => ({ source, destination, permanent: false })),
+      // A sign-in or a password reset leaves a cookie on one address only, so both start on the new one.
+      ...["/login", "/forgot-password"].map((source) => ({
+        source,
+        has: [oldAddress],
+        destination: `https://apnivaas.vercel.app${source}`,
+        permanent: false,
+      })),
+      // While Supabase does not know the new address, its reset links open the old home page with a code.
+      {
+        source: "/",
+        has: [oldAddress, { type: "query" as const, key: "code" }],
+        destination: "https://apnivaas.vercel.app/reset-password/callback",
+        permanent: false,
+      },
+    ];
   },
   // Security headers are set per-request in middleware (nonce-based CSP); the
   // static fallbacks below cover assets that bypass middleware.

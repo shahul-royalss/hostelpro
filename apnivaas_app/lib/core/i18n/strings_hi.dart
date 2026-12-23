@@ -539,7 +539,7 @@ const hindiStrings = <String, String>{
   "Your bank has not answered yet. If money left your account, do not pay again.": "आपके बैंक ने अभी जवाब नहीं दिया है। अगर आपके खाते से पैसे कट गए हैं, तो दोबारा भुगतान न करें।",
   "We are checking this payment. Do not pay again. We will tell you when it is done.": "हम इस भुगतान की जाँच कर रहे हैं। दोबारा भुगतान न करें। पूरा होने पर हम आपको बताएँगे।",
   "This month is already paid.": "इस महीने का भुगतान हो चुका है।",
-  "No money was taken. {reason}": "कोई पैसा नहीं कटा। {reason}",
+  "This payment did not go through. {reason} If money left your account, it will come back in a few days.": "यह भुगतान पूरा नहीं हुआ। {reason} अगर आपके खाते से पैसे कट गए हैं, तो वे कुछ दिनों में वापस आ जाएँगे।",
   "Cancelled before paying.": "भुगतान से पहले रद्द किया गया।",
   "The payment page was closed.": "भुगतान का पेज बंद हो गया।",
   "The bank did not approve it.": "बैंक ने इसे मंज़ूर नहीं किया।",

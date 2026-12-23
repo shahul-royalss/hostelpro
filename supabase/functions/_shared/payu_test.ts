@@ -184,7 +184,7 @@ const load: Record<string, () => Promise<unknown>> = {
 const handlers: Record<string, Handler> = {};
 
 const DB = "http://db.test";
-for (const [k, v] of Object.entries({ SUPABASE_URL: DB, SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service", PAYU_MODE: "test" })) {
+for (const [k, v] of Object.entries({ SUPABASE_URL: DB, SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service", PAYU_MODE: "test", PAYU_TEST_USERS: `x, ${USER}` })) {
   Deno.env.set(k, v);
 }
 const keys = (on: boolean) =>
@@ -214,7 +214,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     return Response.json(single ? world.rows[0] ?? null : world.rows);
   }
   const name = url.pathname.replace("/rest/v1/rpc/", "");
-  if (name === "rate_limit") return Response.json({ allowed: true, retry_after_seconds: 0 });
+  if (name === "rate_limit") return Response.json(world.rpc.rate_limit ?? { allowed: true, retry_after_seconds: 0 });
   if (url.pathname.startsWith("/rest/v1/rpc/")) {
     const args = req.method === "GET" ? {} : JSON.parse(await req.text() || "{}");
     world.calls.push({ name, args });
@@ -272,6 +272,13 @@ Deno.test("checkout: off until PayU's keys are set, but a paid month still shows
   assertEquals((await checkout(OPEN, { rpc: { payu_open_rent: { state: "none", amount_paise: 500000 } } })).data.state, "not_ready");
   assertEquals((await checkout({ action: "status" }, { rpc: { payu_open_rent: { state: "paid" } } })).data.state, "paid");
   keys(true);
+});
+
+Deno.test("checkout: in test mode only the named people can pay, because PayU's test cards are public", async () => {
+  Deno.env.set("PAYU_TEST_USERS", "somebody-else");
+  const r = await checkout(OPEN, { rpc: { payu_payer: PAYER, payu_open_rent: { state: "none", amount_paise: 500000 } } });
+  assertEquals([r.data.state, called("payu_open_rent")[0].p_expected_paise], ["not_ready", null]);
+  Deno.env.set("PAYU_TEST_USERS", USER);
 });
 
 Deno.test("checkout: opens a new order with a form for PayU", async () => {
@@ -416,6 +423,15 @@ Deno.test("return: refund and dispute webhooks", async () => {
   assertEquals(called("payu_disputed"), [], "anybody can post to the plain address");
   await run("back", json(dispute, `payu-return/${await webhookKey(TEST)}`), { rows: [paid] });
   assertEquals(called("payu_disputed"), [{ p_payu_id: "4039937155", p_note: "Chargeback, reply by 2026-12-30" }]);
+  // Somebody who uses up the open address's limit cannot hide a dispute, and a failure makes PayU send it again.
+  const down = () => Response.json({ message: "boom", code: "XX000" }, { status: 500 });
+  const keyed = `payu-return/${await webhookKey(TEST)}`;
+  const full = { rate_limit: { allowed: false, retry_after_seconds: 60 } };
+  await run("back", json(dispute, keyed), { rows: [paid], rpc: full });
+  assertEquals(called("payu_disputed").length, 1);
+  await run("back", form({ txnid: TXN }), { rows: [row()], rpc: full, payu: { verify_payment: reply(CAPTURED) } });
+  assertEquals(called("payu_captured"), []);
+  assertEquals((await run("back", json(dispute, keyed), { rows: [paid], rpc: { payu_disputed: down } })).status, 503);
 });
 
 Deno.test("worker: records many payments with one question, and one bad row does not stop the rest", async () => {
@@ -434,6 +450,7 @@ Deno.test("worker: records many payments with one question, and one bad row does
     payu: { verify_payment: two },
   });
   assertEquals((await res.json()).data, { checked: 2, settled: 0, failed: 1 });
+  assertEquals(called("payu_review").map((c) => c.p_txn_id), ["PU" + "1".repeat(22)], "one from an older key goes to a person");
   assertEquals(called("payu:verify_payment").map((c) => c.var1), [`${TXN}|${TXN2}`]);
   assertEquals(called("payu_closed").length, 1);
 });
@@ -450,6 +467,15 @@ Deno.test("worker: split and refund checks", async () => {
   await run("worker", post({}), { rpc: { payu_claim_due: [row({ ...refund, refund_at: mins(30) })] }, payu: { getAllRefundsFromTxnIds: { status: 0 } } });
   assertEquals(called("payu_refund_result"), []);
   await run("worker", post({}), { rpc: { payu_claim_due: [row({ ...refund, refund_at: mins(25 * 60) })] }, payu: { getAllRefundsFromTxnIds: { status: 0 } } });
+  assertEquals(called("payu_refund_result")[0].p_state, "failed");
+  // The rest of a payment that was partly refunded before: old news is not news, and ours can still fail.
+  const rest = row({ ...refund, refund_at: mins(30), refunded_paise: 100000 });
+  const answer = (status: string) => ({ getAllRefundsFromTxnIds: { "Refund Details": { x: [{ RefundToken: "D1", Amount: "1000.00", Status: "success" }, { RefundToken: "RF1", RequestID: "8", Amount: "4000.00", Status: status }] } } });
+  await run("worker", post({}), { rpc: { payu_claim_due: [rest] }, payu: answer("QUEUED") });
+  assertEquals(called("payu_refund_result"), []);
+  await run("worker", post({}), { rpc: { payu_claim_due: [rest] }, payu: answer("success") });
+  assertEquals([called("payu_refund_result")[0].p_state, called("payu_refund_result")[0].p_refunded_paise], ["done", 500000]);
+  await run("worker", post({}), { rpc: { payu_claim_due: [rest] }, payu: answer("FAILURE") });
   assertEquals(called("payu_refund_result")[0].p_state, "failed");
 });
 
@@ -492,6 +518,20 @@ Deno.test("admin: refund", async () => {
   // No answer: it stays requested, so nobody asks PayU a second time by mistake.
   assertEquals((await run("admin", post({ action: "refund", txn_id: TXN, reason: "Paid twice" }), set(undefined))).status, 503);
   assertEquals(called("payu_refund_result"), []);
+  const part = { ...paid, refunded_paise: 100000, refund_state: "done" };
+  await run("admin", post({ action: "refund", txn_id: TXN, reason: "The rest" }), { ...set({ status: 1, error_code: 102, request_id: "56" }), rows: [part] });
+  assertEquals(called("payu:cancel_refund_transaction")[0].var3, "4000.00");
+});
+
+Deno.test("admin: rent that goes back to the tenant is not sent to the owner as well", async () => {
+  const stuck = { state: "captured", route: "owner", child_key: "ChildKey1", payu_id: "4039937155", split_state: "failed" };
+  const again = async (o: Record<string, unknown>) =>
+    (await run("admin", post({ action: "retry_split", txn_id: TXN }), { role: "super_admin", rows: [row({ ...stuck, ...o })], payu: { payment_split: { splitStatus: "success" } } })).status;
+  assertEquals(await again({ refund_state: "requested" }), 409);
+  assertEquals(await again({ refund_state: "done", refunded_paise: 500000 }), 409);
+  assertEquals(called("payu:payment_split"), []);
+  assertEquals(await again({ refund_state: "failed" }), 200);
+  assertEquals(called("payu:payment_split").length, 1);
 });
 
 Deno.test("admin: a payment made with another PayU key is left alone", async () => {

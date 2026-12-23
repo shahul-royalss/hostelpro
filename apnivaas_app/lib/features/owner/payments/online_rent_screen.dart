@@ -57,7 +57,7 @@ class OnlineRentScreen extends ConsumerWidget {
               ],
             ],
             if (rows != null) ...[
-              for (final t in _Transfer.waiting(rows)) ...[
+              for (final t in _openTransfers(rows)) ...[
                 const SizedBox(height: Space.md),
                 _TransferCard(transfer: t, onDone: reload),
               ],
@@ -231,25 +231,15 @@ class _SendToSheetState extends ConsumerState<_SendToSheet> {
   );
 }
 
-/// One bank transfer the owner has not confirmed yet, with every payment it covers.
-class _Transfer {
-  _Transfer(this.id, this.rows);
-  final String id;
-  final List<OwnerOnlineRent> rows;
-  int get paise => rows.fold(0, (sum, r) => sum + r.paise);
-
-  static Iterable<_Transfer> waiting(List<OwnerOnlineRent> all) {
-    final by = <String, List<OwnerOnlineRent>>{};
-    for (final r in all) {
-      if (r.money == RentMoney.sent && r.payoutId != null) (by[r.payoutId!] ??= []).add(r);
-    }
-    return [for (final e in by.entries) _Transfer(e.key, e.value)];
-  }
+/// One payment for each bank transfer the owner has not confirmed yet.
+List<OwnerOnlineRent> _openTransfers(List<OwnerOnlineRent> all) {
+  final seen = <String>{};
+  return [for (final r in all) if (r.transferOpen && r.payoutId != null && seen.add(r.payoutId!)) r];
 }
 
 class _TransferCard extends ConsumerStatefulWidget {
   const _TransferCard({required this.transfer, required this.onDone});
-  final _Transfer transfer;
+  final OwnerOnlineRent transfer;
   final VoidCallback onDone;
   @override
   ConsumerState<_TransferCard> createState() => _TransferCardState();
@@ -265,7 +255,7 @@ class _TransferCardState extends ConsumerState<_TransferCard> {
       _error = null;
     });
     try {
-      await ref.read(paymentsRepositoryProvider).transferArrived(widget.transfer.id);
+      await ref.read(paymentsRepositoryProvider).transferArrived(widget.transfer.payoutId!);
       widget.onDone();
     } catch (e) {
       if (mounted) setState(() => _error = _said(e));
@@ -277,14 +267,14 @@ class _TransferCardState extends ConsumerState<_TransferCard> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final first = widget.transfer.rows.first;
+    final transfer = widget.transfer;
     return _Card(children: [
-      Text(context.tr('{amount} was sent to you', {'amount': _money(widget.transfer.paise)}), style: t.textTheme.titleMedium),
+      Text(context.tr('{amount} was sent to you', {'amount': _money(transfer.sentPaise)}), style: t.textTheme.titleMedium),
       const SizedBox(height: Space.xxs),
       Text(
         [
-          if (first.sentOn != null) dayLabel(first.sentOn!),
-          if (first.bankRef != null) context.tr('Bank reference {ref}', {'ref': first.bankRef!}),
+          if (transfer.sentOn != null) dayLabel(transfer.sentOn!),
+          if (transfer.bankRef != null) context.tr('Bank reference {ref}', {'ref': transfer.bankRef!}),
         ].join(' · '),
         style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
       ),

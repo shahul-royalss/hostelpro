@@ -34,6 +34,13 @@ interface CreateAuthUserArgs {
   duplicateMessage?: string;
 }
 
+/** What the property is, for the new account: the app picks its words from it. The same as in the edge functions. */
+async function workspaceCategory(hostelId?: string | null): Promise<string> {
+  if (!hostelId) return "pg_hostel";
+  const { data } = await createAdminClient().from("hostels").select("workspace_category").eq("id", hostelId).maybeSingle();
+  return data?.workspace_category ?? "pg_hostel";
+}
+
 async function createAuthUser({ role, email, fullName, phone, hostelId, duplicateMessage }: CreateAuthUserArgs) {
   const admin = createAdminClient();
   const password = generatePassword();
@@ -49,7 +56,12 @@ async function createAuthUser({ role, email, fullName, phone, hostelId, duplicat
     email_confirm: true,
     phone_confirm: false,
     user_metadata: { full_name: fullName, phone: phone ?? null },
-    app_metadata: { role, hostel_id: hostelId ?? null, must_change_password: true },
+    app_metadata: {
+      role,
+      hostel_id: hostelId ?? null,
+      must_change_password: true,
+      workspace_category: await workspaceCategory(hostelId),
+    },
   });
   if (error || !data.user) {
     if (error?.message?.toLowerCase().includes("already been registered") || error?.status === 422) {

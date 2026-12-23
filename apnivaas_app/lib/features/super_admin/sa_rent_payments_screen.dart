@@ -46,11 +46,12 @@ class SaRentPaymentsScreen extends StatelessWidget {
 
 /// A pull-to-refresh list around one read, with its loading, empty and failed states.
 class _ListOf<T> extends ConsumerWidget {
-  const _ListOf({required this.value, required this.empty, required this.row, this.top = const []});
+  const _ListOf({required this.value, required this.empty, required this.row, this.top = const [], this.more});
   final AsyncValue<List<T>> value;
   final String empty;
   final Widget Function(T) row;
   final List<Widget> top;
+  final Widget? more;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => RefreshIndicator(
@@ -68,6 +69,7 @@ class _ListOf<T> extends ConsumerWidget {
           ],
           AsyncValue(:final value?) => [
             for (final item in value) ...[row(item), const SizedBox(height: Space.sm)],
+            ?more,
           ],
           _ => const [
             Padding(padding: EdgeInsets.all(Space.xl), child: Center(child: CircularProgressIndicator())),
@@ -87,13 +89,26 @@ class _PaymentsTab extends ConsumerStatefulWidget {
 }
 
 class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
+  static const _page = 50, _most = 500;
   String _view = 'all';
+  int _limit = _page;
+
+  /// Keeps the list on the screen while a longer one loads.
+  List<AdminPayment>? _shown;
 
   @override
   Widget build(BuildContext context) {
     final o = ref.watch(payOverviewProvider).value;
+    final list = ref.watch(adminPaymentsProvider((view: _view, limit: _limit)));
+    _shown = list.value ?? _shown;
     return _ListOf<AdminPayment>(
-      value: ref.watch(adminPaymentsProvider(_view)),
+      value: list.hasValue || _shown == null ? list : AsyncData(_shown!),
+      more: (_shown?.length ?? 0) < _limit && !list.isLoading || _limit >= _most
+          ? null
+          : TextButton(
+              onPressed: list.isLoading ? null : () => setState(() => _limit += _page),
+              child: Text(list.isLoading ? 'Loading…' : 'Show more'),
+            ),
       empty: switch (_view) {
         'attention' => 'Nothing needs you.',
         'waiting' => 'No payment is waiting.',
@@ -121,7 +136,15 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
               ('attention', o == null || o.attention == 0 ? 'Needs you' : 'Needs you (${o.attention})'),
               ('waiting', 'Waiting'),
             ])
-              ChoiceChip(label: Text(label), selected: _view == view, onSelected: (_) => setState(() => _view = view)),
+              ChoiceChip(
+                label: Text(label),
+                selected: _view == view,
+                onSelected: (_) => setState(() {
+                  _view = view;
+                  _limit = _page;
+                  _shown = null;
+                }),
+              ),
           ],
         ),
         const SizedBox(height: Space.sm),
@@ -172,12 +195,13 @@ class _Connection extends ConsumerWidget {
 }
 
 (String, StatusTone) _status(AdminPayment p) => switch (p.state) {
-  _ when p.refundState == 'done' => (p.refundedPaise < p.paise ? 'Partly refunded' : 'Refunded', StatusTone.neutral),
+  _ when p.captured && p.leftPaise <= 0 => ('Refunded', StatusTone.neutral),
   _ when p.refundState == 'requested' => ('Refund started', StatusTone.info),
   _ when p.refundState == 'failed' => ('Refund failed', StatusTone.error),
   _ when p.disputed => ('Disputed', StatusTone.error),
   'captured' when !p.posted => ('Refund this', StatusTone.error),
   'captured' when p.splitState == 'failed' => ('Not sent to owner', StatusTone.error),
+  'captured' when p.refundedPaise > 0 => ('Partly refunded', StatusTone.neutral),
   'captured' when p.payoutId != null => ('Sent to owner', StatusTone.success),
   'captured' => ('Paid', StatusTone.success),
   'review' => ('Check in PayU', StatusTone.error),
@@ -245,16 +269,28 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
     try {
       final repo = ref.read(paymentsRepositoryProvider);
       await action(repo);
-      final again = (await repo.payments('all', limit: 100)).where((x) => x.txnId == p.txnId).firstOrNull;
-      if (!mounted) return;
-      // A payment that turned out not to be paid leaves the list, so there is nothing more to show.
-      if (again == null) return Navigator.of(context).pop();
-      setState(() => p = again);
+      final now = await repo.payment(p.txnId);
+      if (mounted && now != null) setState(() => p = now);
     } catch (e) {
       if (mounted) setState(() => _error = _said(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _endDispute({required bool lost}) async {
+    final note = await _askText(
+      context,
+      title: lost ? 'Did the bank return the money?' : 'Did you keep the money?',
+      body: !lost
+          ? 'The payment stays as it is.'
+          : p.plan
+          ? 'This plan ends at once.'
+          : 'The month counts as unpaid again. If you already sent this rent to the owner, collect it from them.',
+      label: 'What PayU decided',
+      action: 'Save',
+    );
+    if (note != null) await _do((r) => r.closeReview(p.txnId, note, lost: lost));
   }
 
   @override
@@ -297,7 +333,7 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
           if (_busy) const Center(child: CircularProgressIndicator()) else ...[
             if (canCheck)
               FilledButton(onPressed: () => _do((r) => r.act('check', p.txnId)), child: const Text('Check with PayU')),
-            if (p.splitState == 'failed')
+            if (p.canSplitAgain)
               FilledButton(onPressed: () => _do((r) => r.act('retry_split', p.txnId)), child: const Text('Send to the owner again')),
             if (p.state == 'review')
               OutlinedButton(
@@ -307,14 +343,10 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
                 },
                 child: const Text('Close as not paid'),
               ),
-            if (p.disputed)
-              OutlinedButton(
-                onPressed: () async {
-                  final note = await _askText(context, title: 'Is the dispute over?', label: 'What PayU decided', action: 'Save');
-                  if (note != null) await _do((r) => r.closeReview(p.txnId, note));
-                },
-                child: const Text('Close the dispute'),
-              ),
+            if (p.disputed) ...[
+              OutlinedButton(onPressed: () => _endDispute(lost: false), child: const Text('Dispute won')),
+              OutlinedButton(onPressed: () => _endDispute(lost: true), child: const Text('Dispute lost')),
+            ],
             if (p.payoutId != null)
               OutlinedButton(
                 onPressed: () => _do((r) => r.undoTransfer(p.payoutId!)),
@@ -325,9 +357,9 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
                 onPressed: () async {
                   final reason = await _askText(
                     context,
-                    title: 'Refund ${_money(p.paise)}?',
+                    title: 'Refund ${_money(p.leftPaise)}?',
                     body: p.payoutId == null
-                        ? 'The full amount goes back to the account it was paid from.${p.plan ? ' This plan ends at once.' : ''}'
+                        ? 'It goes back to the account it was paid from.${p.plan ? ' This plan ends at once.' : ''}'
                         : 'This rent was already sent to the owner. The refund comes from your PayU balance, so collect it from the owner.',
                     label: 'Reason',
                     action: 'Refund',

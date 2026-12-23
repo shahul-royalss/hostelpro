@@ -26,7 +26,9 @@ PayU's fee is taken from what PayU pays out, never from the owner's rent.
 ## Switching it on
 
 1. In Supabase, open Edge Functions, Secrets, and add `PAYU_MERCHANT_KEY` and `PAYU_MERCHANT_SALT`.
-   For a trial with PayU's test account, also add `PAYU_MODE` with the value `test`, and remove it afterwards.
+   For a trial with PayU's test account, also add `PAYU_MODE` with the value `test`, and `PAYU_TEST_USERS` with
+   the user IDs that may try it, separated by commas. PayU's test cards are public, so nobody else can pay
+   while test mode is on. Remove both afterwards.
 2. In the app, sign in as Super Admin with the two-step code and open Payments. It says whether PayU accepts
    the key. Copy the webhook address with the button.
 3. In PayU, open Settings, Webhooks, and save that address for Successful, Failed, Refund and Dispute.
@@ -40,8 +42,8 @@ PayU's fee is taken from what PayU pays out, never from the owner's rent.
 In this order. Each step works with the version before it, and nothing is deleted until the new app is out.
 
 1. In Supabase, Authentication, URL Configuration: add `https://apnivaas.vercel.app/**` to the redirect URLs and
-   make `https://apnivaas.vercel.app` the Site URL. Without it, password-reset links from the new website open the
-   old address.
+   make `https://apnivaas.vercel.app` the Site URL. Until then password-reset links open the old address, which
+   passes them on (`redirects()` in `next.config.ts`).
 2. Save a copy of the old payment tables outside the repository.
 3. Database: `2026-12-23-payu-payments.sql`, `2026-12-23-workspace-kinds.sql`, `2026-12-23-legal-version-payu.sql`.
    Each has a `.down.sql` that undoes it.
@@ -60,8 +62,13 @@ In this order. Each step works with the version before it, and nothing is delete
   refund that failed, a dispute. Each one says what to do.
 - **To send** (only for the route through Apnivaas): the rent each owner is still owed. Send it from your
   bank, then save the bank reference. Saving never moves money. The owner confirms it in their app.
-- **Refund** returns the whole payment to the account it came from and lowers the rent book. Refunding a plan
-  ends it. A part refund made in PayU's dashboard is picked up on the next check.
+- **Refund** returns the payment to the account it came from and lowers the rent book. Refunding a plan
+  ends it, and a plan bought after it starts that much earlier. A part refund made in PayU's dashboard is
+  picked up on the next check. If what is left then fits the month, it is posted by itself.
+- **Dispute**: rent in a dispute is not offered for sending. When the bank has decided, choose **Dispute won**,
+  and the payment stays, or **Dispute lost**, and the month or plan counts as unpaid again.
+- **A new PayU key**: payments that were opened with the old key move to "Needs a look", because PayU can no
+  longer be asked about them. Look each one up in the old account, then close it.
 
 ## How it is built
 

@@ -76,11 +76,12 @@ class PaymentsRepository {
   Future<PayOverview> overview() => _run(() async => PayOverview.fromJson(await db.rpc<Map>('sa_payu_overview')));
   Future<List<PropertyRoute>> routes() => _rows('sa_payu_routes', PropertyRoute.fromJson);
   Future<List<Payable>> payables() => _rows('sa_payu_payables', Payable.fromJson);
-  Future<List<AdminPayment>> payments(String view, {int limit = 50, int offset = 0}) => _rows(
-    'sa_payu_payments',
-    AdminPayment.fromJson,
-    {'p_view': view, 'p_limit': limit, 'p_offset': offset},
-  );
+  Future<List<AdminPayment>> payments(String view, {int limit = 50}) =>
+      _rows('sa_payu_payments', AdminPayment.fromJson, {'p_view': view, 'p_limit': limit});
+
+  /// One payment as it is now, whatever its state.
+  Future<AdminPayment?> payment(String txnId) async =>
+      (await _rows('sa_payu_payments', AdminPayment.fromJson, {'p_txn_id': txnId})).firstOrNull;
 
   Future<void> setRoute(String hostelId, RentRoute? route, {String? childKey, String? approvalRef}) => _run(
     () => db.rpc<void>('sa_set_payu_route', params: {
@@ -101,8 +102,10 @@ class PaymentsRepository {
 
   Future<void> undoTransfer(String payoutId) =>
       _run(() => db.rpc<void>('sa_undo_payu_payout', params: {'p_payout_id': payoutId}));
-  Future<void> closeReview(String txnId, String note) =>
-      _run(() => db.rpc<void>('sa_payu_close', params: {'p_txn_id': txnId, 'p_note': note}));
+
+  /// Ends a review or a dispute. [lost]: the bank gave a disputed payment back to the payer.
+  Future<void> closeReview(String txnId, String note, {bool lost = false}) =>
+      _run(() => db.rpc<void>('sa_payu_close', params: {'p_txn_id': txnId, 'p_note': note, 'p_lost': lost}));
 
   /// [action] is `check`, `refund` (with a [reason]) or `retry_split`.
   Future<void> act(String action, String txnId, {String? reason}) =>
@@ -134,5 +137,6 @@ final propertyRoutesProvider =
     FutureProvider.autoDispose<List<PropertyRoute>>((ref) => ref.watch(paymentsRepositoryProvider).routes());
 final payablesProvider =
     FutureProvider.autoDispose<List<Payable>>((ref) => ref.watch(paymentsRepositoryProvider).payables());
-final adminPaymentsProvider = FutureProvider.autoDispose
-    .family<List<AdminPayment>, String>((ref, view) => ref.watch(paymentsRepositoryProvider).payments(view));
+final adminPaymentsProvider = FutureProvider.autoDispose.family<List<AdminPayment>, ({String view, int limit})>(
+  (ref, ask) => ref.watch(paymentsRepositoryProvider).payments(ask.view, limit: ask.limit),
+);

@@ -3,7 +3,7 @@
  *
  *   setup        are PayU's keys set, does PayU accept them, and the webhook address to save in PayU
  *   check        ask PayU about one payment now
- *   refund       return a whole payment to the payer
+ *   refund       return a payment to the payer, or what is left of it after a part refund
  *   retry_split  send a payment to the owner's PayU account again
  *
  * Routes, transfers and lists are database functions (sa_payu_*), which check the same things.
@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
       const asked = await askRefund(account, {
         payuId: p.payu_id!,
         token: started.refund_token!,
-        paise: p.amount_paise,
+        paise: p.amount_paise - (p.refunded_paise ?? 0),
         childKey: p.child_key,
         reason: String(body.reason),
       });
@@ -81,6 +81,9 @@ Deno.serve(async (req) => {
     } else if (body.action === "retry_split") {
       if (p.state !== "captured" || !p.child_key || !p.payu_id || p.split_state === "done") {
         throw new HttpError(409, "This payment does not need to be sent again.");
+      }
+      if (p.refund_state === "requested" || (p.refunded_paise ?? 0) > 0) {
+        throw new HttpError(409, "Money of this payment goes back to the tenant, so it cannot be sent to the owner.");
       }
       const problem = await splitNow(account, p.payu_id, p.txn_id, p.child_key, p.amount_paise);
       await rpc(db, "payu_split_result", { p_txn_id: p.txn_id, p_ok: problem === null, p_note: problem });

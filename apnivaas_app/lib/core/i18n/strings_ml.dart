@@ -539,7 +539,7 @@ const malayalamStrings = <String, String>{
   "Your bank has not answered yet. If money left your account, do not pay again.": "നിങ്ങളുടെ ബാങ്ക് ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല. അക്കൗണ്ടിൽ നിന്ന് പണം പോയിട്ടുണ്ടെങ്കിൽ വീണ്ടും അടയ്ക്കരുത്.",
   "We are checking this payment. Do not pay again. We will tell you when it is done.": "ഞങ്ങൾ ഈ പേയ്‌മെന്റ് പരിശോധിക്കുന്നു. വീണ്ടും അടയ്ക്കരുത്. കഴിഞ്ഞാൽ ഞങ്ങൾ അറിയിക്കാം.",
   "This month is already paid.": "ഈ മാസം ഇതിനകം അടച്ചതാണ്.",
-  "No money was taken. {reason}": "പണം എടുത്തിട്ടില്ല. {reason}",
+  "This payment did not go through. {reason} If money left your account, it will come back in a few days.": "ഈ പേയ്‌മെന്റ് പൂർത്തിയായില്ല. {reason} അക്കൗണ്ടിൽ നിന്ന് പണം പോയിട്ടുണ്ടെങ്കിൽ, അത് കുറച്ച് ദിവസത്തിനുള്ളിൽ തിരികെ വരും.",
   "Cancelled before paying.": "പണമടയ്ക്കുന്നതിനു മുമ്പ് റദ്ദാക്കി.",
   "The payment page was closed.": "പേയ്‌മെന്റ് പേജ് അടഞ്ഞു.",
   "The bank did not approve it.": "ബാങ്ക് ഇത് അംഗീകരിച്ചില്ല.",

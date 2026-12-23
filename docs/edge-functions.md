@@ -167,8 +167,8 @@ Do not set them by hand.
 npx supabase secrets set PAYU_MERCHANT_KEY=<key> PAYU_MERCHANT_SALT=<salt>
 ```
 
-Both must stay on the server, for the same reason as §4.1. `PAYU_MODE=test` switches to PayU's test system;
-leave it out for real payments.
+Both must stay on the server, for the same reason as §4.1. `PAYU_MODE=test` switches to PayU's test system,
+where only the user IDs in `PAYU_TEST_USERS` can pay. Leave both out for real payments.
 
 ### 4.3 All at once, and how to check
 

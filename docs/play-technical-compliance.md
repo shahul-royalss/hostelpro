@@ -99,6 +99,29 @@ stays at Flutter's 36. The pin comes out once Flutter's own value reaches 37.
 
 ## 2. Permissions
 
+**Version 1.9.0 (32), read from `dist/APNIVAAS-1.9.0.apk` on 23 December 2026 with `aapt2 dump permissions`:
+12 permissions.**
+
+```
+android.permission.INTERNET
+android.permission.ACCESS_NETWORK_STATE
+android.permission.POST_NOTIFICATIONS
+android.permission.CAMERA
+android.permission.ACCESS_FINE_LOCATION
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.USE_BIOMETRIC
+android.permission.WAKE_LOCK
+android.permission.VIBRATE
+com.truecaller.permission.sdk.internal.read_account_state
+com.google.android.c2dm.permission.RECEIVE
+com.nivorasr.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+```
+
+Location is for "PGs near you" and the pin of a property, the fingerprint permission is for the app lock, and the
+camera takes profile, ID and complaint photos. The rest of this section was written for version 1.0.0, which had
+ten: the location and fingerprint permissions came later, and two that belonged to a former payment library are gone.
+
+
 Verified against `dist/APNIVAAS-1.0.0.apk` **as built on 2026-09-12** (package `com.srnivora.app`,
 versionCode 1, targetSdk 36, compileSdk 37), dumped again on 2026-09-13 from both versionCode 3 APKs
 and from the versionCode 4 universal APK, and **dumped once more on 2026-09-14 from the
@@ -140,10 +163,8 @@ transport libraries.
 
 | Permission | Protection | Origin | Justified? |
 |---|---|---|---|
-| `INTERNET` | normal | **ours**, plus the `firebase_messaging` plugin, `com.razorpay:standard-core:1.7.18`, `com.razorpay:core:1.0.18`, `com.google.firebase:firebase-installations:19.1.2`, `com.google.android.gms:play-services-cloud-messaging:17.4.0`, `com.google.android.gms:play-services-maps:17.0.0` and `com.google.android.datatransport:transport-backend-cct:3.1.9` | **Yes.** Every screen reads from Supabase. Worth knowing: the merger contributes this anyway, which is why the release build had network *before* it was added to our manifest — see the note in §7. |
-| `ACCESS_NETWORK_STATE` | normal | **ours**, plus the `firebase_messaging` plugin, `firebase-messaging:25.1.2`, `firebase-installations:19.1.2`, `play-services-cloud-messaging:17.4.0`, `play-services-maps:17.0.0`, `transport-backend-cct:3.1.9`, `transport-runtime:3.1.9` and `com.razorpay:core:1.0.18` | **Yes.** Lets the app distinguish "you are offline" from "the server is down" — two different messages to a warden standing in a corridor. |
-| `NFC` | normal | `com.razorpay:standard-core:1.7.18` | **Yes, and not ours to remove.** Razorpay Checkout supports contactless card reads. No runtime prompt. |
-| `READ_BASIC_PHONE_STATE` | normal | `com.razorpay:core:1.0.18` | **Yes.** The API-33+ *reduced-scope* replacement for `READ_PHONE_STATE`; Razorpay uses it for carrier detection during UPI and OTP flows. It exposes no device identifier, so it needs **no** Play Console declaration — unlike `READ_PHONE_STATE`, which would. |
+| `INTERNET` | normal | **ours**, plus the `firebase_messaging` plugin, `com.google.firebase:firebase-installations:19.1.2`, `com.google.android.gms:play-services-cloud-messaging:17.4.0`, `com.google.android.gms:play-services-maps:17.0.0` and `com.google.android.datatransport:transport-backend-cct:3.1.9` | **Yes.** Every screen reads from Supabase. Worth knowing: the merger contributes this anyway, which is why the release build had network *before* it was added to our manifest — see the note in §7. |
+| `ACCESS_NETWORK_STATE` | normal | **ours**, plus the `firebase_messaging` plugin, `firebase-messaging:25.1.2`, `firebase-installations:19.1.2`, `play-services-cloud-messaging:17.4.0`, `play-services-maps:17.0.0`, `transport-backend-cct:3.1.9`, `transport-runtime:3.1.9` | **Yes.** Lets the app distinguish "you are offline" from "the server is down" — two different messages to a warden standing in a corridor. |
 | `com.nivorasr.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `signature` | `androidx.core:core:1.18.0` | **Yes.** Auto-generated when a non-exported runtime receiver is registered on API 33+. Namespaced to this app (until the package changed on 2026-09-13 it was `com.srnivora.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as the dump above shows), signature-level, grants access to nothing. Not shown to users. |
 | `POST_NOTIFICATIONS` | dangerous | **ours**, plus `firebase-messaging`, the `firebase_messaging` plugin and `flutter_local_notifications` | **Yes.** Rent reminders, notices, "payment received", a task assigned. Runtime permission from Android 13: without it the app can hold a valid FCM token, the server can send a perfectly good message, and NOTHING APPEARS — silently. **Asked for behind the consent gate, not at sign-in and not on first launch.** Push starts in `lib/features/legal/consent_gate.dart`: from `initState` for someone who agreed on an earlier launch (`:93-95`), and from `_accept` for someone agreeing now (`:166`). `lib/core/notify/push_service.dart` then shows the system dialog itself, with no in-app rationale screen (`_askPermission`, `:183-193`), and a refusal still registers the token (`:117-118`). `lib/main.dart` only stops push, on sign-out (`:236`). Delivery to a real phone is not yet proven. |
 | `CAMERA` | dangerous | **ours** | **Yes.** A warden photographs a new resident and their ID proof at registration (`lib/features/warden/actions/register_student_sheet.dart`). This row used to add that a resident photographs a complaint; the resident Android app cannot attach a photo to a complaint, so that part of the justification was wrong and is gone. Declaring it is what makes it mandatory — `ACTION_IMAGE_CAPTURE` throws `SecurityException` for an app that declares CAMERA without holding it. `lib/data/capture.dart` requests it first. `<uses-feature android:required="false"/>` keeps the app installable on a device with no camera. |
@@ -153,7 +174,8 @@ transport libraries.
 
 **Specifically absent**, and each absence is load-bearing for the Data safety answers:
 
-- no `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`
+- no `ACCESS_BACKGROUND_LOCATION`. The app asks for location only while a person uses "PGs near you" or
+  places the pin of their property
 - no `READ_MEDIA_IMAGES`, `READ_EXTERNAL_STORAGE` — the gallery goes through Android's photo
   picker, which returns one chosen image and needs no permission at all. Asking for the media
   library would trigger Play's Photo and Video Permissions declaration for a capability this app
@@ -163,9 +185,8 @@ transport libraries.
   2026-09-12 it is removed EXPLICITLY (`tools:node="remove"`) rather than merely left out, because
   a dependency's manifest can merge one in and its presence would contradict the Data safety form
 - no `READ_PHONE_STATE` (the full-scope one)
-- no `QUERY_ALL_PACKAGES`. Razorpay's UPI-app detection works through the manifest's `<queries>`
-  block for the `upi` scheme instead (`apnivaas_app/android/app/src/main/AndroidManifest.xml:156` and
-  `:178`). That detection is why Data safety answers Installed apps = Yes (`docs/data-safety.md` §3.4)
+- no `QUERY_ALL_PACKAGES`. The manifest's `<queries>` names the `upi` scheme, so that the phone can open the
+  UPI app a payer picks. The app keeps no list of installed apps (`docs/data-safety.md` §3.4)
 
 ### How this table was checked, and how to check it again
 
@@ -193,8 +214,7 @@ non-zero. AD_ID was genuinely absent before the fix as well (the `aapt2` dump ab
 it), but the script's old output was not the evidence for that.
 
 To re-attribute any entry after a dependency changes, read the merge-blame report of the build in
-question. It names the exact AAR and line that contributed each permission, which is how `NFC` and
-`READ_BASIC_PHONE_STATE` were first pinned on Razorpay. The report is not in the repository tree.
+question. It names the exact AAR and line that contributed each permission. The report is not in the repository tree.
 When the repo is inside OneDrive, `scripts/release.sh` builds in `$APNIVAAS_WORK_DIR`, default
 `/c/apnivaas-work`, and deletes that tree at the start of every run
 (`apnivaas_app/scripts/release.sh:62-68`). So the report only ever describes the last build, and has
@@ -320,10 +340,10 @@ An APK is a zip archive anyone can download and unpack, so this is not a theoret
 
 Verified on the staged artifact:
 
-- the Razorpay **key secret** appears nowhere under `apnivaas_app/`
+- PayU's key and salt appear nowhere under `apnivaas_app/`
 - every JWT literal in the client decodes to `"role":"anon"` — the anon key is public by design
   and grants nothing without RLS; there is **no** `service_role` key
-- the service-role key and the Razorpay secret live only as Supabase Edge Function secrets, set
+- the service-role key and PayU's key and salt live only as Supabase Edge Function secrets, set
   with `supabase secrets set` and never committed
 
 `scripts/release.sh` re-checks all of this on every build and refuses to stage on a hit.
@@ -339,13 +359,8 @@ Neither is inside the artifact.
 have opted in. The 14-day closed test run ends about 2026-10-04, and **Apply for production**
 unlocks then.
 
-**6.1 — CLEARED. The Edge Functions are deployed.** On 2026-09-13 all eleven are ACTIVE on project
-`nimxvgzscbanhtvgnjll`: `sa-create-owner`, `owner-create-staff`, `warden-register-student`,
-`razorpay-order`, `razorpay-webhook`, `mobile-auth`, `email-verification`, `complaint-photo`,
-`warden-student-credentials`, `storage-erasure` and `push-send` (`push-send` deployed on 2026-09-11). `razorpay-webhook` is the only one with
-`verify_jwt: false`, which is correct — Razorpay cannot present a Supabase JWT, so that function
-authenticates the caller by HMAC over the raw body instead. Rent has since been paid end to end
-with live keys.
+**6.1 — CLEARED. The Edge Functions are deployed.** The list, and which one takes no sign-in, is in
+[`edge-functions.md`](./edge-functions.md) §2.
 
 **6.2 — Privacy policy URL must be reachable without signing in.** Play fetches it anonymously.
 The policy is `/legal/privacy` (`app/legal/privacy/page.tsx`), public because `/legal` is in
@@ -378,8 +393,8 @@ that the person lands on the web home page instead of back in the app.
 
 The `INTERNET` permission was once believed to be missing from the release build, and adding it to
 the main manifest was believed to have fixed an app that would not open. **Both beliefs were
-wrong.** Seven dependencies already declare `INTERNET`, among them `com.razorpay:standard-core`,
-`com.razorpay:core` and the `firebase_messaging` plugin (§2). So the release build always had network. (An earlier
+wrong.** Several dependencies already declare `INTERNET`, among them the `firebase_messaging`
+plugin (§2). So the release build always had network. (An earlier
 revision said `INTERNET` had come from the Firebase packages "until those were removed". Firebase was
 not removed: `firebase_core` and `firebase_messaging` are dependencies at
 `apnivaas_app/pubspec.yaml:85-86`, and the `WAKE_LOCK` and `com.google.android.c2dm.permission.RECEIVE`

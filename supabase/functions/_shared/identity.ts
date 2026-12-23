@@ -448,7 +448,7 @@ export async function verifyFacebookToken(accessToken: string): Promise<Facebook
 export const TRUECALLER_NOT_SET_UP = "Truecaller sign-in is not set up yet";
 export const TRUECALLER_UNAVAILABLE = "Truecaller sign-in is temporarily unavailable. Please try again in a minute.";
 export const TRUECALLER_FAILED = "Truecaller sign-in didn't go through. Please try again.";
-export const PHONE_IN_USE_MESSAGE = "This number already has an account. Sign in with your password, then open Security and tap Link Truecaller.";
+export const PHONE_IN_USE_MESSAGE = "An account already uses this number. Sign in with your password.";
 
 export interface TruecallerProfile {
   sub: string;

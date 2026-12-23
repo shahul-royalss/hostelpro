@@ -187,7 +187,22 @@ returns jsonb language sql stable set search_path = '' as $fn$
     'route', r.route, 'child_key', r.child_key, 'opened_at', r.opened_at, 'payu_id', r.payu_id,
     'merchant_digest', r.merchant_digest, 'posted', r.posted_at is not null, 'split_state', r.split_state,
     'refund_state', r.refund_state, 'refund_token', r.refund_token, 'refund_at', r.refund_at,
-    'captured_at', r.captured_at, 'note', r.note)
+    'refunded_paise', r.refunded_paise, 'captured_at', r.captured_at, 'note', r.note)
+$fn$;
+
+-- One lock for everything that changes a tenant's month or a property's plan. Taken before the row.
+create function app.payu_lock(r public.payu_payments)
+returns void language sql volatile set search_path = '' as $fn$
+  select pg_advisory_xact_lock(hashtextextended(case r.purpose
+    when 'plan' then 'subscription:' || r.hostel_id::text else r.student_id::text || ':' || r.period_month end, 0))
+$fn$;
+
+-- Money that arrived but is in no rent book and started no plan. A person returns it, or part of it.
+-- Until then nobody is asked to pay that month or plan again.
+create function app.payu_undecided(r public.payu_payments)
+returns boolean language sql immutable set search_path = '' as $fn$
+  select r.state = 'captured' and r.posted_at is null and r.refund_state is distinct from 'requested'
+     and r.refunded_paise < r.amount_paise
 $fn$;
 
 -- Rent that ShaReshi Tech holds and still has to send: some of it left after refunds, and no open
@@ -259,6 +274,10 @@ begin
   if v_paise < 100 then
     return jsonb_build_object('state', case when coalesce(s.monthly_fee, 0) <= 0 then 'no_rent' else 'paid' end);
   end if;
+  if exists (select 1 from public.payu_payments p where p.student_id = s.id and p.period_month = p_month
+               and p.purpose = 'rent' and app.payu_undecided(p)) then
+    return jsonb_build_object('state', 'checking', 'amount_paise', v_paise);
+  end if;
   select * into h from public.hostels where id = s.hostel_id;
   if app.hostel_writable(h.id) is not true then
     return jsonb_build_object('state', 'plan_ended', 'amount_paise', v_paise);
@@ -292,6 +311,9 @@ begin
   select * into r from public.payu_payments
    where hostel_id = h.id and purpose = 'plan' and state in ('open', 'review') for update;
   if found then return app.payu_json(r) || jsonb_build_object('due_paise', r.amount_paise); end if;
+  if exists (select 1 from public.payu_payments x where x.hostel_id = h.id and x.purpose = 'plan' and app.payu_undecided(x)) then
+    return jsonb_build_object('state', 'checking');
+  end if;
   if p_plan_id is null then return jsonb_build_object('state', 'none'); end if;
   select * into p from public.platform_plans where id = p_plan_id and active;
   if not found then raise exception 'Choose a plan.' using errcode = '22023'; end if;
@@ -307,6 +329,7 @@ returns uuid language plpgsql security definer set search_path = '' as $fn$
 declare
   f     public.fee_payments%rowtype;
   v_fee numeric;
+  v_in  bigint := r.amount_paise - r.refunded_paise;
 begin
   select s.monthly_fee into v_fee from public.students s where s.id = r.student_id;
   if not found then return null; end if;
@@ -314,10 +337,10 @@ begin
   values (r.hostel_id, r.student_id, r.period_month, v_fee, 0) on conflict (student_id, period_month) do nothing;
   select * into strict f from public.fee_payments
    where student_id = r.student_id and period_month = r.period_month for update;
-  if round((f.amount_due - f.amount_paid) * 100)::bigint < r.amount_paise then return null; end if;
+  if round((f.amount_due - f.amount_paid) * 100)::bigint < v_in then return null; end if;
   -- The ledger's own trigger tells the tenant and the owner.
   update public.fee_payments set
-      amount_paid = amount_paid + r.amount_paise / 100.0,
+      amount_paid = amount_paid + v_in / 100.0,
       paid_on     = app.today(),
       mode        = (case when coalesce(r.mode, 'UPI') ~* 'upi|qr' then 'upi' else 'bank' end)::public.payment_mode,
       notes       = left(concat_ws(chr(10), nullif(notes, ''), 'Paid online · PayU ' || r.payu_id), 2000),
@@ -366,8 +389,7 @@ begin
   if not found or r.amount_paise is distinct from p_amount_paise or p_payu_id is null then
     raise exception 'The payment does not match an order.' using errcode = '22023';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended(case r.purpose
-    when 'plan' then 'subscription:' || r.hostel_id::text else r.student_id::text || ':' || r.period_month end, 0));
+  perform app.payu_lock(r);
   select * into strict r from public.payu_payments where txn_id = p_txn_id for update;
   if r.payu_id is not null and r.payu_id <> p_payu_id then
     raise exception 'Another PayU payment is recorded for this order.' using errcode = '22023';
@@ -446,7 +468,8 @@ declare r public.payu_payments%rowtype;
 begin
   perform app.require_payu_service();
   update public.payu_payments set split_state = case when p_ok then 'done' else 'failed' end,
-      note = case when p_ok then null else left(p_note, 200) end, next_check_at = null
+      note = case when p_ok then null else left(p_note, 200) end,
+      next_check_at = case when refund_state = 'requested' then next_check_at end
     where txn_id = p_txn_id and state = 'captured' and route = 'owner' and split_state is distinct from 'done'
     returning * into r;
   if found and not p_ok then
@@ -499,6 +522,71 @@ end $fn$;
 
 -- ───────────────────────── Refunds ─────────────────────────
 
+-- p_total_paise of this payment has gone back to the payer, by a refund or a lost dispute. The rent
+-- book or the plan follows. Only what is new since the last call counts, so a repeat changes nothing.
+create function app.payu_returned(p_txn_id text, p_total_paise bigint, p_request_id text, p_word text)
+returns void language plpgsql security definer set search_path = '' as $fn$
+declare
+  r       public.payu_payments%rowtype;
+  b       public.subscriptions%rowtype;
+  v_extra bigint;
+  v_all   boolean;
+  v_days  int;
+  v_id    uuid;
+begin
+  select * into strict r from public.payu_payments where txn_id = p_txn_id;
+  perform app.payu_lock(r);
+  select * into strict r from public.payu_payments where txn_id = p_txn_id for update;
+  v_extra := least(greatest(p_total_paise, 0), r.amount_paise) - r.refunded_paise;
+  if v_extra <= 0 then return; end if;
+  v_all := r.refunded_paise + v_extra = r.amount_paise;
+  update public.payu_payments set refund_state = 'done', refunded_paise = refunded_paise + v_extra,
+      refund_request_id = coalesce(p_request_id, refund_request_id), refund_at = coalesce(refund_at, now()),
+      refunded_at = now(), note = null,
+      next_check_at = case when split_state = 'pending' and not v_all then now() + interval '10 minutes' end
+    where txn_id = p_txn_id returning * into r;
+
+  if r.fee_payment_id is not null then
+    update public.fee_payments set amount_paid = greatest(amount_paid - v_extra / 100.0, 0),
+        notes = left(concat_ws(chr(10), nullif(notes, ''), p_word || ' ' || app.rupees(v_extra) || ' · PayU ' || r.payu_id), 2000)
+      where id = r.fee_payment_id;
+  elsif r.purpose = 'rent' and r.posted_at is null and not v_all then
+    -- The extra part went back, so what is left may fit the month now. If not, a person still decides.
+    begin
+      v_id := app.payu_post_rent(r);
+      if v_id is not null then
+        update public.payu_payments set posted_at = now(), fee_payment_id = v_id where txn_id = p_txn_id;
+      end if;
+    exception when others then
+      update public.payu_payments set note = left('Could not be posted: ' || sqlerrm, 200) where txn_id = p_txn_id;
+    end;
+  end if;
+
+  if v_all and r.subscription_id is not null then
+    update public.subscriptions set cancelled_at = now(), cancelled_by = r.refund_by, cancel_reason = p_word || ' · PayU ' || r.payu_id
+      where id = r.subscription_id and cancelled_at is null returning * into b;
+    -- A plan bought after this one starts that much earlier: its owner paid for one period, not two.
+    v_days := b.end_date + 1 - greatest(app.today(), b.start_date);
+    if v_days > 0 then
+      update public.subscriptions set start_date = start_date - v_days, end_date = end_date - v_days
+        where hostel_id = r.hostel_id and cancelled_at is null and start_date > b.end_date;
+    end if;
+    update public.hostels set status = 'readonly', updated_at = now()
+      where id = r.hostel_id and status = 'active' and app.subscription_state(r.hostel_id) = 'expired';
+  end if;
+
+  insert into public.notifications (hostel_id, user_id, type, title, body, link)
+  select r.hostel_id, t.id, 'fee', 'Refund sent', app.rupees(v_extra) || t.body, t.link from (values
+    (r.user_id, ' was returned to the account you paid from. It can take up to 7 working days to show.',
+      case when r.purpose = 'plan' then '/owner' else '/student' end),
+    (case when r.fee_payment_id is not null then r.owner_id end,
+      ' of rent was returned to the tenant for ' || coalesce(app.month_label(r.period_month), 'a month') || '.', '/owner')
+  ) t(id, body, link) where t.id is not null;
+  insert into public.audit_log (action, target_type, target_id, hostel_id, meta)
+  values ('payu.refund.done', 'payu_payment', r.txn_id, r.hostel_id,
+          jsonb_build_object('refunded_paise', v_extra, 'request_id', p_request_id, 'how', p_word));
+end $fn$;
+
 create function public.payu_refund_begin(p_actor uuid, p_txn_id text, p_reason text)
 returns jsonb language plpgsql security definer set search_path = '' as $fn$
 declare r public.payu_payments%rowtype;
@@ -515,70 +603,41 @@ begin
       refund_at = now(), refund_request_id = null, checks = 0, next_check_at = now() + interval '10 minutes',
       -- A new token for each try: PayU refuses the same token twice, which stops a double refund.
       refund_token = 'RF' || left(replace(gen_random_uuid()::text, '-', ''), 20)
-    where txn_id = p_txn_id and state = 'captured' and (refund_state is null or refund_state = 'failed')
+    where txn_id = p_txn_id and state = 'captured' and refund_state is distinct from 'requested' and refunded_paise < amount_paise
     returning * into r;
   if not found then raise exception 'This payment cannot be refunded.' using errcode = '22023'; end if;
   insert into public.audit_log (actor_user_id, actor_role, action, target_type, target_id, hostel_id, meta)
   values (p_actor, 'super_admin', 'payu.refund.requested', 'payu_payment', r.txn_id, r.hostel_id,
-          jsonb_build_object('amount_paise', r.amount_paise, 'reason', r.refund_reason, 'already_sent_to_owner', r.payout_id is not null));
+          jsonb_build_object('amount_paise', r.amount_paise - r.refunded_paise, 'reason', r.refund_reason, 'already_sent_to_owner', r.payout_id is not null));
   return app.payu_json(r);
 end $fn$;
 
--- p_refunded_paise is the total PayU says it has returned so far. The rent book goes down only by
--- what is new, so running this twice changes nothing.
+-- p_refunded_paise is the total PayU says it has returned so far.
 create function public.payu_refund_result(
   p_txn_id text, p_state text, p_refunded_paise bigint default null, p_request_id text default null, p_note text default null
 ) returns void language plpgsql security definer set search_path = '' as $fn$
-declare
-  r       public.payu_payments%rowtype;
-  v_extra bigint;
+declare r public.payu_payments%rowtype;
 begin
   perform app.require_payu_service();
   if p_state not in ('requested', 'done', 'failed') then raise exception 'Unknown refund state.' using errcode = '22023'; end if;
-  select * into r from public.payu_payments where txn_id = p_txn_id and state = 'captured' for update;
-  if not found then return; end if;
-  if p_state <> 'done' then
-    if r.refund_state = 'done' then return; end if;
-    update public.payu_payments set refund_state = p_state, refund_request_id = coalesce(p_request_id, refund_request_id),
-        note = case when p_state = 'failed' then left(p_note, 200) else note end,
-        next_check_at = case when p_state = 'failed' then null else next_check_at end where txn_id = p_txn_id;
-    if p_state = 'failed' and r.refund_state is distinct from 'failed' then
-      perform app.payu_alert(r.hostel_id, 'A refund failed',
-        app.rupees(r.amount_paise) || ' was not returned. ' || left(coalesce(p_note, 'Try again from the payment.'), 120),
-        'payu:refund-failed:' || coalesce(r.refund_token, r.txn_id));
+  if p_state = 'done' then
+    if exists (select 1 from public.payu_payments where txn_id = p_txn_id and state = 'captured') then
+      perform app.payu_returned(p_txn_id, coalesce(p_refunded_paise, (select amount_paise from public.payu_payments where txn_id = p_txn_id)),
+                                p_request_id, 'Refunded');
     end if;
     return;
   end if;
-
-  v_extra := least(greatest(coalesce(p_refunded_paise, r.amount_paise), 0), r.amount_paise) - r.refunded_paise;
-  if v_extra <= 0 then
-    update public.payu_payments set next_check_at = null where txn_id = p_txn_id;
-    return;
+  select * into r from public.payu_payments where txn_id = p_txn_id and state = 'captured' for update;
+  if not found or r.refund_state = 'done' then return; end if;
+  update public.payu_payments set refund_state = p_state, refund_request_id = coalesce(p_request_id, refund_request_id),
+      note = case when p_state = 'failed' then left(p_note, 200) else note end,
+      next_check_at = case when p_state = 'requested' then next_check_at
+                           when split_state = 'pending' then now() + interval '10 minutes' end where txn_id = p_txn_id;
+  if p_state = 'failed' and r.refund_state is distinct from 'failed' then
+    perform app.payu_alert(r.hostel_id, 'A refund failed',
+      app.rupees(r.amount_paise - r.refunded_paise) || ' was not returned. ' || left(coalesce(p_note, 'Try again from the payment.'), 120),
+      'payu:refund-failed:' || coalesce(r.refund_token, r.txn_id));
   end if;
-  update public.payu_payments set refund_state = 'done', refunded_paise = refunded_paise + v_extra,
-      refund_request_id = coalesce(p_request_id, refund_request_id), refund_at = coalesce(refund_at, now()),
-      refunded_at = now(), next_check_at = null, note = null where txn_id = p_txn_id;
-  if r.posted_at is not null and r.fee_payment_id is not null then
-    update public.fee_payments set amount_paid = greatest(amount_paid - v_extra / 100.0, 0),
-        notes = left(concat_ws(chr(10), nullif(notes, ''), 'Refunded ' || app.rupees(v_extra) || ' · PayU ' || r.payu_id), 2000)
-      where id = r.fee_payment_id;
-  end if;
-  if r.subscription_id is not null and r.refunded_paise + v_extra = r.amount_paise then
-    update public.subscriptions set cancelled_at = now(), cancelled_by = r.refund_by, cancel_reason = 'Refunded · PayU ' || r.payu_id
-      where id = r.subscription_id and cancelled_at is null;
-    update public.hostels set status = 'readonly', updated_at = now()
-      where id = r.hostel_id and status = 'active' and app.subscription_state(r.hostel_id) = 'expired';
-  end if;
-  insert into public.notifications (hostel_id, user_id, type, title, body, link)
-  select r.hostel_id, t.id, 'fee', 'Refund sent', app.rupees(v_extra) || t.body, t.link from (values
-    (r.user_id, ' was returned to the account you paid from. It can take up to 7 working days to show.',
-      case when r.purpose = 'plan' then '/owner' else '/student' end),
-    (case when r.purpose = 'rent' and r.posted_at is not null then r.owner_id end,
-      ' of rent was returned to the tenant for ' || coalesce(app.month_label(r.period_month), 'a month') || '.', '/owner')
-  ) t(id, body, link) where t.id is not null;
-  insert into public.audit_log (action, target_type, target_id, hostel_id, meta)
-  values ('payu.refund.done', 'payu_payment', r.txn_id, r.hostel_id,
-          jsonb_build_object('refunded_paise', v_extra, 'request_id', p_request_id));
 end $fn$;
 
 -- ───────────────────────── Super Admin ─────────────────────────
@@ -633,13 +692,13 @@ end $fn$;
 
 create function app.payu_needs_admin(r public.payu_payments)
 returns boolean language sql immutable set search_path = '' as $fn$
-  select r.state = 'review'
-      or (r.state = 'captured' and r.posted_at is null and r.refund_state is distinct from 'done')
-      or r.split_state = 'failed' or r.refund_state = 'failed'
-      or (r.disputed_at is not null and r.refund_state is distinct from 'done')
+  select r.state = 'review' or app.payu_undecided(r) or r.refund_state is not distinct from 'failed'
+      or (r.refund_state is distinct from 'requested' and r.refunded_paise < r.amount_paise
+          and (r.split_state is not distinct from 'failed' or r.disputed_at is not null))
 $fn$;
 
-create function public.sa_payu_payments(p_view text default 'all', p_limit int default 50, p_offset int default 0)
+-- p_txn_id asks for one payment, whatever its state.
+create function public.sa_payu_payments(p_view text default 'all', p_limit int default 50, p_offset int default 0, p_txn_id text default null)
 returns table (txn_id text, purpose text, hostel_id uuid, hostel_name text, owner_name text, payer_name text,
                period_month text, plan_id text, amount_paise bigint, state text, note text, needs_admin boolean, route text,
                opened_at timestamptz, captured_at timestamptz, payu_id text, bank_ref text, mode text, posted boolean,
@@ -659,12 +718,12 @@ begin
     left join public.users p on p.id = r.user_id
     left join public.students s on s.id = r.student_id
     left join public.payu_payouts t on t.id = r.payout_id
-   where case coalesce(p_view, 'all')
+   where case when p_txn_id is not null then r.txn_id = p_txn_id else case coalesce(p_view, 'all')
            when 'attention' then app.payu_needs_admin(r)
            when 'waiting'   then r.state = 'open' or r.refund_state = 'requested' or r.split_state = 'pending'
-           else r.state <> 'closed' end
+           else r.state <> 'closed' end end
    order by coalesce(r.captured_at, r.opened_at) desc, r.txn_id
-   limit least(greatest(coalesce(p_limit, 50), 1), 100) offset greatest(coalesce(p_offset, 0), 0);
+   limit least(greatest(coalesce(p_limit, 50), 1), 500) offset greatest(coalesce(p_offset, 0), 0);
 end $fn$;
 
 -- What ShaReshi Tech still has to send, one line for each property and owner.
@@ -749,24 +808,33 @@ begin
           jsonb_build_object('amount_paise', t.amount_paise, 'bank_ref', t.bank_ref));
 end $fn$;
 
--- A person has looked in PayU: an unclear payment was not paid, or a dispute is over.
-create function public.sa_payu_close(p_txn_id text, p_note text)
+-- A person has looked in PayU: an unclear payment was not paid, or a dispute is over. p_lost says that
+-- the bank gave a disputed payment back to the payer, so the month or plan is not paid any more.
+create function public.sa_payu_close(p_txn_id text, p_note text, p_lost boolean default false)
 returns void language plpgsql security definer set search_path = '' as $fn$
+declare r public.payu_payments%rowtype;
 begin
   perform app.require_payu_admin();
   if char_length(btrim(coalesce(p_note, ''))) not between 3 and 200 then
     raise exception 'Write what you found in PayU.' using errcode = '22023';
   end if;
+  select * into r from public.payu_payments where txn_id = p_txn_id;
+  if found then perform app.payu_lock(r); end if;
   update public.payu_payments set
       state         = case when state = 'review' then 'closed' else state end,
       closed_at     = case when state = 'review' then now() else closed_at end,
       next_check_at = case when state = 'review' then null else next_check_at end,
       disputed_at   = null,
-      note          = btrim(p_note)
-    where txn_id = p_txn_id and (state = 'review' or disputed_at is not null);
+      refund_by     = case when p_lost and state = 'captured' then auth.uid() else refund_by end
+    where txn_id = p_txn_id and (state = 'review' or disputed_at is not null) returning * into r;
   if not found then raise exception 'This payment does not need a decision.' using errcode = '22023'; end if;
+  if p_lost and r.state = 'captured' then
+    perform app.payu_returned(p_txn_id, r.amount_paise, null, 'Taken back by the bank');
+  end if;
+  update public.payu_payments set note = btrim(p_note) where txn_id = p_txn_id;
   insert into public.audit_log (actor_user_id, actor_role, action, target_type, target_id, meta)
-  values (auth.uid(), 'super_admin', 'payu.review.closed', 'payu_payment', p_txn_id, jsonb_build_object('note', btrim(p_note)));
+  values (auth.uid(), 'super_admin', 'payu.review.closed', 'payu_payment', p_txn_id,
+          jsonb_build_object('note', btrim(p_note), 'lost', coalesce(p_lost, false)));
 end $fn$;
 
 create function public.sa_payu_overview()
@@ -790,7 +858,7 @@ end $fn$;
 -- money: with_payu | in_transit | sent | received | direct_waiting | direct | own | refunded
 create function public.ow_payu_payments(p_hostel_id uuid, p_limit int default 100)
 returns table (txn_id text, tenant_name text, period_month text, amount_paise bigint, paid_at timestamptz,
-               money text, payout_id uuid, bank_ref text, sent_on date)
+               money text, payout_id uuid, bank_ref text, sent_on date, sent_paise bigint, sent_open boolean)
 language plpgsql stable security definer set search_path = '' as $fn$
 begin
   if app.owns_hostel(p_hostel_id) is not true then raise exception 'Property not found.' using errcode = '42501'; end if;
@@ -803,7 +871,7 @@ begin
               when t.received_at is not null then 'received'
               when t.id is not null then 'sent'
               when r.settled_on is not null then 'in_transit' else 'with_payu' end,
-         t.id, t.bank_ref, t.paid_on
+         t.id, t.bank_ref, t.paid_on, t.amount_paise, t.id is not null and t.received_at is null
     from public.payu_payments r
     left join public.students s on s.id = r.student_id
     left join public.payu_payouts t on t.id = r.payout_id
@@ -971,15 +1039,16 @@ end $fn$;
 
 revoke all on function app.require_payu_admin(), app.require_payu_service(), app.rupees(bigint),
   app.payu_alert(uuid, text, text, text), app.payu_json(public.payu_payments), app.payu_post_rent(public.payu_payments),
-  app.payu_start_plan(public.payu_payments), app.payu_needs_admin(public.payu_payments), app.payu_to_send(public.payu_payments), app.payu_tick(),
+  app.payu_start_plan(public.payu_payments), app.payu_needs_admin(public.payu_payments), app.payu_to_send(public.payu_payments),
+  app.payu_lock(public.payu_payments), app.payu_undecided(public.payu_payments), app.payu_returned(text, bigint, text, text), app.payu_tick(),
   public.payu_payer(uuid, text), public.payu_open_rent(uuid, text, bigint, text),
   public.payu_open_plan(uuid, uuid, text, text), public.payu_captured(text, bigint, text, text, text),
   public.payu_closed(text, text), public.payu_review(text, text), public.payu_split_result(text, boolean, text),
   public.payu_settled(text, bigint, text, date), public.payu_disputed(text, text), public.payu_claim_due(int),
   public.payu_refund_begin(uuid, text, text), public.payu_refund_result(text, text, bigint, text, text),
-  public.sa_payu_routes(), public.sa_set_payu_route(uuid, text, text, text), public.sa_payu_payments(text, int, int),
+  public.sa_payu_routes(), public.sa_set_payu_route(uuid, text, text, text), public.sa_payu_payments(text, int, int, text),
   public.sa_payu_payables(), public.sa_record_payu_payout(text[], text, bigint, date), public.sa_undo_payu_payout(uuid),
-  public.sa_payu_close(text, text), public.sa_payu_overview(), public.ow_payu_payments(uuid, int),
+  public.sa_payu_close(text, text, boolean), public.sa_payu_overview(), public.ow_payu_payments(uuid, int),
   public.ow_payu_payout_received(uuid), public.st_payu_payments(), public.rent_refunds(uuid, text),
   public.st_online_rent(), public.ow_payu_status(uuid), public.ow_set_upi_settings(uuid, text, text)
   from public, anon, authenticated, service_role;
@@ -989,9 +1058,9 @@ grant execute on function public.payu_payer(uuid, text), public.payu_open_rent(u
   public.payu_settled(text, bigint, text, date), public.payu_disputed(text, text), public.payu_claim_due(int),
   public.payu_refund_begin(uuid, text, text), public.payu_refund_result(text, text, bigint, text, text) to service_role;
 grant execute on function public.sa_payu_routes(), public.sa_set_payu_route(uuid, text, text, text),
-  public.sa_payu_payments(text, int, int), public.sa_payu_payables(),
+  public.sa_payu_payments(text, int, int, text), public.sa_payu_payables(),
   public.sa_record_payu_payout(text[], text, bigint, date), public.sa_undo_payu_payout(uuid),
-  public.sa_payu_close(text, text), public.sa_payu_overview(), public.ow_payu_payments(uuid, int),
+  public.sa_payu_close(text, text, boolean), public.sa_payu_overview(), public.ow_payu_payments(uuid, int),
   public.ow_payu_payout_received(uuid), public.st_payu_payments(), public.rent_refunds(uuid, text),
   public.st_online_rent(), public.ow_payu_status(uuid), public.ow_set_upi_settings(uuid, text, text) to authenticated;
 

@@ -93,7 +93,10 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
       PayStep.waiting => ('Your bank has not answered yet. If money left your account, do not pay again.', true),
       PayStep.checking => ('We are checking this payment. Do not pay again. We will tell you when it is done.', true),
       PayStep.paid => ('This month is already paid.', true),
-      PayStep.failed => ('No money was taken. {reason}', false),
+      PayStep.failed => (
+        'This payment did not go through. {reason} If money left your account, it will come back in a few days.',
+        false,
+      ),
       PayStep.changed => ('Your rent changed to {amount}. Check it, then pay.', false),
       PayStep.notReady => ('Online rent is not switched on for your property yet. Pay at the desk.', true),
       PayStep.planEnded => ('Online rent is off because your property\'s plan has ended. Pay at the desk.', true),
@@ -108,7 +111,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
           : context.tr(note, {
               'amount': rupees((r.paise ?? _paise) / 100),
               'reason': r.note == null ? '' : context.tr(r.note!),
-            }).trim();
+            }).replaceAll('  ', ' ');
       _hold = hold;
       _canRestart = r.step == PayStep.waiting && r.canRestart;
     });
@@ -124,7 +127,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
       );
     }
     final open = (ref.watch(myOnlinePaymentsProvider).value ?? const <OnlinePayment>[])
-        .where((p) => p.month == widget.periodMonth && p.isOpen)
+        .where((p) => p.month == widget.periodMonth && p.unsettled)
         .firstOrNull;
     if (open != null && !_asked && !_busy) {
       // A payment was left unfinished, maybe on another phone: ask once what became of it.

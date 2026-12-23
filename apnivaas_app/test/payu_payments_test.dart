@@ -77,7 +77,9 @@ class _Repo implements PaymentsRepository {
   @override
   Future<List<Payable>> payables() async => owed;
   @override
-  Future<List<AdminPayment>> payments(String view, {int limit = 50, int offset = 0}) async => admin;
+  Future<List<AdminPayment>> payments(String view, {int limit = 50}) async => admin.take(limit).toList();
+  @override
+  Future<AdminPayment?> payment(String id) async => admin.where((p) => p.txnId == id).firstOrNull;
   @override
   Future<void> setRoute(String id, RentRoute? route, {String? childKey, String? approvalRef}) =>
       _did('route $id ${route?.wire} $childKey $approvalRef');
@@ -87,7 +89,7 @@ class _Repo implements PaymentsRepository {
   @override
   Future<void> undoTransfer(String id) => _did('undo $id');
   @override
-  Future<void> closeReview(String id, String note) => _did('close $id $note');
+  Future<void> closeReview(String id, String note, {bool lost = false}) => _did('close $id $note${lost ? ' lost' : ''}');
   @override
   Future<void> act(String action, String id, {String? reason}) => _did([action, id, ?reason].join(' '));
   @override
@@ -190,7 +192,7 @@ void main() {
       ({'state': 'waiting'}, 'do not pay again', false),
       ({'state': 'checking'}, 'Do not pay again', false),
       ({'state': 'paid'}, 'already paid', false),
-      ({'state': 'failed', 'note': 'The bank did not approve it.'}, 'No money was taken. The bank did not approve it.', true),
+      ({'state': 'failed', 'note': 'The bank did not approve it.'}, 'The bank did not approve it. If money left your account, it will come back', true),
       ({'state': 'changed', 'amount_paise': 500000}, 'changed to ₹5,000', true),
       ({'state': 'not_ready'}, 'Pay at the desk', false),
       ({'state': 'plan_ended'}, 'plan has ended', false),
@@ -255,6 +257,22 @@ void main() {
       expect(find.text('Money was not taken'), findsNothing);
     });
 
+    for (final (name, extra, asks) in <(String, Map, bool)>[
+      ('money that is in no rent book yet is asked about first', {'posted': false}, true),
+      ('a payment on its way back does not hold the month', {'posted': false, 'refund_state': 'requested'}, false),
+      ('nor does one that is in the rent book', {'posted': true}, false),
+    ]) {
+      testWidgets(name, (t) async {
+        final repo = _Repo(
+          replies: [{'state': 'checking'}],
+          mine: [OnlinePayment.fromJson({'txn_id': 'PU1', 'period_month': '2026-12', 'amount_paise': 900000, 'state': 'captured', ...extra})],
+        );
+        await _pump(t, repo, _pay);
+        expect(repo.calls, asks ? ['status 2026-12'] : isEmpty);
+        expect(find.textContaining('Pay ₹6,200 now'), asks ? findsNothing : findsOneWidget);
+      });
+    }
+
     testWidgets('a server refusal is shown in the server\'s words', (t) async {
       final repo = _Repo()..refuse = const SignupFailure('Could not reach PayU. Do not pay again.');
       await _pump(t, repo, _pay);
@@ -269,6 +287,7 @@ void main() {
     OwnerOnlineRent rent(String txn, RentMoney money, {String? payout}) => OwnerOnlineRent(
       txnId: txn, tenant: 'Asha', month: '2026-12', paise: 500000, money: money,
       payoutId: payout, bankRef: payout == null ? null : 'UTR123456', paidAt: DateTime(2026, 12, 5), sentOn: DateTime(2026, 12, 7),
+      sentPaise: payout == null ? 0 : 1000000, transferOpen: payout != null && money != RentMoney.received,
     );
 
     testWidgets('adds the UPI ID their rent goes to', (t) async {
@@ -292,7 +311,13 @@ void main() {
     testWidgets('confirms one bank transfer that covers two payments', (t) async {
       final repo = _Repo(
         rentSetup: const OwnerRentSetup(route: RentRoute.platform, upi: 'ravi@okaxis', payee: 'Ravi'),
-        ownerRows: [rent('a', RentMoney.sent, payout: 'p1'), rent('b', RentMoney.sent, payout: 'p1'), rent('c', RentMoney.withPayu)],
+        // One of the two was refunded after the transfer: the bank still shows the whole amount.
+        ownerRows: [
+          rent('a', RentMoney.refunded, payout: 'p1'),
+          rent('b', RentMoney.sent, payout: 'p1'),
+          rent('c', RentMoney.withPayu),
+          rent('d', RentMoney.received, payout: 'p0'),
+        ],
       );
       await _pump(t, repo, screen, size: const Size(390, 1600));
       expect(find.text('₹10,000 was sent to you'), findsOneWidget);
@@ -345,13 +370,39 @@ void main() {
       expect(find.byType(SaCopyButton), findsOneWidget);
       await t.tap(find.text('Disputed'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Close the dispute'));
+      for (final (button, note) in [('Dispute won', 'We won'), ('Dispute lost', 'Bank paid back')]) {
+        await t.tap(find.text(button));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField), note);
+        await t.pump();
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+      }
+      expect(repo.calls, ['close PU1 We won', 'close PU1 Bank paid back lost']);
+    });
+
+    testWidgets('refunds what is left of a payment, and never sends returned rent to the owner', (t) async {
+      final repo = _Repo(admin: [
+        payment({'split_state': 'failed', 'refund_state': 'done', 'refunded_paise': 100000, 'route': 'owner'}),
+      ]);
+      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 1600));
+      await t.tap(find.text('Not sent to owner'));
       await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField), 'We won');
-      await t.pump();
-      await t.tap(find.text('Save'));
+      expect(find.text('Send to the owner again'), findsNothing);
+      await t.tap(find.widgetWithText(OutlinedButton, 'Refund'));
       await t.pumpAndSettle();
-      expect(repo.calls, ['close PU1 We won']);
+      expect(find.text('Refund ₹4,000?'), findsOneWidget);
+    });
+
+    testWidgets('can reach payments older than the newest fifty', (t) async {
+      final repo = _Repo(admin: [for (var i = 0; i < 60; i++) payment({'txn_id': 'PU$i', 'payer_name': 'Tenant $i'})]);
+      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 12000));
+      expect(find.text('Tenant 49'), findsOneWidget);
+      expect(find.text('Tenant 50'), findsNothing);
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('Tenant 59'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing);
     });
 
     testWidgets('records one transfer for the rent that is already in the bank', (t) async {
@@ -404,7 +455,7 @@ void main() {
         _Repo(
           rentSetup: const OwnerRentSetup(route: RentRoute.platform, upi: 'a.very.long.name.for.a.upi.id@okhdfcbank', payee: 'Owner With A Long Name Gottumukkala'),
           ownerRows: [
-            OwnerOnlineRent(txnId: 'a', tenant: 'Tenant With A Long Name', month: '2026-12', paise: 1234550, money: RentMoney.sent, payoutId: 'p', bankRef: 'UTRABCDEF1234567890', sentOn: DateTime(2026)),
+            OwnerOnlineRent(txnId: 'a', tenant: 'Tenant With A Long Name', month: '2026-12', paise: 1234550, money: RentMoney.sent, payoutId: 'p', bankRef: 'UTRABCDEF1234567890', sentOn: DateTime(2026), sentPaise: 1234550, transferOpen: true),
           ],
           admin: [AdminPayment.fromJson({'txn_id': 'PU1', 'hostel_name': 'A Property With A Long Name', 'payer_name': 'Tenant With A Long Name', 'period_month': '2026-12', 'amount_paise': 1234550, 'state': 'review'})],
           owed: [Payable.fromJson({'hostel_id': 'h', 'hostel_name': 'A Property With A Long Name', 'owner_name': 'Owner With A Long Name', 'send_to_upi': 'a.very.long.name.for.a.upi.id@okhdfcbank', 'items': [{'txn_id': 'a', 'tenant': 'Tenant With A Long Name', 'month': '2026-12', 'amount_paise': 1234550, 'settled_on': '2026-12-06'}]})],
