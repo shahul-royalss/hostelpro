@@ -3,13 +3,17 @@ package com.nivorasr.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.install.model.UpdateAvailability
+import java.io.ByteArrayOutputStream
 import java.util.Locale
+import kotlin.concurrent.thread
 
 // A FragmentActivity because local_auth's BiometricPrompt needs one (round 3 app lock).
 class MainActivity : FlutterFragmentActivity() {
@@ -35,6 +39,18 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method != "openUpi") result.notImplemented()
                 else result.success(openPayuUpi((call.arguments as? Map<*, *>)?.get("uri") as? String))
+            }
+        // Free rent: the payment apps on this phone, and opening the one the tenant picked.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/upi")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "apps" -> thread {
+                        val apps = upiApps()
+                        runOnUiThread { result.success(apps) }
+                    }
+                    "open" -> result.success(openUpiApp(call.argument<String>("package"), call.argument<String>("link")))
+                    else -> result.notImplemented()
+                }
             }
         // Round 6: the Play Store and Google Maps, as apps. "openStore" opens this app's own
         // listing in the Play Store app and "openMap" a geo: pin in a maps app. Neither builds an
@@ -108,6 +124,49 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         return false
+    }
+
+    /** The apps that answer `upi://pay`, with their own names and icons. The list never leaves the phone. */
+    private fun upiApps(): List<Map<String, Any>> = try {
+        val pay = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
+        @Suppress("DEPRECATION")
+        packageManager.queryIntentActivities(pay, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo }
+            .filter { it.exported && it.enabled && it.applicationInfo.enabled && it.packageName != packageName }
+            .distinctBy { it.packageName }
+            .mapNotNull { info ->
+                try {
+                    val picture = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+                    info.applicationInfo.loadIcon(packageManager).apply { setBounds(0, 0, 144, 144) }.draw(Canvas(picture))
+                    val icon = ByteArrayOutputStream()
+                    picture.compress(Bitmap.CompressFormat.PNG, 100, icon)
+                    mapOf(
+                        "package" to info.packageName,
+                        "name" to info.applicationInfo.loadLabel(packageManager).toString(),
+                        "icon" to icon.toByteArray(),
+                    )
+                } catch (_: RuntimeException) {
+                    null
+                }
+            }
+    } catch (_: RuntimeException) {
+        emptyList()
+    }
+
+    /** With a [link] the app opens on that payment, without one on its own first screen. */
+    private fun openUpiApp(pkg: String?, link: String?): Boolean {
+        if (pkg.isNullOrBlank()) return false
+        val view = when {
+            link == null -> packageManager.getLaunchIntentForPackage(pkg)
+            link.startsWith("upi://pay?") -> Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(pkg)
+            else -> null
+        } ?: return false
+        return try {
+            startActivity(view)
+            true
+        } catch (_: RuntimeException) {
+            false
+        }
     }
 
     // The hosted checkout supplies the payment details. A successful launch says

@@ -466,7 +466,7 @@ export function errorMessage(err: unknown, fallback = "Something went wrong. Ple
 
     // RLS / privilege violation (also our RPC 'Not allowed.' / read-only raises use 42501)
     if (code === "42501" || /row-level security/i.test(msg)) {
-      if (/expired|read-only|Only the Super Admin|Only the warden|Not allowed/i.test(msg)) return msg;
+      if (/expired|read-only|Only the Super Admin|Only the warden|Not allowed|two-step code/i.test(msg)) return msg;
       return "You don't have permission to do that (or the subscription has expired).";
     }
     if (code === "23505") {

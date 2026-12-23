@@ -35,7 +35,7 @@ class PaymentsRepository {
 
   // ── Tenant ──
 
-  Future<bool> onlineRentOn() => _run(() async => await db.rpc<bool>('st_online_rent'));
+  Future<RentWay> rentWay() => _run(() async => RentWay.fromJson(await db.rpc<Map>('st_rent_way')));
 
   Future<List<OnlinePayment>> myPayments() => _rows('st_payu_payments', OnlinePayment.fromJson);
 
@@ -51,6 +51,21 @@ class PaymentsRepository {
         if (restart) 'restart': true,
       }));
 
+  /// Tells the owner that [paise] went to [upi], the UPI ID the tenant saw. It marks nothing as paid.
+  Future<DirectReply> directRentSent(String month, {required int paise, required String upi, String? utr}) =>
+      _run(() async {
+        final r = await db.rpc<Map>('st_direct_rent_sent', params: {
+          'p_month': month,
+          'p_amount_paise': paise,
+          'p_upi_id': upi,
+          'p_utr': utr,
+        });
+        return (state: '${r['state']}', id: r['id'] as String?, paise: (r['amount_paise'] as num?)?.toInt());
+      });
+
+  Future<void> withdrawDirectRent(String id) =>
+      _run(() => db.rpc<void>('st_direct_rent_withdraw', params: {'p_id': id}));
+
   // ── Owner ──
 
   Future<OwnerRentSetup> ownerSetup(String hostelId) =>
@@ -58,6 +73,17 @@ class PaymentsRepository {
 
   Future<List<OwnerOnlineRent>> ownerPayments(String hostelId) =>
       _rows('ow_payu_payments', OwnerOnlineRent.fromJson, {'p_hostel_id': hostelId});
+
+  /// Every property's payments that wait for the owner's answer, then the answered ones.
+  Future<List<DirectRent>> directRents() => _rows('ow_direct_rents', DirectRent.fromJson);
+
+  Future<void> decideDirectRent(String id, {required bool received, String? note}) => _run(
+    () => db.rpc<void>('ow_direct_rent_decide', params: {'p_id': id, 'p_received': received, 'p_note': note}),
+  );
+
+  Future<void> setDirectRent(String hostelId, {required bool on, required bool business}) => _run(
+    () => db.rpc<void>('ow_set_direct_rent', params: {'p_hostel_id': hostelId, 'p_on': on, 'p_business': business}),
+  );
 
   Future<void> transferArrived(String payoutId) =>
       _run(() => db.rpc<void>('ow_payu_payout_received', params: {'p_payout_id': payoutId}));
@@ -115,10 +141,10 @@ class PaymentsRepository {
 final paymentsRepositoryProvider =
     Provider<PaymentsRepository>((ref) => PaymentsRepository(ref.watch(supabaseClientProvider)));
 
-/// False hides the pay button. While it loads or fails the button stays: the server decides anyway.
-final onlineRentOnProvider = FutureProvider.autoDispose<bool>((ref) {
+/// How rent is paid now. When it cannot be read the online button stays: the server decides anyway.
+final rentWayProvider = FutureProvider.autoDispose<RentWay>((ref) {
   holdForSession(ref);
-  return ref.watch(paymentsRepositoryProvider).onlineRentOn();
+  return ref.watch(paymentsRepositoryProvider).rentWay();
 });
 final myOnlinePaymentsProvider = FutureProvider.autoDispose<List<OnlinePayment>>((ref) {
   holdForSession(ref);
@@ -128,6 +154,10 @@ final ownerRentSetupProvider = FutureProvider.autoDispose
     .family<OwnerRentSetup, String>((ref, id) => ref.watch(paymentsRepositoryProvider).ownerSetup(id));
 final ownerOnlineRentProvider = FutureProvider.autoDispose
     .family<List<OwnerOnlineRent>, String>((ref, id) => ref.watch(paymentsRepositoryProvider).ownerPayments(id));
+final directRentsProvider = FutureProvider.autoDispose<List<DirectRent>>(
+  (ref) => ref.watch(paymentsRepositoryProvider).directRents(),
+  retry: (_, _) => null,
+);
 
 final payuSetupProvider =
     FutureProvider.autoDispose<PayuSetup>((ref) => ref.watch(paymentsRepositoryProvider).setup(), retry: (_, _) => null);

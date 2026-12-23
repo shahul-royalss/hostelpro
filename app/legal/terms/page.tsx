@@ -103,7 +103,8 @@ export default function TermsOfUsePage() {
               is deleted.
             </li>
             <li>
-              Rent can be recorded at the desk or, where it is switched on, paid online through PayU.
+              Rent can be recorded at the desk or, where it is switched on, paid online through PayU
+              or sent straight to the owner&rsquo;s UPI ID.
               The full rent goes to the property owner.
             </li>
             <li>
@@ -315,8 +316,15 @@ export default function TermsOfUsePage() {
             charge PayU adds is shown on its page before you pay.
           </p>
           <p>
-            <strong>Where the rent goes.</strong> The full rent goes to the owner; we take nothing
-            out of it. PayU pays it into the owner&rsquo;s own PayU account or, where PayU has
+            <strong>Rent straight to the owner.</strong> Instead of PayU, an owner can let tenants
+            pay the owner&rsquo;s own UPI ID from any payment app. We charge no fee, and the money
+            goes from the tenant&rsquo;s bank to the owner&rsquo;s bank. {OPERATOR.legalName} does
+            not receive, hold or refund it. The tenant tells the owner in the app or on the website,
+            and the month is marked as paid only when the owner confirms that the money arrived.
+          </p>
+          <p>
+            <strong>Where rent paid through PayU goes.</strong> The full rent goes to the owner; we take
+            nothing out of it. PayU pays it into the owner&rsquo;s own PayU account or, where PayU has
             approved that arrangement, to {OPERATOR.legalName}, which sends it on to the UPI ID the
             owner gave. The owner can follow each payment in the app.
           </p>
@@ -324,12 +332,13 @@ export default function TermsOfUsePage() {
             <strong>When something goes wrong.</strong> If money left your account but the month still
             shows as due, do not pay again. Open the payment in the app, which asks PayU what
             happened, or write to us. A payment made twice, or for a month that was already settled,
-            is returned through PayU to where it came from. Other refunds, deposits and disputes about
+            is returned through PayU to where it came from. For rent sent straight to the owner&rsquo;s UPI
+            ID, ask the owner: we cannot trace or return that money. Other refunds, deposits and disputes about
             rent are between the resident and the hostel. See the{" "}
             <Link href="/legal/refunds">cancellation and refund policy</Link>.
           </p>
           <p>
-            A receipt reflects what a member of staff recorded or what PayU confirmed; it is not
+            A receipt reflects what a member of staff recorded or what PayU or the owner confirmed; it is not
             independent confirmation that money changed hands. If a receipt is wrong, the hostel
             corrects it.
           </p>

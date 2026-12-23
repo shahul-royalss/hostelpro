@@ -136,7 +136,11 @@ export const LEGAL = {
  * confirms it to our server, and the text says where the rent goes from there; the app is also for
  * flats and houses, shops and offices, and societies and groups. Direct UPI claims are gone. The
  * permission count is unchanged, at twelve. Row: db/migrations/2026-12-23-legal-version-payu.sql. */
-export const LEGAL_VERSION = "2026-12-23";
+/* 2026-12-24 (free rent): a tenant can pay the owner's own UPI ID, and the month is paid only when the
+ * owner confirms. The text says what is stored and who sees it, that this money never passes through
+ * us, and that the list of payment apps stays on the phone. PayU and the twelve permissions are
+ * unchanged. Row: db/migrations/2026-12-24-legal-version-direct-rent.sql. */
+export const LEGAL_VERSION = "2026-12-24";
 
 /**
  * Android application id, so the deletion page can name the app Play users installed.

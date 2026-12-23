@@ -295,8 +295,13 @@ export default function PrivacyPolicyPage() {
                 "The person who paid, and the Owner",
               ],
               [
+                "Rent sent straight to an Owner's UPI ID",
+                "When a tenant says they sent it: who, for which property and month, the amount, the UPI ID that was shown and the name on it, the UPI reference if it was typed, when it was sent, and the Owner's answer with its time and any note",
+                "The tenant who sent it, and the Owner",
+              ],
+              [
                 "Where an Owner's rent is sent",
-                "The UPI ID an Owner gives and the name on it, and, where the Owner has a PayU account of their own, the reference of that account. The PAN and bank details PayU asks for to open one go to PayU and are not stored here",
+                "The UPI ID an Owner gives and the name on it, whether it is a business UPI ID and whether tenants may pay it directly, and, where the Owner has a PayU account of their own, the reference of that account. The PAN and bank details PayU asks for to open one go to PayU and are not stored here",
                 "The Owner",
               ],
               [
@@ -350,8 +355,13 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>No UPI PIN, card number or bank password.</strong> You pay on PayU&rsquo;s own
-              page and approve the payment in your UPI app or with your bank; {APP_NAME} never sees
-              them.
+              page, or straight to the owner in your own payment app, and approve the payment in your
+              UPI app or with your bank; {APP_NAME} never sees them.
+            </li>
+            <li>
+              <strong>No list of the apps on your phone.</strong> When you pay the owner&rsquo;s UPI
+              ID, the Android app looks at which payment apps are on the phone, to show them to you.
+              That list stays on the phone.
             </li>
             <li>
               <strong>No location history, no device contacts, no calendar, no biometric data, no
@@ -550,11 +560,11 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Wardens and Owner of your PG",
-                "Your check-out request, and your rent record. The Owner also sees each online payment and what has been sent on to them",
+                "Your check-out request, and your rent record. The Owner also sees each online payment and what has been sent on to them, and each rent payment you say you sent to their UPI ID, with the UPI reference if you typed it",
               ],
               [
                 "Tenants of a PG",
-                "Their own rent records and online payments",
+                "Their own rent records, online payments and what they sent to the Owner's UPI ID. A tenant who can pay the Owner directly also sees the Owner's UPI ID and the name on it",
               ],
               [
                 "Anyone signed in who is looking for a PG",
@@ -743,7 +753,7 @@ export default function PrivacyPolicyPage() {
                 "Kept for as long as the hostel's workspace exists, and removed with it. The nightly job does not age these: a task names the staff member it was assigned to, and deleting it while that person still works there would erase the hostel's own operating history",
               ],
               [
-                "Fee, expense, revenue, online payment, subscription and plan payment records",
+                "Fee, expense, revenue, online payment, direct rent, subscription and plan payment records",
                 "Kept indefinitely. This is the one exception, and it is not the hostel's to waive: a business has a statutory duty to keep records of money received, and those duties run for years",
               ],
               [

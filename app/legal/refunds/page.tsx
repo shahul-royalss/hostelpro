@@ -16,13 +16,13 @@ export default function RefundsPage() {
       <DocHeader
         title="Cancellation and refund policy"
         summary={`Your property owner handles rent and deposit refunds. ${LEGAL.operatorName} operates ${LEGAL.productName} and can help you trace an online payment or resolve a subscription issue.`}
-        updated="2026-12-23"
+        updated="2026-12-24"
       />
       <DocBody>
         <Callout title="Debited but still showing unpaid?">
           <p>
-            Open your rent in the app or on this website. It asks PayU what happened to the payment
-            and marks the month as paid once PayU confirms it. If the payment did not go through,
+            If you paid through PayU, open your rent in the app or on this website. It asks PayU what
+            happened to the payment and marks the month as paid once PayU confirms it. If the payment did not go through,
             your bank returns the money. Please do not pay a second time while it is being checked.
           </p>
         </Callout>
@@ -50,7 +50,12 @@ export default function RefundsPage() {
             references. Keep your PIN, passwords and one-time codes private.
           </p>
           <p>
-            Your month shows as paid before the money reaches the owner, and that is normal. See{" "}
+            Rent sent straight to the owner&rsquo;s UPI ID goes from your bank to theirs. We do not
+            receive, hold or refund it, so ask the owner about it.
+          </p>
+          <p>
+            With PayU, your month shows as paid before the money reaches the owner, and that is
+            normal. See{" "}
             <Link href="/legal/delivery#payments">how rent payments are confirmed</Link>.
           </p>
         </Section>

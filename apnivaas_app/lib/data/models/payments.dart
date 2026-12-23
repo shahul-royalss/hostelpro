@@ -91,6 +91,96 @@ class OnlinePayment {
   );
 }
 
+/// How a tenant pays rent now (`st_rent_way`): online with PayU, straight to the owner's UPI ID, or
+/// at the desk.
+enum RentWayKind { payu, direct, desk }
+
+class RentWay {
+  const RentWay(this.kind, {this.upi = '', this.payee = '', this.business = false, this.claims = const []});
+  final RentWayKind kind;
+
+  /// Where the money goes. Empty unless [kind] is direct.
+  final String upi, payee;
+
+  /// A business UPI ID can be opened in a payment app with everything filled in.
+  final bool business;
+
+  /// What this tenant told the owner, newest first.
+  final List<DirectRent> claims;
+
+  factory RentWay.fromJson(Map j) {
+    final upi = _str(j['upi_id']);
+    return RentWay(
+      switch (j['way']) {
+        'payu' => RentWayKind.payu,
+        'direct' when upi != null => RentWayKind.direct,
+        _ => RentWayKind.desk,
+      },
+      upi: upi ?? '',
+      payee: _str(j['payee']) ?? upi ?? '',
+      business: j['business'] == true,
+      claims: [for (final c in j['claims'] as List? ?? const []) DirectRent.fromJson(c as Map)],
+    );
+  }
+
+  /// The payment for [month] the owner still has to look for.
+  DirectRent? waitingFor(String month) => claims.where((c) => c.month == month && c.waiting).firstOrNull;
+
+  /// The newest payment for [month], when the owner did not find it.
+  DirectRent? missingFor(String month) {
+    final last = claims.where((c) => c.month == month).firstOrNull;
+    return last?.state == 'missing' ? last : null;
+  }
+}
+
+/// Rent a tenant says they sent to the owner's UPI ID. Only the owner's answer makes it paid.
+class DirectRent {
+  const DirectRent({
+    required this.id,
+    required this.month,
+    required this.paise,
+    this.state = 'sent',
+    this.sentAt,
+    this.decidedAt,
+    this.utr,
+    this.note,
+    this.upi,
+    this.tenant = '',
+    this.hostelId = '',
+    this.property = '',
+  });
+
+  /// `sent`, `received`, `missing` or `withdrawn`.
+  final String id, month, state;
+  final int paise;
+  final DateTime? sentAt, decidedAt;
+  /// [upi] is the UPI ID the tenant paid, which the owner may have changed since.
+  final String? utr, note, upi;
+
+  /// Only in the owner's list (`ow_direct_rents`).
+  final String tenant, hostelId, property;
+
+  bool get waiting => state == 'sent';
+
+  factory DirectRent.fromJson(Map j) => DirectRent(
+    id: '${j['id']}',
+    month: '${j['month'] ?? j['period_month']}',
+    paise: _int(j['amount_paise']),
+    state: '${j['state']}',
+    sentAt: _time(j['sent_at']),
+    decidedAt: _time(j['decided_at']),
+    utr: _str(j['utr']),
+    note: _str(j['note']),
+    upi: _str(j['upi_id']),
+    tenant: _str(j['tenant_name']) ?? 'Tenant',
+    hostelId: '${j['hostel_id'] ?? ''}',
+    property: _str(j['hostel_name']) ?? '',
+  );
+}
+
+/// What `st_direct_rent_sent` answered: `sent`, `paid`, `checking` or `changed`.
+typedef DirectReply = ({String state, String? id, int? paise});
+
 /// Whose bank account a property's online rent goes to.
 enum RentRoute {
   owner('owner', 'Straight to the owner'),
@@ -104,12 +194,20 @@ enum RentRoute {
 
 /// `ow_payu_status`: whether online rent is on for a property, and where the owner wants it sent.
 class OwnerRentSetup {
-  const OwnerRentSetup({this.route, this.upi, this.payee});
+  const OwnerRentSetup({this.route, this.upi, this.payee, this.directOn = false, this.business = false});
   final RentRoute? route;
   final String? upi, payee;
 
-  factory OwnerRentSetup.fromJson(Map j) =>
-      OwnerRentSetup(route: RentRoute.of(j['route']), upi: _str(j['send_to_upi']), payee: _str(j['send_to_name']));
+  /// Tenants may pay [upi] themselves, and whether it is a business UPI ID.
+  final bool directOn, business;
+
+  factory OwnerRentSetup.fromJson(Map j) => OwnerRentSetup(
+    route: RentRoute.of(j['route']),
+    upi: _str(j['send_to_upi']),
+    payee: _str(j['send_to_name']),
+    directOn: j['direct_on'] == true,
+    business: j['business'] == true,
+  );
 }
 
 /// Where an online rent payment's money is now.

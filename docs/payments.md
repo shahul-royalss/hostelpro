@@ -1,6 +1,7 @@
 # Payments: PayU
 
-PayU is the only payment provider. Tenants pay rent with it in the Android app or on the website, and
+PayU is the only payment provider. An owner can also let tenants pay the owner's UPI ID without any
+provider: see "Free: straight to the owner's UPI ID". Tenants pay rent with it in the Android app or on the website, and
 owners pay for a plan on the website.
 
 ## What counts as paid
@@ -9,6 +10,24 @@ Our server asks PayU's server about every payment. When PayU says the money was 
 posted to the rent book at once. A page that says "success", a webhook, a screenshot or anything sent
 by the phone never marks a month as paid; each one only makes the server ask again. A job also asks
 every five minutes, so a payment is found even when the tenant closes the app.
+
+## Free: straight to the owner's UPI ID
+
+For a property without a PayU route, the owner can switch on "Tenants can pay my UPI ID" in the app. The
+tenant pays from any payment app and taps **I have paid**, with the UPI reference if they have it. The
+owner looks in the bank and taps **Received** or **Not received**, in the app or on the website under
+Finance. Only **Received** marks the month as paid. The tenant's word, a UPI reference and an answer from
+a payment app never do. Apnivaas does not receive, hold or refund this money, so nothing appears in
+"Needs a look".
+
+- Payment apps refuse a filled-in link to a **personal** UPI ID, so the tenant copies the ID and types the
+  amount. A **business** UPI ID opens with everything filled in, and copying it always works too.
+- While the owner has not answered, that month cannot be paid again, also not through PayU. The tenant can
+  take it back with **I did not pay**.
+- A new owner of the property has to save their own UPI ID first. The old one stops at once. Payments still
+  waiting for the earlier owner are taken back, and each tenant is told to ask the earlier owner.
+- To put it live: database first (`2026-12-24-direct-rent.sql`, `2026-12-24-legal-version-direct-rent.sql`),
+  then the website, then the app. The website's Rent page needs the new database functions, also for PayU.
 
 ## Where the rent goes
 
@@ -56,6 +75,9 @@ In this order. Each step works with the version before it, and nothing is delete
 8. Last: `2026-12-23-retire-old-gateways.sql` (it stops if an old table holds money the rent book does not know), then
    delete the old functions and their secrets in Supabase and Vercel. This cannot be undone.
 
+Version 1.10.0 adds free rent to the owner's UPI ID. Order: `2026-12-24-direct-rent.sql` and
+`2026-12-24-legal-version-direct-rent.sql`, then the website, then the app.
+
 ## Day to day (Super Admin, Payments)
 
 - **Needs a look**: money that arrived for a month already paid, an amount that does not match, a split or
@@ -81,6 +103,7 @@ In this order. Each step works with the version before it, and nothing is delete
 | Refunds, checks and setup | `supabase/functions/payu-admin` |
 | App | `apnivaas_app/lib/features/payments/payu_checkout.dart`, `lib/features/super_admin/sa_rent_payments_screen.dart` |
 | Website | `components/payments/pay-with-payu.tsx`, `app/student/pay`, `app/owner/plan` |
+| Straight to the owner's UPI ID | `db/migrations/2026-12-24-direct-rent.sql`, `apnivaas_app/lib/features/payments/direct_pay.dart`, `components/payments/direct-pay.tsx`, `components/payments/direct-rent-list.tsx`, `lib/qr.ts` |
 
 The key and salt exist only as Supabase secrets. The app and the website get a signed form and never the salt.
 

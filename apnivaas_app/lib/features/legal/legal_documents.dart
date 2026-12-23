@@ -33,7 +33,7 @@
 /// refuses a version it has never heard of, and at the gate the only thing a user may do is
 /// accept — so the wrong order locks every account out of the product: Agree fails with 22023
 /// "Unknown legal document version" and Sign out is the only way off the screen. The row for the
-/// version below is db/migrations/2026-12-23-legal-version-payu.sql; the rule it has to
+/// version below is db/migrations/2026-12-24-legal-version-direct-rent.sql; the rule it has to
 /// satisfy is db/migrations/2026-09-02-legal-consent.sql §4.
 ///
 /// test/legal_consent_test.dart asserts (1) and (2) against each other, so the pair cannot
@@ -83,10 +83,15 @@ library;
 /// flats and houses, shops and offices, and societies and groups, and asks one question when
 /// somebody joins one. Direct UPI claims are gone. The permission count is unchanged, at twelve.
 /// Row: db/migrations/2026-12-23-legal-version-payu.sql.
-const kLegalVersion = '2026-12-23';
+///
+/// 2026-12-24 (free rent): a tenant can pay the owner's own UPI ID, and the month is paid only when
+/// the owner confirms. The text says what is stored and who sees it, that this money never passes
+/// through us, and that the list of payment apps stays on the phone. PayU and the twelve
+/// permissions are unchanged. Row: db/migrations/2026-12-24-legal-version-direct-rent.sql.
+const kLegalVersion = '2026-12-24';
 
 /// Human-readable form of [kLegalVersion], for the "last updated" line.
-const kLegalVersionLabel = '23 December 2026';
+const kLegalVersionLabel = '24 December 2026';
 
 const kTermsUrl = 'https://apnivaas.vercel.app/legal/terms';
 const kPrivacyUrl = 'https://apnivaas.vercel.app/legal/privacy';
@@ -365,8 +370,15 @@ const kPrivacyPolicy = LegalDocument(
                 'you type for the payment receipt is saved to it.',
           ),
           (
+            term: 'Rent sent straight to an owner\'s UPI ID',
+            detail: 'When you say you sent it: who, for which property and month, the amount, the '
+                'UPI ID that was shown and the name on it, the UPI reference if you typed it, when '
+                'it was sent, and the owner\'s answer with its time and any note.',
+          ),
+          (
             term: 'Where an owner\'s rent is sent',
-            detail: 'The UPI ID an owner gives and the name on it, and, where the owner has a PayU '
+            detail: 'The UPI ID an owner gives and the name on it, whether it is a business UPI ID '
+                'and whether tenants may pay it directly, and, where the owner has a PayU '
                 'account of their own, the reference of that account. The PAN and bank details '
                 'PayU asks for to open one go to PayU and are not stored in $kLegalProductName.',
           ),
@@ -421,8 +433,12 @@ const kPrivacyPolicy = LegalDocument(
           'No date of birth from anybody a hostel registers. Only a tenant who signs up gives '
               'one, on their own details form; nothing in $kLegalProductName uses it to decide '
               'anything about them.',
-          'No UPI PIN, card number or bank password. You pay on PayU\'s own page and approve the '
-              'payment in your UPI app or with your bank; $kLegalProductName never sees them.',
+          'No UPI PIN, card number or bank password. You pay on PayU\'s own page, or straight to '
+              'the owner in your own payment app, and approve the payment in your UPI app or with '
+              'your bank; $kLegalProductName never sees them.',
+          'No list of the apps on your phone. When you pay the owner\'s UPI ID, the Android app '
+              'looks at which payment apps are on the phone, to show them to you. That list stays '
+              'on the phone.',
           'No location history, and no contacts, calendar, microphone or biometric data. The '
               'Android app requests twelve permissions and no others. Seven are '
               '$kLegalProductName\'s own: internet access; the ability to tell whether you are '
@@ -576,6 +592,9 @@ const kPrivacyPolicy = LegalDocument(
               'has been sent to them; a warden sees the month as paid, with its receipt. Platform '
               'administrators see who paid, for what, the amounts and the references, to send rent '
               'on to the owner, trace a missing payment or return one.',
+          'If you can pay the owner directly, you see the owner\'s UPI ID and the name on it. When '
+              'you say you sent rent there, you and the owner see that payment, with the UPI '
+              'reference if you typed it.',
           'A demo you book is seen by you and by the platform\'s own staff, who call you to '
               'arrange it.',
           'A manager sees rooms, money and operations, and is cut off from resident personal '
@@ -754,7 +773,7 @@ const kPrivacyPolicy = LegalDocument(
                 'operating history of the hostel itself.',
           ),
           (
-            term: 'Fee, expense, revenue, online payment and plan payment records',
+            term: 'Fee, expense, revenue, online payment, direct rent and plan payment records',
             detail: 'Kept indefinitely. This is the one exception and it is not ours to waive: '
                 'a business has a statutory duty to keep records of money received. Where that '
                 'collides with erasure the person is removed rather than the record — name, '
@@ -1033,8 +1052,15 @@ const kTermsOfUse = LegalDocument(
           'before you pay.',
         ),
         Para(
-          'The full rent goes to the owner; we take nothing out of it. PayU pays it into the '
-          'owner\'s own PayU account or, where PayU has approved that arrangement, to '
+          'Instead of PayU, an owner can let tenants pay the owner\'s own UPI ID from any payment '
+          'app. We charge no fee, and the money goes from the tenant\'s bank to the owner\'s bank. '
+          '$kOperatorName does not receive, hold or refund it. The tenant tells the owner in the '
+          'app or on the website, and the month is marked as paid only when the owner confirms '
+          'that the money arrived.',
+        ),
+        Para(
+          'Rent paid through PayU goes to the owner in full; we take nothing out of it. PayU pays '
+          'it into the owner\'s own PayU account or, where PayU has approved that arrangement, to '
           '$kOperatorName, which sends it on to the UPI ID the owner gave. The owner can follow '
           'each payment in the app.',
         ),
@@ -1042,12 +1068,13 @@ const kTermsOfUse = LegalDocument(
           'If money left your account but the month still shows as due, do not pay again. Open the '
           'payment in the app, which asks PayU what happened, or write to us. A payment made '
           'twice, or for a month that was already settled, is returned through PayU to where it '
-          'came from. Other refunds, deposits and disputes about rent are between you and the '
+          'came from. For rent sent straight to the owner\'s UPI ID, ask the owner: we cannot trace '
+          'or return that money. Other refunds, deposits and disputes about rent are between you and the '
           'hostel.',
         ),
         Para(
-          'A receipt records what the hostel entered or what PayU confirmed; it is not independent '
-          'proof that money changed hands. If a receipt is wrong, the hostel corrects it.',
+          'A receipt records what the hostel entered or what PayU or the owner confirmed; it is not '
+          'independent proof that money changed hands. If a receipt is wrong, the hostel corrects it.',
         ),
       ],
     ),

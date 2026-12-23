@@ -21,8 +21,7 @@ sheet is the one to copy into Console. Treat the disagreement as a defect in the
 > violation: understating collection is a misrepresentation, and overstating it invites a review
 > question you cannot answer from the schema. Read §1 before ticking anything.
 
-**Last derived from the code:** 23 December 2026, when PayU became the only payment provider (version
-1.9.0). Derive it again whenever the schema, `lib/storage.ts`, the push path, the payment page or the
+**Last derived from the code:** 24 December 2026, when tenants could also pay the owner's UPI ID (§3.12). Derive it again whenever the schema, `lib/storage.ts`, the push path, the payment page or the
 production dependency list changes.
 
 ---
@@ -323,6 +322,18 @@ Built per `docs/round6-api.md`; migration `db/migrations/2026-11-01-round6.sql`;
   any Play track, so change these two only when no version before 1.9.0 is active any more.
 - **Permissions: twelve.** `scripts/release.sh` prints the build's list, and `test/legal_consent_test.dart`
   checks ours against both policies.
+
+### 3.12 Rent straight to the owner's UPI ID (from legal version 2026-12-24)
+
+Nothing new to tick.
+
+- **What is stored** (`public.direct_rents`): who sent it, the property, the month, the amount, the UPI ID and
+  name that were shown, the 12-digit UPI reference if the tenant typed it, the times, and the owner's answer.
+  This is **Purchase history**, already Yes. The owner's UPI ID is already under **User payment info**.
+- **Who sees it**: the tenant and the owner. A tenant who can pay this way sees the owner's UPI ID and name.
+- **Installed apps stays No.** The app asks Android which payment apps are on the phone, to show them. That
+  list is not saved and never leaves the phone, so it is not "collected".
+- The payment itself happens in the tenant's own payment app. No permission was added; the count stays twelve.
 ## 4. PayU: service provider, not third party
 
 PayU takes a payment that Apnivaas opened, for an amount Apnivaas set, under ShaReshi Tech's merchant
@@ -349,7 +360,7 @@ through PayU would break the Payments policy on the day it shipped.
 | Console question | Answer | Reason |
 |---|---|---|
 | **In-app purchases** | **No** | That label is about Google Play Billing products, and there are none |
-| **Financial features** | Say what the app does: residents pay rent for a real place through PayU. No loans, credit, banking, insurance, investments or crypto | If any property uses the route through ShaReshi Tech, rent is received and passed on to an owner. Then do not choose "My app doesn't provide any financial features": pick the payment option and keep PayU's approval ready |
+| **Financial features** | Say what the app does: residents pay rent for a real place through PayU or straight to the owner's UPI ID. No loans, credit, banking, insurance, investments or crypto | If any property uses the route through ShaReshi Tech, rent is received and passed on to an owner. Then do not choose "My app doesn't provide any financial features": pick the payment option and keep PayU's approval ready |
 | **Content rating › "Can users purchase digital goods?"** | **No** | Rent is a real-world service. If the questionnaire asks about real-world purchases separately, answer that one Yes |
 ## 6. Government ID — no box exists, declare it anyway
 
@@ -388,7 +399,7 @@ The rent book keeps the month as it was paid. PayU and the banks keep records of
 cannot delete, and the deletion page says so.
 ## 8. Checks before you submit
 
-1. `https://apnivaas.vercel.app/legal/privacy` opens signed out, is dated 23 December 2026, names PayU and
+1. `https://apnivaas.vercel.app/legal/privacy` opens signed out, is dated 24 December 2026, names PayU and
    lists twelve permissions.
 2. `test/legal_consent_test.dart` passes: the copy in the app has the same version and permissions.
 3. `https://apnivaas.vercel.app/legal/account-deletion` opens signed out.

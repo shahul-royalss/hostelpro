@@ -112,7 +112,7 @@ begin
   perform pg_temp.ok(pg_temp.refused(format('select public.ow_set_upi_settings(%L, %L, %L)', v_pgA, 'not a upi', 'Owner A')) like 'P0001%', '2 a bad UPI ID');
   perform public.ow_set_upi_settings(v_pgA, 'Owner.A@OKAXIS', 'Owner A');
   j := public.ow_payu_status(v_pgA);
-  perform pg_temp.ok(j = jsonb_build_object('route', 'platform', 'send_to_upi', 'owner.a@okaxis', 'send_to_name', 'Owner A'), '2 the owner''s status: ' || j::text);
+  perform pg_temp.ok(j - 'direct_on' - 'business' = jsonb_build_object('route', 'platform', 'send_to_upi', 'owner.a@okaxis', 'send_to_name', 'Owner A'), '2 the owner''s status: ' || j::text);
   perform pg_temp.as_postgres();
   perform pg_temp.ok((select count(*) from public.notifications where user_id = v_sa and dedupe_key like 'payu:upi:' || v_pgA || '%') = 1, '2 the admin is told about the UPI ID');
 

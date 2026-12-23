@@ -17,6 +17,7 @@ import 'owner_insights.dart';
 import 'owner_pg_detail_screen.dart';
 import 'owner_providers.dart';
 import 'owner_tabs.dart';
+import 'payments/online_rent_screen.dart' show DirectRentsEntry;
 import 'plan/plan_billing_screen.dart';
 import '../shell/join_requests.dart';
 import 'requests/staff_requests.dart';
@@ -132,6 +133,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
           // Somebody is waiting for a yes or a no. Each draws nothing when nobody is.
           const JoinRequestsEntry(padding: _waitingPadding),
           const StaffRequestsEntry(padding: _waitingPadding),
+          const DirectRentsEntry(padding: _waitingPadding),
           CheckoutsNotice(hostelId: hostelId, padding: _waitingPadding),
           _Gutter(
             child: SectionHeader(

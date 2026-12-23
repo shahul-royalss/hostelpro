@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { format, isSameMonth, parse } from "date-fns";
 import { ArrowUpRight, IndianRupee, PieChart, Receipt, TrendingUp, Wallet } from "lucide-react";
-import { requireHostelContext } from "@/lib/permissions";
+import { errorMessage, requireHostelContext } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { getMonthFinance } from "@/lib/queries/owner";
 import { EXPENSE_CATEGORIES, REVENUE_SOURCES } from "@/lib/types";
@@ -15,6 +15,7 @@ import { CATEGORY_COLORS, CHART, Donut, DonutLegend, LineTrend } from "@/compone
 import { Button } from "@/components/ui/button";
 import { FinanceMonthNav } from "@/components/owner/finance-month-nav";
 import { FinanceEntriesTable } from "@/components/owner/finance-entries-table";
+import { DirectRentList, type DirectRent } from "@/components/payments/direct-rent-list";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,11 @@ export default async function OwnerFinancePage({ searchParams }: { searchParams:
   const period = month && PERIOD_RE.test(month) ? month : toPeriodMonth();
   const supabase = await createClient();
 
-  const fin = await getMonthFinance(supabase, ctx.hostel.id, period);
+  const [fin, direct] = await Promise.all([
+    getMonthFinance(supabase, ctx.hostel.id, period),
+    supabase.rpc("ow_direct_rents"), // Every property of this owner, whatever month is shown.
+  ]);
+  const directRents = (direct.data ?? []) as DirectRent[];
   const profit = fin.totalRevenue - fin.totalExpense;
   const margin = fin.totalRevenue > 0 ? Math.round((profit / fin.totalRevenue) * 100) : 0;
 
@@ -65,6 +70,14 @@ export default async function OwnerFinancePage({ searchParams }: { searchParams:
         description={`Revenue, expenses and profit for ${formatPeriodMonth(period)} — fed by your manager's entries.`}
         actions={<FinanceMonthNav value={period} />}
       />
+
+      {direct.error ? (
+        <p role="alert" className="mb-6 text-sm text-ink-red">
+          {errorMessage(direct.error, "We could not load the rent payments to confirm. Refresh this page to try again.")}
+        </p>
+      ) : directRents.length > 0 ? (
+        <DirectRentList rents={directRents} />
+      ) : null}
 
       {/* Stat row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:gap-6">

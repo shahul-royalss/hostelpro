@@ -44,13 +44,19 @@ class _Repo implements PaymentsRepository {
   final calls = <String>[];
   Object? refuse;
 
+  /// Online rent is switched off while the tenant's app is open.
+  bool offAfterCall = false;
+
   Future<void> _did(String what) async {
     calls.add(what);
     if (refuse case final e?) throw e;
   }
 
   @override
-  Future<bool> onlineRentOn() async => on;
+  Future<RentWay> rentWay() async =>
+      RentWay(on && !(offAfterCall && calls.isNotEmpty) ? RentWayKind.payu : RentWayKind.desk);
+  @override
+  Future<List<DirectRent>> directRents() async => const [];
   @override
   Future<List<OnlinePayment>> myPayments() async => mine;
   @override
@@ -201,7 +207,7 @@ void main() {
       ({'state': 'something new'}, 'Update the app', false),
     ]) {
       testWidgets('reads "$said" for ${reply['state']}', (t) async {
-        final repo = _Repo(replies: [reply]);
+        final repo = _Repo(replies: [reply])..offAfterCall = reply['state'] == 'not_ready';
         await _pump(t, repo, _pay);
         await t.tap(find.textContaining('6,200'));
         await t.pumpAndSettle();

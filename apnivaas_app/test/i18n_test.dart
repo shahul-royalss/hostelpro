@@ -57,6 +57,19 @@ Widget _app(Widget home, {Locale locale = const Locale('en'), List<Object> overr
     );
 
 void main() {
+  test('a fee and a payment are not the same word', () {
+    const words = {'hi': 'भुगतान', 'te': 'చెల్లింపు', 'ta': 'கட்டண', 'ml': 'പേയ്‌മെന്റ', 'kn': 'ಪಾವತಿ'};
+    for (final MapEntry(key: language, value: payment) in words.entries) {
+      final strings = _tables[language]!;
+      expect(strings['Free. You confirm each payment.'], contains(payment), reason: language);
+      for (final noFee in ['Straight to the owner. No fee.', '{month}. Straight to the owner. No fee.']) {
+        expect(strings[noFee], isNot(contains(payment)), reason: language);
+      }
+      final both = strings['Tenants pay to your UPI ID. You confirm each payment. No fee.']!;
+      expect(both.split(RegExp('[.।] ')).last, isNot(contains(payment)), reason: language);
+    }
+  });
+
   group('the tables', () {
     test('every language carries exactly the same keys', () {
       final keys = hindiStrings.keys.toSet();

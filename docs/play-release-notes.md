@@ -6,17 +6,17 @@ Play counts the characters *inside* the tags, not the tags themselves.
 
 ---
 
-## v1.9.0 (versionCode 32) — PayU, sign-up for every kind of property, simpler home screens
+## v1.10.0 (versionCode 33) — free rent by UPI, PayU, sign-up for every kind of property
 
-Upload `dist/APNIVAAS-1.9.0.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
-only after the database, the server functions and the website of this version are live: the app asks
-everyone once to accept the Terms and Privacy Policy of 23 December 2026, and that needs their row in
-`public.legal_versions`.
+Upload `dist/APNIVAAS-1.10.0.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
+only after the database and the website of this version are live: the app asks everyone once to accept the
+Terms and Privacy Policy of 24 December 2026, and that needs their row in `public.legal_versions`.
+Version 1.9.0 was never uploaded, so these notes cover both.
 
 ```
 <en-US>
-• Pay rent online with PayU; the month turns to paid as soon as the payment is confirmed
-• Owners see each online payment and when the money is sent to them
+• Free rent by UPI: tenants pay the owner's UPI ID from their own payment app, the owner confirms
+• Or pay with PayU, confirmed automatically
 • Now also for flats and houses, shops and offices, and societies and groups
 • Simpler home screens for every role, in six languages
 </en-US>

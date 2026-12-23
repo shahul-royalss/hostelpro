@@ -107,7 +107,8 @@ export function PayWithPayu({ choices, checkFirst = false }: { choices: PayChoic
         setPending(reply.state === "waiting" || reply.state === "checking");
         setCanRestart(reply.state === "waiting" && reply.can_restart === true);
         setRestart(false);
-        if (reply.state === "received") router.refresh();
+        // A failed payment is closed now, so the page may offer another way to pay.
+        if (reply.state === "received" || reply.state === "failed") router.refresh();
       } catch {
         setNote("This payment could not be started. Please try again.");
       } finally {

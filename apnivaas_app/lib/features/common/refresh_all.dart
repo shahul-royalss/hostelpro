@@ -99,10 +99,11 @@ void refreshEverything(WidgetRef ref) {
     ..invalidate(managerExpensesProvider)
     ..invalidate(managerRevenuesProvider)
     ..invalidate(managerFinanceProvider)
-    ..invalidate(onlineRentOnProvider)
+    ..invalidate(rentWayProvider)
     ..invalidate(myOnlinePaymentsProvider)
     ..invalidate(ownerRentSetupProvider)
-    ..invalidate(ownerOnlineRentProvider);
+    ..invalidate(ownerOnlineRentProvider)
+    ..invalidate(directRentsProvider);
 
   // The PG's day: complaints, notices, menu, tasks, its public page.
   ref

@@ -13,6 +13,7 @@ import '../../data/models/payments.dart';
 import '../../data/repositories/payments_repository.dart';
 import '../../shared/clay/banners.dart' show InfoNote;
 import '../common/form_parts.dart';
+import '../payments/direct_pay.dart';
 import '../payments/payu_checkout.dart';
 import 'stay_screens.dart' show stayErrorText;
 import 'student_providers.dart' show refreshStudentData;
@@ -98,7 +99,8 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
         false,
       ),
       PayStep.changed => ('Your rent changed to {amount}. Check it, then pay.', false),
-      PayStep.notReady => ('Online rent is not switched on for your property yet. Pay at the desk.', true),
+      // The way to pay is read again after every answer, and it says what to do now.
+      PayStep.notReady => (null, false),
       PayStep.planEnded => ('Online rent is off because your property\'s plan has ended. Pay at the desk.', true),
       PayStep.needPhone => ('Your record has no phone number. Ask the office to add it, then pay.', false),
       PayStep.noStay || PayStep.noRent => ('There is no rent to pay online for this month.', true),
@@ -120,11 +122,19 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    if (ref.watch(onlineRentOnProvider).value == false && _note == null) {
-      return InfoNote(
+    final asked = ref.watch(rentWayProvider);
+    final way = asked.value;
+    if (way?.waitingFor(widget.periodMonth) case final sent?) {
+      return DirectWaiting(key: ValueKey(sent.id), rent: sent);
+    }
+    // The owner's "not received" waits for an answer, however rent is paid now.
+    final missing = way?.missingFor(widget.periodMonth) != null;
+    if (way?.kind == RentWayKind.desk && _note == null) {
+      final desk = InfoNote(
         icon: Icons.storefront_outlined,
         message: context.tr('Online rent is not switched on for your property yet. Pay at the desk.'),
       );
+      return missing ? DirectPay(way: way!, paise: _paise, month: widget.periodMonth, instead: desk) : desk;
     }
     final open = (ref.watch(myOnlinePaymentsProvider).value ?? const <OnlinePayment>[])
         .where((p) => p.month == widget.periodMonth && p.unsettled)
@@ -136,6 +146,8 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
         if (mounted) unawaited(_run(open: false));
       });
     }
+    // A PayU payment that is still open is settled first, whatever the owner chose since.
+    final online = way?.kind == RentWayKind.direct && open == null && !_hold ? null : _online(t, ready: way != null || asked.hasError);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -146,39 +158,49 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
           ),
           const SizedBox(height: Space.xs),
         ],
-        if (!_hold) ...[
-          BusyFilledButton(
-            label: context.tr('Pay {amount} now', {'amount': rupees(widget.amount)}),
-            icon: Icons.lock_rounded,
-            busy: _busy,
-            busyLabel: context.tr('Please wait…'),
-            onPressed: () => _run(open: true),
-          ),
-          const SizedBox(height: Space.xs),
-          Text(
-            context.tr('Pay with any UPI app. Secure payment by PayU.'),
-            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-            textAlign: TextAlign.center,
-          ),
-        ] else
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: Space.xs,
-            children: [
-              TextButton(
-                onPressed: _busy ? null : () => _run(open: false),
-                child: Text(context.tr(_busy ? 'Checking…' : 'Check again')),
-              ),
-              if (_canRestart)
-                TextButton(
-                  onPressed: _busy ? null : _startAgain,
-                  child: Text(context.tr('Money was not taken')),
-                ),
-            ],
-          ),
+        if (online == null || missing)
+          DirectPay(way: way!, paise: _paise, month: widget.periodMonth, instead: online)
+        else
+          online,
       ],
     );
   }
+
+  /// Paying with PayU, or asking what became of a payment. [ready]: it is known how rent is paid.
+  Widget _online(ThemeData t, {required bool ready}) => _hold
+      ? Wrap(
+          alignment: WrapAlignment.center,
+          spacing: Space.xs,
+          children: [
+            TextButton(
+              onPressed: _busy ? null : () => _run(open: false),
+              child: Text(context.tr(_busy ? 'Checking…' : 'Check again')),
+            ),
+            if (_canRestart)
+              TextButton(
+                onPressed: _busy ? null : _startAgain,
+                child: Text(context.tr('Money was not taken')),
+              ),
+          ],
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BusyFilledButton(
+              label: context.tr('Pay {amount} now', {'amount': rupees(widget.amount)}),
+              icon: Icons.lock_rounded,
+              busy: _busy || !ready,
+              busyLabel: context.tr('Please wait…'),
+              onPressed: () => _run(open: true),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              context.tr('Pay with any UPI app. Secure payment by PayU.'),
+              style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        );
 
   Future<void> _startAgain() async {
     final yes = await showDialog<bool>(

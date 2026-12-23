@@ -16,7 +16,7 @@ export default function DeliveryPage() {
       <DocHeader
         title="Shipping and delivery policy"
         summary={`${LEGAL.operatorName} provides ${LEGAL.productName} online through this website and the Android app. The service is entirely digital. There are no physical goods, shipping charges or delivery addresses.`}
-        updated="2026-12-23"
+        updated="2026-12-24"
       />
       <DocBody>
         <Section id="access" title="Getting access">
@@ -49,8 +49,12 @@ export default function DeliveryPage() {
             within seconds. The receipt is then in the app.
           </p>
           <p>
-            The full rent goes on to the property owner: PayU pays it into the owner&rsquo;s own PayU
-            account or, where PayU has approved that arrangement, to {LEGAL.operatorName}, which sends
+            Where the owner takes rent on their own UPI ID instead, the money goes from the tenant&rsquo;s
+            bank to the owner&rsquo;s. The month is marked as paid only when the owner confirms it.
+          </p>
+          <p>
+            Rent paid through PayU goes on in full to the property owner: PayU pays it into the
+            owner&rsquo;s own PayU account or, where PayU has approved that arrangement, to {LEGAL.operatorName}, which sends
             it on to the UPI ID the owner gave. The owner sees each step in the app.
           </p>
           <p>

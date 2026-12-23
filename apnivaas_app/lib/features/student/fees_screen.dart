@@ -6,13 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/i18n/i18n.dart';
 import '../../data/models/models.dart';
-import '../../data/models/payments.dart' show OnlinePayment;
+import '../../data/models/payments.dart' show DirectRent, OnlinePayment, RentWay;
 import '../../data/models/stay.dart' show monthBeforeCheckIn;
 import '../../data/providers.dart';
-import '../../data/repositories/payments_repository.dart' show myOnlinePaymentsProvider;
+import '../../data/repositories/payments_repository.dart' show myOnlinePaymentsProvider, rentWayProvider;
 import '../../shared/clay/clay.dart' show SectionHeader, StatusChip, StatusTone;
 import '../../shared/glass/glass.dart' show FlatSurface;
 import '../../shared/illustrations.dart';
+import '../payments/direct_pay.dart' show DirectPay, DirectWaiting;
 import 'student_providers.dart';
 import 'widgets/common.dart';
 import 'widgets/format.dart' show dayLabel, monthLabel, rupees;
@@ -88,6 +89,7 @@ class _Fees extends ConsumerWidget {
     // thing here, which is that the rent card has no receipt to offer yet. The history section
     // below owns saying what actually happened to that read.
     final thisMonth = _rowFor(history.value, month);
+    final way = ref.watch(rentWayProvider).value;
 
     return RefreshIndicator(
       onRefresh: () {
@@ -110,6 +112,32 @@ class _Fees extends ConsumerWidget {
               refunds: refunds.forMonth(me.id, month),
             ),
           ),
+
+          // Money the owner has not answered for yet, when the card above does not already say so.
+          for (final sent in way?.claims ?? const <DirectRent>[])
+            if (sent.waiting && (sent.month != month || (rent.value?.balance ?? 0) <= 0)) ...[
+              const SizedBox(height: Space.sm),
+              DirectWaiting(key: ValueKey(sent.id), rent: sent),
+            ],
+
+          // Another month the owner did not find. It is not paid here: the ledger that a payment is
+          // checked against is this month's.
+          for (final (:rent, :paise) in _missing(way, history, month)) ...[
+            const SizedBox(height: Space.sm),
+            FlatSurface(
+              key: ValueKey(rent.id),
+              borderRadius: Radii.rSurface,
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(monthLabel(rent.month), style: t.textTheme.titleMedium),
+                  const SizedBox(height: Space.xs),
+                  DirectPay(way: way!, paise: paise, month: rent.month, instead: const SizedBox.shrink()),
+                ],
+              ),
+            ),
+          ],
 
           const SizedBox(height: Space.xl),
           // Every month on record, newest first. Not a promise this screen invented: no
@@ -175,6 +203,19 @@ class _Fees extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// Months other than [current] whose last payment the owner did not find, with what is still owed.
+  /// Nothing until the history has answered: a month the desk settled since must not be shown.
+  static Iterable<({DirectRent rent, int paise})> _missing(
+      RentWay? way, AsyncValue<PagedResult<FeePayment>> history, String current) sync* {
+    if (way == null || (!history.hasValue && !history.hasError)) return;
+    for (final rent in way.claims) {
+      if (rent.month == current || !identical(way.missingFor(rent.month), rent)) continue;
+      final row = _rowFor(history.value, rent.month);
+      final paise = row == null ? rent.paise : (row.balance * 100).round();
+      if (paise > 0) yield (rent: rent, paise: paise);
+    }
   }
 
   /// The resident's own `fee_payments` row for [periodMonth], or null if this device has not
