@@ -100,7 +100,8 @@ export interface NewOrder {
 }
 
 /** Cashfree allows 5 minutes at least. A payment started in time can still arrive after this. */
-export const ORDER_MINUTES = 15;
+/** Cashfree wants at least 15 minutes from the moment it reads the request, so exactly 15 is refused. */
+export const ORDER_MINUTES = 20;
 
 /**
  * Opens an order and returns its session. Cashfree refuses an order_id it has seen, so a repeat never
@@ -118,7 +119,7 @@ export async function createOrder(
   urls: { notify: string; back?: string },
 ): Promise<string> {
   const amount = o.amount_paise / 100;
-  const order = object(await call(a, "POST", "/orders", {
+  const request = {
     order_id: o.txn_id,
     order_amount: amount,
     order_currency: "INR",
@@ -136,6 +137,12 @@ export async function createOrder(
     order_expiry_time: `${new Date(Date.now() + ORDER_MINUTES * 60_000).toISOString().slice(0, 19)}Z`,
     order_note: o.purpose === "rent" ? `Rent ${o.month}` : `Apnivaas plan ${o.plan_id}`,
     ...(o.vendor_id ? { order_splits: [{ vendor_id: o.vendor_id, amount }] } : {}),
+  };
+  const order = object(await call(a, "POST", "/orders", request).catch((e) => {
+    // A payment without our time limit is better than no payment: Cashfree then sets its own.
+    if (!(e instanceof CashfreeRefusal) || !e.code.includes("expiry")) throw e;
+    const { order_expiry_time: _, ...rest } = request;
+    return call(a, "POST", "/orders", rest);
   }));
   const session = text(order.payment_session_id);
   if (!session || toPaise(order.order_amount) !== o.amount_paise) throw new Error("Cashfree gave no usable order.");

@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
         else {
           console.error("[pay-checkout] order refused", e.status, e.code);
           await rpc(db, "online_closed", { p_txn_id: o.txn_id, p_note: `Cashfree did not open the order (${e.code || e.status}).`, p_alert: true });
-          return ok({ state: "not_ready", amount_paise: o.amount_paise, month: o.month, plan_id: o.plan_id });
+          return ok({ state: "failed", note: "Cashfree could not open the payment. Try again in a few minutes.", amount_paise: o.amount_paise, month: o.month, plan_id: o.plan_id });
         }
       }
     }

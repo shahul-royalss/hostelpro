@@ -241,6 +241,16 @@ Deno.test("checkout: in the sandbox only the named people can pay", async () => 
   Deno.env.set("CASHFREE_TEST_USERS", USER);
 });
 
+Deno.test("checkout: when Cashfree refuses the time limit, the order is opened without one", async () => {
+  const r = await checkout(OPEN, {
+    rpc: { online_payer: PAYER, online_open_rent: row({ state: "ready" }) },
+    cf: { "POST orders": (sent: Record<string, unknown>) => sent.order_expiry_time
+      ? Response.json({ code: "order_expiry_time_invalid", message: "no", type: "invalid_request_error" }, { status: 400 })
+      : cf({ payment_session_id: "session_new" }) },
+  });
+  assertEquals([r.data.state, r.data.session, called("POST orders").length], ["ready", "session_new", 2]);
+});
+
 Deno.test("checkout: opens a new order at Cashfree and hands out its session", async () => {
   const r = await checkout(OPEN, { rpc: { online_payer: PAYER, online_open_rent: row({ state: "ready" }) }, cf: newOrder });
   assertEquals(r.data, { state: "ready", txn_id: TXN, amount_paise: 500000, month: "2026-12", plan_id: null, session: "session_new", environment: "sandbox" });
@@ -254,7 +264,7 @@ Deno.test("checkout: opens a new order at Cashfree and hands out its session", a
     order_note: "Rent 2026-12",
   });
   const left = Date.parse(String(order_expiry_time)) - Date.now();
-  assert(left > 13 * 60_000 && left < 16 * 60_000);
+  assert(left > 16 * 60_000 && left < 21 * 60_000, "Cashfree refuses less than 15 minutes");
   assertEquals(called("online_session"), [{ p_txn_id: TXN, p_session: "session_new" }]);
   assertEquals(called("online_open_rent")[0].p_user_id, USER);
   await checkout({ ...OPEN, web: true }, { rpc: { online_payer: PAYER, online_open_rent: row({ state: "ready" }) }, cf: newOrder });
@@ -275,7 +285,7 @@ Deno.test("checkout: asks for an e-mail before an order exists", async () => {
 
 Deno.test("checkout: when Cashfree refuses the order, nothing stays open and the Super Admin is told", async () => {
   const r = await checkout(OPEN, { rpc: { online_payer: PAYER, online_open_rent: row({ state: "ready", vendor_id: "gone" }) }, cf: { "POST orders": no(400, "vendor_invalid", "Vendor of 9876543210") } });
-  assertEquals(r.data.state, "not_ready");
+  assertEquals([r.data.state, r.data.note], ["failed", "Cashfree could not open the payment. Try again in a few minutes."]);
   assertEquals(called("online_closed"), [{ p_txn_id: TXN, p_note: "Cashfree did not open the order (vendor_invalid).", p_alert: true }]);
   assert(!JSON.stringify([r, world.calls]).includes("Vendor of"), "Cashfree's own text is not passed on");
 });
