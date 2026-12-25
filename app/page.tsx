@@ -175,7 +175,7 @@ export default async function RootPage() {
           <h3>Who sets the rent?</h3>
           <p>Your property owner sets your rent and deposit under your rental agreement. These are separate from the owner&rsquo;s {productName} plan. Check the property name, billing month and outstanding amount before paying. Ask the owner to correct any mistake first.</p>
           <h3>How does online payment work?</h3>
-          <p>Where the owner has online rent switched on, the Android app opens PayU checkout. You review the amount and authorise the payment in your UPI app. {productName} asks PayU directly whether the payment succeeded, and never relies on a screenshot. The full rent goes to the property owner, and the app shows each stage until the owner has it.</p>
+          <p>Where the owner has online rent switched on, you can pay in the Android app or on this website through Cashfree Payments. You review the amount and authorise the payment in your UPI app. {productName} asks Cashfree directly whether the payment succeeded, and never relies on a screenshot. The full rent goes to the property owner, and the owner sees each payment in the app.</p>
           <h3>What if I was charged twice?</h3>
           <p>If your bank shows a debit, check the payment status in the app before trying again. Then send us the property name, date, amount and transaction reference so we can trace the payment. Never share a password, OTP or UPI PIN with anybody, including us.</p>
           <Link className={s.inline} href="/legal/refunds">Cancellation and refund policy <ArrowRight size={17} /></Link>

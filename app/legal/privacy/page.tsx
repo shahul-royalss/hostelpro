@@ -291,17 +291,12 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Online payments",
-                "For each payment made through PayU: who paid, for which property and which month or plan, the amount, the method, whether it went through, the references of PayU and the bank, and any refund or dispute. For rent, also when and with which bank reference it reached the Owner. If a resident's record has no email address, the one typed for the payment receipt is saved to it",
+                "For each payment made through Cashfree Payments: who paid, for which property and which month or plan, the amount, the method, whether it went through, the references of Cashfree and the bank, and any refund or dispute. If a resident's record has no email address, the one typed for the payment receipt is saved to it",
                 "The person who paid, and the Owner",
               ],
               [
-                "Rent sent straight to an Owner's UPI ID",
-                "When a tenant says they sent it: who, for which property and month, the amount, the UPI ID that was shown and the name on it, the UPI reference if it was typed, when it was sent, and the Owner's answer with its time and any note",
-                "The tenant who sent it, and the Owner",
-              ],
-              [
                 "Where an Owner's rent is sent",
-                "The UPI ID an Owner gives and the name on it, whether it is a business UPI ID and whether tenants may pay it directly, and, where the Owner has a PayU account of their own, the reference of that account. The PAN and bank details PayU asks for to open one go to PayU and are not stored here",
+                "The reference of the Owner's account at Cashfree, so that rent is paid into it. The PAN, KYC papers and bank details Cashfree asks for to open that account go to Cashfree and are not stored here",
                 "The Owner",
               ],
               [
@@ -354,14 +349,14 @@ export default function PrivacyPolicyPage() {
               decide anything about them.
             </li>
             <li>
-              <strong>No UPI PIN, card number or bank password.</strong> You pay on PayU&rsquo;s own
-              page, or straight to the owner in your own payment app, and approve the payment in your
-              UPI app or with your bank; {APP_NAME} never sees them.
+              <strong>No UPI PIN, card number or bank password.</strong> You approve the payment in
+              your UPI app, with your bank or on Cashfree&rsquo;s own payment page; {APP_NAME} never
+              sees them.
             </li>
             <li>
-              <strong>No list of the apps on your phone.</strong> When you pay the owner&rsquo;s UPI
-              ID, the Android app looks at which payment apps are on the phone, to show them to you.
-              That list stays on the phone.
+              <strong>No list of the apps on your phone.</strong> When you pay in the Android app,
+              Cashfree&rsquo;s software in it looks at which payment apps are on the phone, to show
+              them to you. {APP_NAME} does not store that list or send it to its servers.
             </li>
             <li>
               <strong>No location history, no device contacts, no calendar, no biometric data, no
@@ -560,11 +555,11 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Wardens and Owner of your PG",
-                "Your check-out request, and your rent record. The Owner also sees each online payment and what has been sent on to them, and each rent payment you say you sent to their UPI ID, with the UPI reference if you typed it",
+                "Your check-out request, and your rent record. The Owner also sees each online payment of rent and any refund of it",
               ],
               [
                 "Tenants of a PG",
-                "Their own rent records, online payments and what they sent to the Owner's UPI ID. A tenant who can pay the Owner directly also sees the Owner's UPI ID and the name on it",
+                "Their own rent records and online payments",
               ],
               [
                 "Anyone signed in who is looking for a PG",
@@ -581,7 +576,7 @@ export default function PrivacyPolicyPage() {
           <p>
             Five companies process some part of it, on our instructions and not for their own
             purposes, and two more only if you choose to sign in with them. This is the complete
-            list — there is no analytics vendor, no advertising
+            list — we use no analytics vendor, no advertising
             network, no crash-reporting service, no customer-messaging tool and no AI provider in
             the picture.
           </p>
@@ -604,9 +599,9 @@ export default function PrivacyPolicyPage() {
                 "Encrypted backup archives, retained 90 days",
               ],
               [
-                "PayU",
-                "Taking the payments made online: rent, and an Owner's plan. It tells us whether each payment went through, with its references",
-                "Your name, email address and mobile number, the amount, what it is for and an order reference, and whatever you enter on its page. An Owner with a PayU account of their own deals with PayU for that account under PayU's own terms",
+                "Cashfree Payments India Private Limited",
+                "The only payment provider. It takes the payments made online: rent, and an Owner's plan. It pays rent into the Owner's account and tells us whether each payment went through, with its references",
+                "Your name, mobile number and email address, the amount and an order reference, so that the payment can be made, checked and refunded; the payment details you enter or approve with it; and what its payment page or its software in the app reads while you pay: the kind of phone or browser, its system version and network, the steps of the payment and errors in the payment screen. For an Owner whose rent is paid into their own account: their name, contact, PAN, KYC and bank details, under Cashfree's own terms",
               ],
               [
                 "Google",
@@ -753,8 +748,8 @@ export default function PrivacyPolicyPage() {
                 "Kept for as long as the hostel's workspace exists, and removed with it. The nightly job does not age these: a task names the staff member it was assigned to, and deleting it while that person still works there would erase the hostel's own operating history",
               ],
               [
-                "Fee, expense, revenue, online payment, direct rent, subscription and plan payment records",
-                "Kept indefinitely. This is the one exception, and it is not the hostel's to waive: a business has a statutory duty to keep records of money received, and those duties run for years",
+                "Fee, expense, revenue, online payment, subscription and plan payment records",
+                "Kept indefinitely. This is the one exception, and it is not the hostel's to waive: a business has a statutory duty to keep records of money received, and those duties run for years. Technical records of ways to pay that are no longer offered are deleted; the rent and plan records they led to stay",
               ],
               [
                 "An account permanently deleted",

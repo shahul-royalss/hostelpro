@@ -606,7 +606,7 @@ class _Band extends StatelessWidget {
       SectionHeader(title: label, padding: const EdgeInsets.only(bottom: Space.sm));
 }
 
-/// Payments, saying what is waiting when something is: a payment to look at, rent to pass on.
+/// Payments, saying how many payments need a look.
 class _PaymentsEntry extends ConsumerWidget {
   const _PaymentsEntry();
 
@@ -615,7 +615,6 @@ class _PaymentsEntry extends ConsumerWidget {
     final o = ref.watch(payOverviewProvider).value;
     final waiting = [
       if (o != null && o.attention > 0) '${o.attention} to look at',
-      if (o != null && o.toSendPaise > 0) '${money(o.toSendPaise / 100)} to send to owners',
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),

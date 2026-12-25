@@ -16,13 +16,13 @@ export default function RefundsPage() {
       <DocHeader
         title="Cancellation and refund policy"
         summary={`Your property owner handles rent and deposit refunds. ${LEGAL.operatorName} operates ${LEGAL.productName} and can help you trace an online payment or resolve a subscription issue.`}
-        updated="2026-12-24"
+        updated="2026-12-25"
       />
       <DocBody>
         <Callout title="Debited but still showing unpaid?">
           <p>
-            If you paid through PayU, open your rent in the app or on this website. It asks PayU what
-            happened to the payment and marks the month as paid once PayU confirms it. If the payment did not go through,
+            If you paid online, open your rent in the app or on this website. It asks Cashfree
+            Payments what happened to the payment and marks the month as paid once Cashfree confirms it. If the payment did not go through,
             your bank returns the money. Please do not pay a second time while it is being checked.
           </p>
         </Callout>
@@ -39,22 +39,18 @@ export default function RefundsPage() {
         <Section id="payment-help" title="Duplicate charges and missing payments">
           <p>
             A second payment for a month that is already settled is not kept as rent. It is returned
-            in full through PayU to the account it came from. Once a refund is with the bank, it can
+            in full through Cashfree to the account it came from. Once a refund is with the bank, it can
             take 5 to 7 working days to show in your account.
           </p>
           <p>
-            If you see two debits for the same rent month or a payment you made through PayU is
+            If you see two debits for the same rent month or a payment you made online is
             missing, tell the property and email{" "}
             <a href={`mailto:${LEGAL.legalEmail}`} className="break-words">{LEGAL.legalEmail}</a>.
             Include the property name, rent month, payment date, amount and any transaction
             references. Keep your PIN, passwords and one-time codes private.
           </p>
           <p>
-            Rent sent straight to the owner&rsquo;s UPI ID goes from your bank to theirs. We do not
-            receive, hold or refund it, so ask the owner about it.
-          </p>
-          <p>
-            With PayU, your month shows as paid before the money reaches the owner, and that is
+            Your month shows as paid before the money reaches the owner, and that is
             normal. See{" "}
             <Link href="/legal/delivery#payments">how rent payments are confirmed</Link>.
           </p>

@@ -222,7 +222,7 @@ Free for any number of people, with no expiry and no device IDs. A change reache
 moment the website is deployed, and nobody installs an update.
 
 Be clear with yourself about what it is: the website's own interface, not the Flutter app. It looks
-and behaves like the website, and rent is paid on PayU's page.
+and behaves like the website, and rent is paid on Cashfree's page.
 
 ### Option 2: send an unsigned .ipa, and each person sideloads it
 
@@ -419,8 +419,8 @@ None of this is needed for TestFlight. All of it is needed before submitting to 
   ([`data-safety.md`](data-safety.md)): contact info, user content (photos), identifiers (user ID,
   device ID) and purchases, all linked to the user, none used for tracking. Add the privacy policy
   URL.
-- **Opening a UPI app from PayU's page exists only on Android.** On an iPhone the page opens, but the
-  hand-off to a UPI app is not built. Build and test it before offering rent payments on iOS.
+- **Paying rent has not been tried on an iPhone.** Test Cashfree's library there, with its hand-off to a UPI
+  app, before offering rent payments on iOS.
 - **App Review sign-in:** the same accounts the Play reviewers get, including the owner's two-step
   setup key. Keep the Demo PG email-verification exemption in place until review is approved.
 
@@ -442,7 +442,7 @@ Everything above was concluded from source. These confirm it on a device.
    **Don't Allow** once: the message must name Settings, Apps, Apnivaas, Camera.
 3. As a resident, open a receipt, **Share**, **Save Image**. A Photos permission prompt appears
    and the app stays open.
-4. On a property with online rent switched on, tap **Pay rent**: PayU's page opens inside the app.
+4. On a property with online rent switched on, tap **Pay rent**: the list of payment apps or Cashfree's page opens inside the app.
 5. Tap an email verification link in Mail. Apnivaas opens, and it does not show "That page has
    moved".
 6. On an iPad, share a receipt: the share sheet opens as a popover.

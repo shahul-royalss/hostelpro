@@ -282,7 +282,7 @@ void main() {
       // FilledButton is the app's one "do it now" affordance and rent is what it is spent on.
       expect(find.byType(FilledButton), findsOneWidget);
       // The figure on the button is the BALANCE from the ledger row, never the month's rent.
-      expect(find.text('Pay ₹6,200 now'), findsOneWidget);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
     });
 
     testWidgets('with no contact card, paying still works', (tester) async {
@@ -290,7 +290,7 @@ void main() {
       // hostel. None of those change how a resident pays.
       await show(tester, const RentCard(periodMonth: '2026-08', row: unpaidRow));
 
-      expect(find.text('Pay ₹6,200 now'), findsOneWidget);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
       expect(find.textContaining('Desk:'), findsNothing);
     });
 
@@ -312,7 +312,7 @@ void main() {
       expect(find.text('16 Aug 2026 · UPI'), findsOneWidget);
       // The button asks for the BALANCE, not the month's rent. A part-payer paying ₹6,000
       // again is the mistake this line exists to prevent.
-      expect(find.text('Pay ₹3,000 now'), findsOneWidget);
+      expect(find.text('Pay ₹3,000'), findsOneWidget);
     });
 
     testWidgets('a paid month says so and asks for nothing', (tester) async {

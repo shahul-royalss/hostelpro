@@ -1,6 +1,6 @@
 # Self sign-up, onboarding, join requests, plans — build spec (2026-10-24)
 
-> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> **A record of a finished round.** Since December 2026 every payment goes through Cashfree
 > ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
 
 The owner asked for this on 2026-10-24. It supersedes the Phase B design in `docs/apnivaas-1.3-build-plan.md`

@@ -4,10 +4,10 @@
 with the code that justifies each answer.
 
 Every answer here was read out of the source, not assumed. The files that decide it:
-`db/schema.sql`, `db/migrations/2026-12-23-payu-payments.sql`,
+`db/schema.sql`, `db/migrations/2026-12-25-cashfree-payments.sql`,
 `db/migrations/2026-09-12-notifications-and-rent-due.sql`, `lib/storage.ts`,
-`supabase/functions/_shared/payu.ts`, `supabase/functions/push-send/index.ts`,
-`apnivaas_app/lib/features/payments/payu_checkout.dart`,
+`supabase/functions/_shared/cashfree.ts`, `supabase/functions/push-send/index.ts`,
+`apnivaas_app/lib/features/payments/cashfree_checkout.dart`,
 `apnivaas_app/lib/core/notify/push_service.dart`,
 `apnivaas_app/android/app/src/main/AndroidManifest.xml` and `package.json`.
 
@@ -21,7 +21,7 @@ sheet is the one to copy into Console. Treat the disagreement as a defect in the
 > violation: understating collection is a misrepresentation, and overstating it invites a review
 > question you cannot answer from the schema. Read §1 before ticking anything.
 
-**Last derived from the code:** 24 December 2026, when tenants could also pay the owner's UPI ID (§3.12). Derive it again whenever the schema, `lib/storage.ts`, the push path, the payment page or the
+**Last derived from the code:** 25 December 2026, when Cashfree became the only payment provider (§3.11). Derive it again whenever the schema, `lib/storage.ts`, the push path, the payment page or the
 production dependency list changes.
 
 ---
@@ -33,10 +33,10 @@ anything a user types or uploads is collected. There is no on-device-only data t
 
 **"Shared"** = transferred to a **third party** who uses it for their own purposes. Play explicitly
 **excludes transfers to a service provider** processing on your behalf, on your instructions.
-Supabase, Vercel, **PayU and Google** are service providers — Google because Firebase Cloud
+Supabase, Vercel, **Cashfree and Google** are service providers — Google because Firebase Cloud
 Messaging receives the device token and the notification text in order to deliver a notification
 Apnivaas asked it to deliver. The answer to "Is this data shared?" is **No** on every row — see §4
-for PayU, which is the one a reviewer may probe, and §3.5 for Google's.
+for Cashfree, which is the one a reviewer may probe, and §3.5 for Google's.
 
 **"Processed ephemerally"** = held in memory for the request and never written down. **Nothing here
 is ephemeral** — this is a record-keeping product; persistence is the point. Answer **No**
@@ -46,7 +46,7 @@ everywhere, including for `audit_log.ip`. Nulling IP at 90 days is retention, no
 device, "irrespective of whether data is transmitted to you or a third-party server" (Play Console
 Help, *Provide information for Google Play's Data safety section*,
 support.google.com/googleplay/android-developer/answer/10787469). The recipient does not matter;
-what matters is that the app sent it. That is why §3.2 looks at PayU's page instead of stopping at
+what matters is that the app sent it. That is why §3.2 and §3.4 look at Cashfree's library instead of stopping at
 "it is not our form": the app opens that page inside its own screen.
 
 ---
@@ -62,39 +62,39 @@ build artifacts by a check that also requires `INTERNET` as a positive control
 `com.srnivora.app` listing. The upload is now versionCode 6 of `com.nivorasr.app`, and the check has
 to be run on it.
 
-PayU needs no library. The app opens PayU's own payment page inside its payment screen
-(`apnivaas_app/lib/features/payments/payu_checkout.dart`), and the website sends the browser to that
-page. What a payer types there is declared below under **User payment info**.
+Cashfree brings a library: `flutter_cashfree_pg_sdk` and, under it, `com.cashfree.pg:api` with its `core`,
+`ui`, `network` and `analytics` parts. What a payer enters is declared below under **User payment info**, and
+what the library reports by itself is in §3.4.
 
 | Play data type | Collected | Shared | Ephemeral | Required / optional | Purpose | Where it lives in the code |
 |---|---|---|---|---|---|---|
-| **Personal info › Name** | **Yes** | No | No | **Required** | App functionality, Account management | `students.full_name` (NOT NULL), `users.full_name` (NOT NULL), `students.guardian_name`, `visitors.visitor_name` (NOT NULL). Also sent to PayU with an online payment — §3.3. Also received from Google at Continue with Google — §3.6. From 1.3.0: `users.emergency_contact_name`, `demo_requests.name`, and the name Facebook or Truecaller shares at sign-up — §3.7 |
-| **Personal info › Email address** | **Yes** | No | No | Optional | App functionality, Account management | `users.email`, `students.email` (both nullable). Staff sign in by email; **students sign in by phone**, mapped to a synthetic email in Supabase Auth. Also sent to PayU with an online payment — §3.3. Also received from Google at Continue with Google — §3.6 |
-| **Personal info › Phone number** | **Yes** | No | No | **Required** | App functionality, Account management | `students.phone` (NOT NULL — it is the student's login identifier), `students.guardian_phone`, `users.phone`, `visitors.visitor_phone`. Also sent to PayU with an online payment — §3.3. From 1.3.0: `users.emergency_contact_phone`, `demo_requests.phone`, and the verified phone Truecaller shares — §3.7 |
+| **Personal info › Name** | **Yes** | No | No | **Required** | App functionality, Account management | `students.full_name` (NOT NULL), `users.full_name` (NOT NULL), `students.guardian_name`, `visitors.visitor_name` (NOT NULL). Also sent to Cashfree with an online payment — §3.3. Also received from Google at Continue with Google — §3.6. From 1.3.0: `users.emergency_contact_name`, `demo_requests.name`, and the name Facebook or Truecaller shares at sign-up — §3.7 |
+| **Personal info › Email address** | **Yes** | No | No | Optional | App functionality, Account management | `users.email`, `students.email` (both nullable). Staff sign in by email; **students sign in by phone**, mapped to a synthetic email in Supabase Auth. Also sent to Cashfree with an online payment — §3.3. Also received from Google at Continue with Google — §3.6 |
+| **Personal info › Phone number** | **Yes** | No | No | **Required** | App functionality, Account management | `students.phone` (NOT NULL — it is the student's login identifier), `students.guardian_phone`, `users.phone`, `visitors.visitor_phone`. Also sent to Cashfree with an online payment — §3.3. From 1.3.0: `users.emergency_contact_phone`, `demo_requests.phone`, and the verified phone Truecaller shares — §3.7 |
 | **Personal info › Address** | **Yes** | No | No | Optional | App functionality | `students.permanent_address` (nullable), `hostels.address`, and from 1.3.0 `hostels.locality` / `city` / `pincode` (the PG's, typed by a self-signed-up owner) |
-| **Personal info › User IDs** | **Yes** | No | No | **Required** | App functionality, Account management, Fraud prevention & security | Supabase Auth `uid`, `users.id`, `students.id`, `hostel_id`, role. Plus the payment references of PayU and the bank (`payu_payments.payu_id`, `bank_ref`) — §3.1. Plus the Google account ID (`auth.identities.provider_id`) for anyone who uses Continue with Google — §3.6. From 1.3.0: `external_identities.subject` (Facebook or Truecaller ID) — §3.7 |
+| **Personal info › User IDs** | **Yes** | No | No | **Required** | App functionality, Account management, Fraud prevention & security | Supabase Auth `uid`, `users.id`, `students.id`, `hostel_id`, role. Plus the payment references of Cashfree and the bank (`online_payments.cf_payment_id`, `bank_ref`) — §3.1. Plus the Google account ID (`auth.identities.provider_id`) for anyone who uses Continue with Google — §3.6. From 1.3.0: `external_identities.subject` (Facebook or Truecaller ID) — §3.7 |
 | **Personal info › Other info** | **Yes** | No | No | Optional | App functionality, Fraud prevention, security and compliance | `students.id_proof_type` — the *kind* of government ID a resident holds. See §6. From 1.3.0: `users.gender`, `users.date_of_birth` (Play lists both under Other info) and `user_documents.kind` — §3.7 |
 | Personal info › Race and ethnicity | No | — | — | — | — | No such column exists |
 | Personal info › Political or religious beliefs | No | — | — | — | — | No such column exists |
 | Personal info › Sexual orientation | No | — | — | — | — | No such column exists |
-| **Financial info › Purchase history** | **Yes** | No | No | **Required** | App functionality, **Fraud prevention, security and compliance** | `fee_payments` (`amount_due`, `amount_paid`, `status`, `paid_on`, `mode`, `notes`), `students.monthly_fee`, and **all of `public.payu_payments`** (rent and an owner’s plan: amount, method, references, status, refunds) — see §3.1. Fraud prevention is a genuine second purpose here: every payment is checked with PayU’s server, and one payment can be posted only once |
-| **Financial info › User payment info** | **Yes** | No | No | Optional | App functionality, **Fraud prevention, security and compliance** | The payer types a UPI ID, a card or netbanking details on PayU's page, which the app shows inside its own payment screen. None of it reaches Apnivaas's servers. The **owner's** UPI ID and payee name are stored (`hostel_upi_settings`) so that rent can be sent to them — §3.8. Optional, because rent can always be paid in cash. See §3.2 |
+| **Financial info › Purchase history** | **Yes** | No | No | **Required** | App functionality, **Fraud prevention, security and compliance** | `fee_payments` (`amount_due`, `amount_paid`, `status`, `paid_on`, `mode`, `notes`), `students.monthly_fee`, and **all of `public.online_payments`** (rent and an owner’s plan: amount, method, references, status, refunds) — see §3.1. Fraud prevention is a genuine second purpose here: every payment is checked with Cashfree’s server, and one payment can be posted only once |
+| **Financial info › User payment info** | **Yes** | No | No | Optional | App functionality, **Fraud prevention, security and compliance** | The payer picks a payment app, or enters a UPI ID on Cashfree's page, which its library shows inside the app. None of it reaches Apnivaas's servers. Optional, because rent can always be paid in cash. See §3.2 |
 | Financial info › Credit score | No | — | — | — | — | No such column exists |
 | Financial info › Other financial info | No | — | — | — | — | Play defines this as salary, debts and similar. An outstanding rent balance is a transaction record and is disclosed under Purchase history |
 | **Photos and videos › Photos** | **Yes** | No | No | Optional | App functionality | `students.photo_url`, `students.id_proof_url` — in the Android app a warden adds a new resident's photo and ID proof at registration, from the camera or the photo picker (`apnivaas_app/lib/features/warden/actions/register_student_sheet.dart:116-117`, `:324-339`). `fee_payments`/`expenses` receipts. `complaints.photo_url` is not written by the Android app: the resident app has no complaint photo field (`apnivaas_app/lib/features/student/raise_complaint_sheet.dart:28-30`). Buckets `student-docs`, `complaint-photos`, `receipts` — all **private**. From 1.3.0: profile photos in the private `avatars` bucket (every role, `users.avatar_path`) and identity documents in the private `identity-documents` bucket (`user_documents`), uploaded by the person themselves — §3.7 |
 | Photos and videos › Videos | No | — | — | — | — | `lib/storage.ts` `ALLOWED` permits only `image/jpeg`, `image/png`, `image/webp`, `application/pdf`. No video type is accepted |
 | **Files and docs** | **Yes** | No | No | Optional | App functionality, Fraud prevention, security and compliance | Same buckets: `application/pdf` is accepted for `student-docs` and `receipts`, so an ID proof or a receipt uploaded as a PDF is a document, not a photo. See §6. From 1.3.0 also `identity-documents` (accepts PDF) — §3.7. (The 1.3.0 app can only pick images there; the bucket and the policy allow PDF.) |
-| **App activity › App interactions** | **Yes** | No | No | **Required** | Fraud prevention, security and compliance | `audit_log` (`action`, `target_type`, `target_id`, `actor_user_id`, `at`) and `security_alerts` |
+| **App activity › App interactions** | **Yes** | No | No | **Required** | App functionality; fraud prevention, security and compliance | `audit_log` (`action`, `target_type`, `target_id`, `actor_user_id`, `at`) and `security_alerts`. While somebody pays, Cashfree's library also reports the steps of the payment screen — §3.4 |
 | **App activity › Other user-generated content** | **Yes** | No | No | Optional | App functionality | `complaints.title`/`description`/`resolution_note`, `complaint_events.note`, `leaves.decision_note` (a warden's approve or reject note, written from the Android warden app — `apnivaas_app/lib/features/warden/data/warden_repository.dart:484-491`), `announcements.body`, `tasks.description`, `fee_payments.notes`, `expenses.note`, `visitors.relation`. `leaves.reason` is not typed in the Android app, which has no resident leave feature; its only `leaves` access is the warden's list and decision (`warden_repository.dart:452-499`) |
 | App activity › In-app search history | No | — | — | — | — | Not recorded |
-| App activity › Installed apps | No | — | — | — | — | The manifest's `<queries>` lets the app show the payment apps on the phone and open the one a payer picks; that list never leaves the phone. The app never reads or sends a list of installed apps, and there is no `QUERY_ALL_PACKAGES`. Versions up to 1.5 answered Yes: see §3.11 before changing it |
-| **Device or other IDs** | **Yes** | No | No | **Required** | App functionality; fraud prevention, security and compliance | `audit_log.ip`, `audit_log.user_agent`, `security_alerts.ip`, plus Vercel access logs. **`public.push_devices.token` — the FCM registration token — since 2026-09-12; §3.5.** While a payment is open, PayU's page sees what any website sees of the device and connection — §3.4 |
+| **App activity › Installed apps** | **Yes** | No | No | Optional | App functionality | Cashfree's library looks at which payment apps are on the phone, to show them. Apnivaas neither stores nor sends that list. Whether the library's own reports to Cashfree ever name those apps could not be ruled out from its code, so answer Yes. Only payment apps are visible to it: there is no `QUERY_ALL_PACKAGES` — §3.4 |
+| **Device or other IDs** | **Yes** | No | No | **Required** | App functionality; fraud prevention, security and compliance | `audit_log.ip`, `audit_log.user_agent`, `security_alerts.ip`, plus Vercel access logs. **`public.push_devices.token` — the FCM registration token — since 2026-09-12; §3.5.** While a payment is open, Cashfree's library and page see the kind of device and the connection — §3.4 |
 | **Location › Approximate location** | **Yes** (from 1.3.0) | No | **Yes** for the tenant's search; No for the owner's PG pin | Optional | App functionality | `ACCESS_COARSE_LOCATION` stays declared because Android 12+ lets the person grant approximate only. Same two uses as the precise row below. IP is **never** used for geolocation — §3.7, §3.8 |
 | **Location › Precise location** | **Yes** (from legal version 2026-10-26) | No | **Yes** for the tenant's search; No for the owner's PG pin | Optional | App functionality | `ACCESS_FINE_LOCATION`, one foreground fix at `LocationAccuracy.high` (`apnivaas_app/lib/data/device/signup_device.dart`), no stream, no background location. A tenant's "PGs near you" sends it to `st_nearby_hostels`, which measures distances and stores nothing (ephemeral). The owner's PG pin is saved as `hostels.latitude` / `longitude` (`ow_update_pg_profile`) and never shown to others (they see a distance) — §3.8 |
 | Messages (email / SMS / in-app) | **No** | — | — | — | — | Work-item text, declared under Other user-generated content. Reasoning in the submission pack §2.6 |
 | Health and fitness | **No** | — | — | — | — | No health feature and no health column. Reasoning in the submission pack §2.7 |
-| **App info and performance › Crash logs** | **No** | — | — | — | — | No crash reporter of any kind. Android Vitals is collected by Google Play itself, not by the developer, and does not need declaring |
-| App info and performance › Diagnostics | No | — | — | — | — | No telemetry SDK of Apnivaas's. |
+| **App info and performance › Crash logs** | **Yes** | No | No | Optional | App functionality | Apnivaas has no crash reporter. Cashfree's library sends Cashfree the errors of its own code (`cf_analytics.crash`, sent to `payments.cashfree.com/…/exceptions/…`) — §3.4. Android Vitals is collected by Google Play itself and does not need declaring |
+| **App info and performance › Diagnostics** | **Yes** | No | No | Optional | App functionality | Cashfree's library sends the phone's model, maker, Android version, screen size, language, network type and whether the phone is rooted, with the steps of the payment — §3.4 |
 | Audio files | No | — | — | — | — | No audio MIME type accepted |
 | Calendar | No | — | — | — | — | No calendar access |
 | Contacts | No | — | — | — | — | No `READ_CONTACTS`; guardian and visitor phone numbers are typed in by staff, not read from the device address book |
@@ -104,38 +104,43 @@ page. What a payer types there is declared below under **User payment info**.
 
 ## 3. Payments — the section to get exactly right
 
-Rent and plans are paid with PayU ([`payments.md`](./payments.md)). In the app, PayU's own page opens
-inside the payment screen. On the website, the browser goes to PayU's page and comes back.
+Rent and plans are paid with Cashfree ([`payments.md`](./payments.md)). In the app, Cashfree's library opens the
+payment app the tenant picks, or Cashfree's own page. On the website, the browser goes to Cashfree's page and
+comes back. Plans are paid on the website only.
 
-### 3.1 What `public.payu_payments` and `public.payu_payouts` store
+### 3.1 What `public.online_payments` stores
 
-One row for each payment: a link to who paid, the property, the month or the plan, the amount, PayU's
-payment number, the bank's reference, the method, when it was opened, paid, posted and settled, and any
-refund or dispute with the reason typed for it. `payu_payouts` has one row for each transfer that sends
-rent on to an owner: the property, the amount, the date and the bank reference.
+One row for each payment: a link to who paid, the property, the month or the plan, the amount, Cashfree's
+payment number and session, the bank's reference, the method, when it was opened, paid and posted, the state
+of the split to the owner, and any refund or dispute with the reason typed for it.
 
 **Never stored:** a card number, an expiry date, a CVV, a UPI PIN, the payer's UPI ID or bank account, or a
-netbanking login. The server reads only the fields above from PayU's answer and drops the rest.
+netbanking login. The server reads only the fields above from Cashfree's answer and drops the rest.
 
 ### 3.2 "User payment info" — answer Yes, and know why
 
-Play asks about what leaves the phone from inside the app, whoever receives it. The payer types a UPI ID,
-a card or netbanking details on PayU's page, and that page is open inside the app. So the answer is
-**collected: Yes; shared: No; optional**. That Apnivaas never sees those details is true, and is what the
-privacy policy says, but it is not what this row asks. The UPI ID an owner saves is stored, which
-is a second reason for Yes.
+Play asks about what leaves the phone from inside the app, whoever receives it. The payer picks a payment app or
+enters a UPI ID, and Cashfree's library does that inside the app. So the answer is **collected: Yes; shared: No;
+optional**. That Apnivaas never sees those details is true, and is what the privacy policy says, but it is
+not what this row asks.
 
-### 3.3 What Apnivaas sends to PayU
+### 3.3 What Apnivaas sends to Cashfree
 
-The payer's name, email address and mobile number, the amount, what it is for ("Rent 2026-12" or the
-plan), our payment number and the property's internal number. A payer without an email address on
-record types one first. Nothing is sent until the payer presses Pay.
+The payer's name, email address and mobile number, the amount, our order number and an internal customer
+number that is not a phone or an email address. A payer without an email address on record types one first.
+Nothing is sent until the payer presses Pay.
 
-### 3.4 What PayU's page does
+### 3.4 What Cashfree's library does in the app
 
-It runs from PayU's servers and sees what any website sees: the connection and the kind of device. For
-rent it offers UPI only. When the payer picks a UPI app there, Apnivaas opens that app. It does not
-look up which apps are installed and sends PayU nothing about them.
+Read on 24 December 2026 from the published files of `com.cashfree.pg` (`api` 2.6.1, `analytics` 1.0.19). It has
+an analytics part and an error reporter of its own. They send Cashfree (`receiver.cashfree.com`,
+`payments.cashfree.com`): the payment session, the steps of the payment, errors of the library's own code, and
+the phone's model, maker, Android version, screen size, language, network type and whether it is rooted. No
+advertising ID and no location was found. It also reads which payment apps are on the phone.
+
+That is why **Crash logs**, **Diagnostics** and **Installed apps** are Yes, although nothing of it reaches Apnivaas.
+Cashfree publishes no list of its own for this form. Ask its support for one, and compare it before you submit.
+
 ### 3.5 Notifications — the FCM registration token
 
 Apnivaas sends push notifications: rent is due, the owner posted a notice, a payment arrived, a task
@@ -150,7 +155,7 @@ it. **Where it goes:** Google mints it on the device, `push_devices` holds it, a
 `https://fcm.googleapis.com/v1/projects/<id>/messages:send`, carrying the `title` and `body` of the
 notification being delivered. That Edge Function is the only thing in the codebase that reads
 `push_devices.token`, so Google is the only recipient — a **service provider** on §4's test, the
-same as Supabase and PayU, which is why `/legal/privacy` names it as a sub-processor for
+same as Supabase and Cashfree, which is why `/legal/privacy` names it as a sub-processor for
 notifications rather than putting this row in the Shared column. Note the second consequence:
 notification text leaves the platform with the token and lands in the device tray, where it is
 readable on a lock screen. Google's own disclosure guidance for FCM says the same
@@ -231,7 +236,7 @@ Privacy policy and terms describe all of it from version 2026-10-25.
   ones are deleted 180 days after the decision; demo requests 180 days after the slot; uploads that no
   row points at are erased after 1 day; photos and documents go with the account (erasure triggers);
   plan payments are kept like every other money record.
-- **Shared:** still No for every row. PayU processes plan payments as a service provider (§4);
+- **Shared:** still No for every row. Cashfree processes plan payments as a service provider (§4);
   Meta and Truecaller confirm identity at sign-in only when enabled, which Play treats as the user's own
   sign-in choice, not sharing.
 - **Permissions:** the five of ours were INTERNET, ACCESS_NETWORK_STATE, CAMERA,
@@ -314,39 +319,29 @@ Built per `docs/round6-api.md`; migration `db/migrations/2026-11-01-round6.sql`;
 - **Play in-app update check (`com.google.android.play:app-update`).** Asks Google Play whether a newer
   version exists. Sends nothing of ours; adds no permission.
 
-### 3.11 PayU (from legal version 2026-12-23, app 1.9.0)
+### 3.11 Cashfree (from legal version 2026-12-25, app 1.11.0)
 
 - **Purchase history** and **User payment info** stay Yes, with the evidence in §3.1 and §3.2.
-- **Installed apps** becomes No, and **App interactions** keeps only its security purpose, because the
-  payment library that needed them is gone. The form has to cover every version that is still active on
-  any Play track, so change these two only when no version before 1.9.0 is active any more.
-- **Permissions: twelve.** `scripts/release.sh` prints the build's list, and `test/legal_consent_test.dart`
-  checks ours against both policies.
+- **Installed apps**, **Crash logs** and **Diagnostics** become Yes, and **App interactions** gains App functionality,
+  because of Cashfree's library (§3.4). Apnivaas itself still has no analytics and no crash reporter.
+- **Permissions: twelve.** Cashfree's library also asks for `NFC`, to read bank cards, which Apnivaas does not use.
+  It must be removed in the manifest (`tools:node="remove"`), or the count is thirteen and both privacy
+  policies are wrong. `scripts/release.sh` prints the build's list, and `test/legal_consent_test.dart` checks
+  ours against both policies.
 
-### 3.12 Rent straight to the owner's UPI ID (from legal version 2026-12-24)
+## 4. Cashfree: service provider, not third party
 
-Nothing new to tick.
-
-- **What is stored** (`public.direct_rents`): who sent it, the property, the month, the amount, the UPI ID and
-  name that were shown, the 12-digit UPI reference if the tenant typed it, the times, and the owner's answer.
-  This is **Purchase history**, already Yes. The owner's UPI ID is already under **User payment info**.
-- **Who sees it**: the tenant and the owner. A tenant who can pay this way sees the owner's UPI ID and name.
-- **Installed apps stays No.** The app asks Android which payment apps are on the phone, to show them. That
-  list is not saved and never leaves the phone, so it is not "collected".
-- The payment itself happens in the tenant's own payment app. No permission was added; the count stays twelve.
-## 4. PayU: service provider, not third party
-
-PayU takes a payment that Apnivaas opened, for an amount Apnivaas set, under ShaReshi Tech's merchant
+Cashfree takes a payment that Apnivaas opened, for an amount Apnivaas set, under ShaReshi Tech's merchant
 agreement, and reports the result. Play leaves a transfer to a service provider that works on your behalf
-out of "shared". PayU also keeps records the law asks of it. That is a duty, not a use of the data for
+out of "shared". Cashfree also keeps records the law asks of it. That is a duty, not a use of the data for
 its own business, so the answer stays **No**.
 
 ### 4.1 Where the rent goes
 
-A Super Admin sets one route for each property: straight to the owner's own PayU account; through ShaReshi
-Tech, which sends the full rent on, and only with PayU's written approval; or, for a property of
-the account holder, to that account. Without a route a property cannot take rent online. See
-[`payments.md`](./payments.md).
+A Super Admin sets one route for each property: the owner's own account, to which Cashfree Easy Split pays the full
+rent, or, for a property of the holder of the Cashfree account, that account. Without a route a property
+cannot take rent online. See [`payments.md`](./payments.md).
+
 ## 5. Payments and the Play Payments policy
 
 **Rent is paid outside Google Play Billing** because it buys a real place to live or work for a month.
@@ -355,12 +350,12 @@ for another payment method. Paying rent unlocks nothing in the app. It changes o
 
 **An owner's plan is a digital service**, so the app does not sell it. The app shows the current plan and
 nothing to pay with; plans are paid on the website. A "renew" button in the app that charged
-through PayU would break the Payments policy on the day it shipped.
+through Cashfree would break the Payments policy on the day it shipped.
 
 | Console question | Answer | Reason |
 |---|---|---|
 | **In-app purchases** | **No** | That label is about Google Play Billing products, and there are none |
-| **Financial features** | Say what the app does: residents pay rent for a real place through PayU or straight to the owner's UPI ID. No loans, credit, banking, insurance, investments or crypto | If any property uses the route through ShaReshi Tech, rent is received and passed on to an owner. Then do not choose "My app doesn't provide any financial features": pick the payment option and keep PayU's approval ready |
+| **Financial features** | Say what the app does: residents pay rent for a real place through Cashfree. No loans, credit, banking, insurance, investments or crypto | The rent goes to the property owner's own account. Apnivaas does not hold it |
 | **Content rating › "Can users purchase digital goods?"** | **No** | Rent is a real-world service. If the questionnaire asks about real-world purchases separately, answer that one Yes |
 ## 6. Government ID — no box exists, declare it anyway
 
@@ -386,7 +381,7 @@ Then say it in plain words in the privacy policy: *this app stores identity docu
 
 | Question | Answer | Evidence |
 |---|---|---|
-| Is all user data encrypted in transit? | **Yes** | TLS to Vercel and to Supabase throughout; HSTS and a nonce-based CSP in `middleware.ts`; the manifest sets no `usesCleartextTraffic`. PayU's page and its reports to us use HTTPS only |
+| Is all user data encrypted in transit? | **Yes** | TLS to Vercel and to Supabase throughout; HSTS and a nonce-based CSP in `middleware.ts`; the manifest sets no `usesCleartextTraffic`. Cashfree's page, its library and its reports to us use HTTPS only |
 | Do you provide a way for users to request that their data be deleted? | **Yes** | `/legal/account-deletion` is live (HTTP 200 signed out, verified), backed by the erasure runbook in [`data-retention-and-privacy.md`](./data-retention-and-privacy.md) §6.3. Inside the app, **Delete my account and data** files a deletion request: residents open it from the Profile tab (`apnivaas_app/lib/features/student/profile_screen.dart:160`), staff by tapping their picture at the top left (`apnivaas_app/lib/features/shell/staff_profile_sheet.dart:139`), and a second request inside 30 days returns the first instead of filing another (`apnivaas_app/lib/features/legal/account_deletion.dart:34-37`). See §7.1 for what deletion does to payment records |
 | Has your app been independently reviewed against a global security standard? | **No** | `SECURITY.md` is a thorough internal review. It is not a third-party audit, and claiming otherwise in Console is a misrepresentation |
 | Committed to follow the Play Families Policy? | **No** | Not a children's app — submission pack §4 |
@@ -395,11 +390,11 @@ Then say it in plain words in the privacy policy: *this app stores identity docu
 
 A payment record stays, because the money has to be traceable for tax, refunds and disputes. It holds no
 name, email address or phone number, and its link to the person goes when that person's record is erased.
-The rent book keeps the month as it was paid. PayU and the banks keep records of their own that Apnivaas
+The rent book keeps the month as it was paid. Cashfree and the banks keep records of their own that Apnivaas
 cannot delete, and the deletion page says so.
 ## 8. Checks before you submit
 
-1. `https://apnivaas.vercel.app/legal/privacy` opens signed out, is dated 24 December 2026, names PayU and
+1. `https://apnivaas.vercel.app/legal/privacy` opens signed out, is dated 25 December 2026, names Cashfree and
    lists twelve permissions.
 2. `test/legal_consent_test.dart` passes: the copy in the app has the same version and permissions.
 3. `https://apnivaas.vercel.app/legal/account-deletion` opens signed out.

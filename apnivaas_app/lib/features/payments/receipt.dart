@@ -16,7 +16,7 @@
 ///
 /// ═══ ONE LEDGER FOR BOTH WAYS TO PAY ═══
 /// Rent paid online reaches the same `fee_payments` row as cash at the desk, and only after the
-/// server has read the capture back from PayU. So one factory serves both, and nothing the phone
+/// server has read the capture back from Cashfree. So one factory serves both, and nothing the phone
 /// was told by a checkout page can print a receipt.
 ///
 /// ═══ AND NO ARITHMETIC ═══

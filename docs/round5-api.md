@@ -1,6 +1,6 @@
 # Round 5 contract addendum (2026-10-31)
 
-> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> **A record of a finished round.** Since December 2026 every payment goes through Cashfree
 > ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
 
 Builds on docs/self-signup-api.md, docs/round3-api.md and docs/round4-api.md. Migration:

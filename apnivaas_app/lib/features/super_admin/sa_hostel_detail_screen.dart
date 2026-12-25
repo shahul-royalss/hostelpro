@@ -119,7 +119,7 @@ class _Detail extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Current PayU collections and earlier payment records.
+        // Current Cashfree collections and earlier payment records.
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton.icon(

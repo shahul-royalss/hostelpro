@@ -3,14 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/theme/theme.dart';
 import 'package:mobile/data/models/tenant_admin.dart';
-import 'package:mobile/data/models/upi.dart';
 import 'package:mobile/data/repositories/signup_repository.dart';
 import 'package:mobile/data/repositories/tenant_admin_repository.dart';
 import 'package:mobile/features/warden/actions/rent_sheet.dart';
 import 'package:mobile/features/warden/home/rent_needed.dart';
 import 'package:mobile/features/warden/students/edit_tenant_sheet.dart';
 
-/// Round 4 app side: rent (R4.1), tenant details (R4.2) and UPI intents (R4.3).
+/// Round 4 app side: rent (R4.1) and tenant details (R4.2).
 
 class _FakeTenantAdmin implements TenantAdminApi {
   List<RentlessResident> rentless = const [];
@@ -74,19 +73,6 @@ TenantProfile _profile({bool hasAccount = true}) => TenantProfile(
     );
 
 void main() {
-  group('Bank credit validation', () {
-    test('VPA validation', () {
-      expect(isValidVpa('name@okhdfcbank'), isTrue);
-      expect(isValidVpa('98765.43210@ybl'), isTrue);
-      expect(isValidVpa('a@b'), isFalse);
-      expect(isValidVpa('name@ok1bank'), isFalse);
-      expect(isValidVpa('name'), isFalse);
-      expect(isValidVpa('na me@paytm'), isTrue, reason: 'spaces are removed first');
-      expect(isValidVpa('name@paytm?x=1'), isFalse);
-    });
-
-  });
-
   group('R4.1 rent', () {
     test('rent and due day bounds', () {
       expect(parseRent('6,500'), 6500);

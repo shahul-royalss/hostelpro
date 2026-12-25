@@ -61,8 +61,8 @@ The policy has to name what the Data safety form declares:
 - names, phone numbers, addresses, ID-proof images, photographs and payment records of residents;
   that they are stored in Supabase (Postgres + private object storage) and served from Vercel; that
   hostel staff of the same tenant can see them; and retention
-- **PayU**: its payment page opens inside the app. Card, UPI and netbanking details are typed there and go
-  to PayU, never to Apnivaas
+- **Cashfree Payments India Private Limited**: its library opens the tenant's payment app or its own page inside
+  the app. Payment details go to Cashfree, never to Apnivaas
 - **Google**, through Firebase Cloud Messaging, which delivers push: it receives the device's
   registration token and each notification's title and body (`:444-447`)
 - the twelve Android permissions (`:259-269`)
@@ -87,7 +87,7 @@ other IDs, Installed apps or App interactions. Answer the form from
   token in `public.push_devices.token`.
 - **§3.2** explains why **Financial info › User payment info** is Yes: collected, not shared,
   optional, with App functionality and Fraud prevention, security and compliance as purposes.
-- **§3.11** says which rows changed with PayU, and when to change them.
+- **§3.11** says which rows changed with Cashfree's library.
 - **§3.5** covers the FCM registration token.
 
 The 2026-09-13 privacy text is live; submit the answers that rely on it together with

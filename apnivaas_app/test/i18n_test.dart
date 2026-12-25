@@ -57,19 +57,6 @@ Widget _app(Widget home, {Locale locale = const Locale('en'), List<Object> overr
     );
 
 void main() {
-  test('a fee and a payment are not the same word', () {
-    const words = {'hi': 'भुगतान', 'te': 'చెల్లింపు', 'ta': 'கட்டண', 'ml': 'പേയ്‌മെന്റ', 'kn': 'ಪಾವತಿ'};
-    for (final MapEntry(key: language, value: payment) in words.entries) {
-      final strings = _tables[language]!;
-      expect(strings['Free. You confirm each payment.'], contains(payment), reason: language);
-      for (final noFee in ['Straight to the owner. No fee.', '{month}. Straight to the owner. No fee.']) {
-        expect(strings[noFee], isNot(contains(payment)), reason: language);
-      }
-      final both = strings['Tenants pay to your UPI ID. You confirm each payment. No fee.']!;
-      expect(both.split(RegExp('[.।] ')).last, isNot(contains(payment)), reason: language);
-    }
-  });
-
   group('the tables', () {
     test('every language carries exactly the same keys', () {
       final keys = hindiStrings.keys.toSet();
@@ -111,7 +98,7 @@ void main() {
 
     test('a sentence with a figure, and a month inside it', () {
       expect(translate('Collected in August', 'hi'), 'अगस्त में वसूला गया');
-      expect(translate('Pay ₹6,200 now', 'ta'), 'இப்போது ₹6,200 செலுத்து');
+      expect(translate('Pay ₹6,200', 'ta'), '₹6,200 செலுத்து');
       expect(translate('2 sharing · 1 free', 'kn'), '2 ಶೇರಿಂಗ್ · 1 ಖಾಲಿ');
     });
 

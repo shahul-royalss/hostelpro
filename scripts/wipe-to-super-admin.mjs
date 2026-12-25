@@ -23,7 +23,7 @@
  *   1. null out users.hostel_id      (users_update_guard exempts the service role)
  *   2. delete hostels                (cascades floors → rooms → beds → students →
  *                                     fee_payments, complaints, leaves, visitors, tasks,
- *                                     announcements, menus, subscriptions, payu_payments)
+ *                                     announcements, menus, subscriptions, online_payments)
  *   3. delete every auth user except the super admin (cascades public.users)
  *
  * Take a backup first: node scripts/backup-db.mjs --strict
@@ -65,7 +65,7 @@ async function main() {
   const doomedAuth = list.users.filter((u) => u.id !== su.id);
 
   const counts = {};
-  for (const t of ["hostels", "students", "fee_payments", "payu_payments", "complaints", "leaves", "visitors", "tasks", "announcements", "subscriptions"]) {
+  for (const t of ["hostels", "students", "fee_payments", "online_payments", "complaints", "leaves", "visitors", "tasks", "announcements", "subscriptions"]) {
     const { count } = await admin.from(t).select("*", { count: "exact", head: true });
     counts[t] = count ?? 0;
   }
@@ -107,7 +107,7 @@ async function main() {
   console.log(`  . deleted ${ok} auth account(s)${failed ? `, ${failed} FAILED` : ""}`);
 
   const after = {};
-  for (const t of ["users", "hostels", "students", "fee_payments", "payu_payments"]) {
+  for (const t of ["users", "hostels", "students", "fee_payments", "online_payments"]) {
     const { count } = await admin.from(t).select("*", { count: "exact", head: true });
     after[t] = count ?? 0;
   }

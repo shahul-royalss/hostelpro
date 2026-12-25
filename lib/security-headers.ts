@@ -28,21 +28,23 @@ export function buildCsp(nonce: string): string {
   const directives = [
     `default-src 'self'`,
     // Next.js inline scripts carry the nonce; 'strict-dynamic' trusts what they load.
+    // Cashfree's checkout script is one of those; its address is for browsers without 'strict-dynamic'.
     // Dev needs eval for React Refresh / webpack HMR.
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://sdk.cashfree.com${isDev ? " 'unsafe-eval'" : ""}`,
     // Recharts (inline style attributes) and sonner (injected <style>) need inline styles.
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:${supabase ? ` ${supabase}` : ""}`,
     `font-src 'self' data:`,
     `connect-src 'self'${supabase ? ` ${supabase} ${supabaseWs}` : ""}${isDev ? " ws: wss:" : ""}`,
-    `frame-src 'self'`,
+    // Cashfree's script opens a hidden frame, and on a phone its payment page in a frame.
+    `frame-src 'self' https://*.cashfree.com`,
     `media-src 'self' blob:`,
     `worker-src 'self' blob:`,
     `manifest-src 'self'`,
     `object-src 'none'`,
     `base-uri 'self'`,
-    // Checkout posts a signed form to PayU's page, which moves on between its own hosts.
-    `form-action 'self' https://*.payu.in`,
+    // Cashfree's script posts a form to its payment page, which moves on between its own hosts.
+    `form-action 'self' https://*.cashfree.com`,
     `frame-ancestors 'none'`,
     ...(isDev ? [] : [`upgrade-insecure-requests`]),
   ];
@@ -55,10 +57,12 @@ export function applySecurityHeaders(headers: Headers, csp: string) {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-DNS-Prefetch-Control", "off");
-  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  // Cashfree's page opens a bank's page in a window of its own and has to see when it closes.
+  headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   headers.set(
     "Permissions-Policy",
-    'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+    // payment: on a phone Cashfree's page runs in a frame here and opens Google Pay through it.
+    'camera=(self), microphone=(), geolocation=(), payment=(self "https://*.cashfree.com"), usb=(), browsing-topics=()',
   );
   if (process.env.NODE_ENV === "production") {
     headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");

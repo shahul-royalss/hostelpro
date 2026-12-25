@@ -51,7 +51,7 @@ Everything you would otherwise have to ask somebody for.
 
 PAYMENTS
 
-Rent can be paid by UPI inside the app through PayU, at properties where online payment is switched on. What you type on PayU's page goes to PayU and never reaches Apnivaas. Cash collected at the desk is recorded by the warden as a cash entry, so both halves of the ledger live in the same place.
+Rent can be paid by UPI from the app through Cashfree Payments, at properties where online payment is switched on. Your payment details go to Cashfree and never reach Apnivaas. Cash collected at the desk is recorded by the warden as a cash entry, so both halves of the ledger live in the same place.
 
 
 PRIVACY, PLAINLY

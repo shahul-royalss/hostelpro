@@ -261,7 +261,7 @@ class RentCard extends StatelessWidget {
               // paying is one tap from opening the app — which is the reason the app gets
               // opened at all.
               //
-              // PayU validates the owner and balance before checkout.
+              // Cashfree validates the owner and balance before checkout.
               // ONLY WHEN SOMETHING IS OWED: the whole block sits inside `if (owes)`. A settled
               // month shows no button, because an app that offers to take money it is not owed
               // is one a resident stops trusting.

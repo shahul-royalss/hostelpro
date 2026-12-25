@@ -71,7 +71,7 @@ class OwnerMoreScreen extends ConsumerWidget {
               key: const Key('owner-online-rent'),
               icon: ClayIcons.routePayment,
               title: 'Online rent',
-              subtitle: 'Rent paid in the app, and where it is sent',
+              subtitle: 'Rent paid in the app',
               onTap: hostelId == null ? null : () => push(OnlineRentScreen.route(hostelId)),
               showChevron: hostelId != null,
             ),

@@ -49,8 +49,8 @@ Two things, and neither is cosmetic:
 machine does not have. Until `docs/edge-functions.md` is followed, Create Owner fails at runtime
 no matter how finished the screen looks.
 
-**Rent is paid at the warden's desk or online through PayU.** The tenant's rent card opens PayU's
-page inside the app; the Edge Functions sign the order and post the rent after PayU confirms it.
+**Rent is paid at the warden's desk or online through Cashfree.** The tenant's rent card opens a
+payment app or Cashfree's page; the Edge Functions open the order and post the rent after Cashfree confirms it.
 The warden records cash (`wd_record_payment`) and can correct a mistyped figure
 (`wd_correct_payment`), and the owner's Payments tab answers "who paid" (`rpc_recent_payments`).
 
@@ -60,7 +60,7 @@ tight the `BackdropFilter` is skipped for an opaque surface with *identical geom
 nothing reflows and no screen needs a second design.
 
 **Only the anon key ships in the binary.** It is public by design and grants nothing without
-RLS. The service-role key and the PayU key and salt stay server-side; an APK
+RLS. The service-role key and the Cashfree keys stay server-side; an APK
 is readable by anyone who downloads it.
 
 ## Two OTP bugs designed out rather than ported

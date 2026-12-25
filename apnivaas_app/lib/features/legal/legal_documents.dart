@@ -33,7 +33,7 @@
 /// refuses a version it has never heard of, and at the gate the only thing a user may do is
 /// accept — so the wrong order locks every account out of the product: Agree fails with 22023
 /// "Unknown legal document version" and Sign out is the only way off the screen. The row for the
-/// version below is db/migrations/2026-12-24-legal-version-direct-rent.sql; the rule it has to
+/// version below is db/migrations/2026-12-25-legal-version-cashfree.sql; the rule it has to
 /// satisfy is db/migrations/2026-09-02-legal-consent.sql §4.
 ///
 /// test/legal_consent_test.dart asserts (1) and (2) against each other, so the pair cannot
@@ -76,22 +76,24 @@ library;
 /// (satellite) and OpenStreetMap; Truecaller sign-in runs through the Truecaller app; Google
 /// Play tells the app when a newer version exists. The permission count goes to fourteen: the
 /// Truecaller SDK's account-state permission. Row: db/migrations/2026-11-01-legal-version-round6.sql.
-/// 2026-11-04: rent online through a payment provider that PayU has since replaced.
+/// 2026-11-04: rent online through a payment provider.
 ///
-/// 2026-12-23 (PayU): every online payment goes through PayU, the month is marked paid once PayU
-/// confirms it to our server, and the text says where the rent goes from there. The app is also for
-/// flats and houses, shops and offices, and societies and groups, and asks one question when
-/// somebody joins one. Direct UPI claims are gone. The permission count is unchanged, at twelve.
+/// 2026-12-23: one payment provider for every online payment. The app is also for flats and houses,
+/// shops and offices, and societies and groups, and asks one question when somebody joins one.
 /// Row: db/migrations/2026-12-23-legal-version-payu.sql.
 ///
-/// 2026-12-24 (free rent): a tenant can pay the owner's own UPI ID, and the month is paid only when
-/// the owner confirms. The text says what is stored and who sees it, that this money never passes
-/// through us, and that the list of payment apps stays on the phone. PayU and the twelve
-/// permissions are unchanged. Row: db/migrations/2026-12-24-legal-version-direct-rent.sql.
-const kLegalVersion = '2026-12-24';
+/// 2026-12-24: rent straight to the owner's UPI ID.
+/// Row: db/migrations/2026-12-24-legal-version-direct-rent.sql.
+///
+/// 2026-12-25 (Cashfree): Cashfree Payments India Private Limited is the only payment provider, for
+/// rent and plans. The text says what it receives and why, that rent goes to the owner through Easy
+/// Split or to the holder of our Cashfree account for their own property, and that a month is paid
+/// only when Cashfree confirms it to our server. The other ways to pay are gone. The permission
+/// count is unchanged, at twelve. Row: db/migrations/2026-12-25-legal-version-cashfree.sql.
+const kLegalVersion = '2026-12-25';
 
 /// Human-readable form of [kLegalVersion], for the "last updated" line.
-const kLegalVersionLabel = '24 December 2026';
+const kLegalVersionLabel = '25 December 2026';
 
 const kTermsUrl = 'https://apnivaas.vercel.app/legal/terms';
 const kPrivacyUrl = 'https://apnivaas.vercel.app/legal/privacy';
@@ -363,24 +365,16 @@ const kPrivacyPolicy = LegalDocument(
           ),
           (
             term: 'Online payments',
-            detail: 'For each payment made through PayU: who paid, for which property and which '
-                'month or plan, the amount, the method, whether it went through, the references of '
-                'PayU and the bank, and any refund or dispute. For rent, also when and with which '
-                'bank reference it reached the owner. If your record has no email address, the one '
-                'you type for the payment receipt is saved to it.',
-          ),
-          (
-            term: 'Rent sent straight to an owner\'s UPI ID',
-            detail: 'When you say you sent it: who, for which property and month, the amount, the '
-                'UPI ID that was shown and the name on it, the UPI reference if you typed it, when '
-                'it was sent, and the owner\'s answer with its time and any note.',
+            detail: 'For each payment made through Cashfree Payments: who paid, for which property '
+                'and which month or plan, the amount, the method, whether it went through, the '
+                'references of Cashfree and the bank, and any refund or dispute. If your record has '
+                'no email address, the one you type for the payment receipt is saved to it.',
           ),
           (
             term: 'Where an owner\'s rent is sent',
-            detail: 'The UPI ID an owner gives and the name on it, whether it is a business UPI ID '
-                'and whether tenants may pay it directly, and, where the owner has a PayU '
-                'account of their own, the reference of that account. The PAN and bank details '
-                'PayU asks for to open one go to PayU and are not stored in $kLegalProductName.',
+            detail: 'The reference of the owner\'s account at Cashfree, so that rent is paid into it. '
+                'The PAN, KYC papers and bank details Cashfree asks for to open that account go to '
+                'Cashfree and are not stored in $kLegalProductName.',
           ),
           (
             term: 'Things you raise',
@@ -433,12 +427,11 @@ const kPrivacyPolicy = LegalDocument(
           'No date of birth from anybody a hostel registers. Only a tenant who signs up gives '
               'one, on their own details form; nothing in $kLegalProductName uses it to decide '
               'anything about them.',
-          'No UPI PIN, card number or bank password. You pay on PayU\'s own page, or straight to '
-              'the owner in your own payment app, and approve the payment in your UPI app or with '
-              'your bank; $kLegalProductName never sees them.',
-          'No list of the apps on your phone. When you pay the owner\'s UPI ID, the Android app '
-              'looks at which payment apps are on the phone, to show them to you. That list stays '
-              'on the phone.',
+          'No UPI PIN, card number or bank password. You approve the payment in your UPI app, with '
+              'your bank or on Cashfree\'s own payment page; $kLegalProductName never sees them.',
+          'No list of the apps on your phone. When you pay in the Android app, Cashfree\'s software '
+              'in it looks at which payment apps are on the phone, to show them to you. '
+              '$kLegalProductName does not store that list or send it to its servers.',
           'No location history, and no contacts, calendar, microphone or biometric data. The '
               'Android app requests twelve permissions and no others. Seven are '
               '$kLegalProductName\'s own: internet access; the ability to tell whether you are '
@@ -588,13 +581,10 @@ const kPrivacyPolicy = LegalDocument(
               'or the owner\'s contact details. A PG appears while it '
               'is listed and its plan or free month is running. The owner can read reviews but '
               'not change or remove them.',
-          'You see your own online payments. The owner sees those for their properties and what '
-              'has been sent to them; a warden sees the month as paid, with its receipt. Platform '
-              'administrators see who paid, for what, the amounts and the references, to send rent '
-              'on to the owner, trace a missing payment or return one.',
-          'If you can pay the owner directly, you see the owner\'s UPI ID and the name on it. When '
-              'you say you sent rent there, you and the owner see that payment, with the UPI '
-              'reference if you typed it.',
+          'You see your own online payments. The owner sees those for their properties and any '
+              'refund; a warden sees the month as paid, with its receipt. Platform administrators '
+              'see who paid, for what, the amounts and the references, to trace a missing payment '
+              'or return one.',
           'A demo you book is seen by you and by the platform\'s own staff, who call you to '
               'arrange it.',
           'A manager sees rooms, money and operations, and is cut off from resident personal '
@@ -605,7 +595,7 @@ const kPrivacyPolicy = LegalDocument(
         ]),
         Para(
           'Outside your hostel, five companies process some part of it, and two more only if '
-          'you choose to sign in with them. That is the complete list: no analytics vendor, no '
+          'you choose to sign in with them. That is the complete list: we use no analytics vendor, no '
           'advertising network, no crash reporter, no messaging tool and no AI provider.',
         ),
         Rows([
@@ -626,12 +616,17 @@ const kPrivacyPolicy = LegalDocument(
                 'for 90 days.',
           ),
           (
-            term: 'PayU',
-            detail: 'Takes the payments made online: rent, and an owner\'s plan. It receives your '
-                'name, email address and mobile number, the amount, what it is for and an order '
-                'reference, and whatever you enter on its page. It tells $kLegalProductName '
-                'whether the payment went through, with its references. An owner with a PayU '
-                'account of their own deals with PayU for that account under PayU\'s own terms.',
+            term: 'Cashfree Payments India Private Limited',
+            detail: 'The only payment provider. It takes the payments made online: rent, and an '
+                'owner\'s plan. It receives your name, mobile number and email address, the amount '
+                'and an order reference, so that the payment can be made, checked and refunded; the '
+                'payment details you enter or approve with it; and what its payment page or its '
+                'software in the app reads while you pay: the kind of phone or browser, its system '
+                'version and network, the steps of the payment and errors in the payment screen. It '
+                'pays rent into the owner\'s account and tells $kLegalProductName whether each payment went '
+                'through, with its references. For an owner whose rent is paid into their own '
+                'account, it also holds their name, contact, PAN, KYC and bank details, under its '
+                'own terms.',
           ),
           (
             term: 'Google',
@@ -773,12 +768,13 @@ const kPrivacyPolicy = LegalDocument(
                 'operating history of the hostel itself.',
           ),
           (
-            term: 'Fee, expense, revenue, online payment, direct rent and plan payment records',
+            term: 'Fee, expense, revenue, online payment and plan payment records',
             detail: 'Kept indefinitely. This is the one exception and it is not ours to waive: '
                 'a business has a statutory duty to keep records of money received. Where that '
                 'collides with erasure the person is removed rather than the record — name, '
                 'phone, email, photograph, guardian details, address and ID proof are stripped '
-                'out and the figures are left attached to nobody.',
+                'out and the figures are left attached to nobody. Technical records of ways to pay '
+                'that are no longer offered are deleted; the rent and plan records they led to stay.',
           ),
           (
             term: 'An account permanently deleted',
@@ -1012,8 +1008,7 @@ const kTermsOfUse = LegalDocument(
           'Answering join requests honestly, and using a requester\'s photo and identity '
               'documents only to decide whether to accept them. Answering staff requests and '
               'check-out requests promptly.',
-          'Keeping your PG profile, photos and the UPI ID your rent is sent to accurate, and '
-              'marking a transfer as received only once you see it in your bank account.',
+          'Keeping your PG profile, photos and the account your rent is paid into accurate.',
           'Removing accounts for staff who leave.',
         ]),
         Para(
@@ -1045,35 +1040,26 @@ const kTermsOfUse = LegalDocument(
         ),
         Para(
           'A warden can record rent at the desk. Where online rent is switched on for a property, '
-          'a resident can also pay through PayU, a payment company, from any UPI app. The month is '
-          'marked as paid once PayU confirms the payment to our server — never because of a '
+          'a resident can also pay from any UPI app through Cashfree Payments India Private Limited '
+          '("Cashfree"), a licensed payment company and our only payment provider. The month is '
+          'marked as paid only when Cashfree confirms the payment to our server — never because of a '
           'screenshot or a message on the phone. For the resident that month is then settled, even '
-          'while the money is on its way to the owner. Any charge PayU adds is shown on its page '
-          'before you pay.',
+          'while the money is on its way to the owner. We add no charge to the rent.',
         ),
         Para(
-          'Instead of PayU, an owner can let tenants pay the owner\'s own UPI ID from any payment '
-          'app. We charge no fee, and the money goes from the tenant\'s bank to the owner\'s bank. '
-          '$kOperatorName does not receive, hold or refund it. The tenant tells the owner in the '
-          'app or on the website, and the month is marked as paid only when the owner confirms '
-          'that the money arrived.',
-        ),
-        Para(
-          'Rent paid through PayU goes to the owner in full; we take nothing out of it. PayU pays '
-          'it into the owner\'s own PayU account or, where PayU has approved that arrangement, to '
-          '$kOperatorName, which sends it on to the UPI ID the owner gave. The owner can follow '
-          'each payment in the app.',
+          'The full rent goes to the property owner; we take nothing out of it. Cashfree pays it '
+          'into the owner\'s own account through its Easy Split service or, where the property is '
+          'run by the holder of our Cashfree account, into that account. The owner can follow each '
+          'payment in the app.',
         ),
         Para(
           'If money left your account but the month still shows as due, do not pay again. Open the '
-          'payment in the app, which asks PayU what happened, or write to us. A payment made '
-          'twice, or for a month that was already settled, is returned through PayU to where it '
-          'came from. For rent sent straight to the owner\'s UPI ID, ask the owner: we cannot trace '
-          'or return that money. Other refunds, deposits and disputes about rent are between you and the '
-          'hostel.',
+          'payment in the app, which asks Cashfree what happened, or write to us. A payment made '
+          'twice, or for a month that was already settled, is returned through Cashfree to where it '
+          'came from. Other refunds, deposits and disputes about rent are between you and the hostel.',
         ),
         Para(
-          'A receipt records what the hostel entered or what PayU or the owner confirmed; it is not '
+          'A receipt records what the hostel entered or what Cashfree confirmed; it is not '
           'independent proof that money changed hands. If a receipt is wrong, the hostel corrects it.',
         ),
       ],

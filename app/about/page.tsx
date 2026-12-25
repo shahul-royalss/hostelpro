@@ -37,7 +37,7 @@ export default function AboutPage() {
           <h3>Tools for the people at a property</h3>
           <p>Owners manage rooms, rent, staff, income and expenses. Wardens and caretakers keep attendance, leave, visitors and repairs up to date. Managers handle menus, tasks and bills. Tenants see their dues, receipts, notices and the progress of anything they have reported.</p>
           <h3>Online rent, where the owner has switched it on</h3>
-          <p>Tenants can pay through PayU, a licensed Indian payment company. PayU handles the payment screen. We never see or store a UPI PIN, a card number or a bank password.</p>
+          <p>Tenants can pay rent online through Cashfree Payments, a licensed Indian payment company. Cashfree handles the payment. We never see or store a UPI PIN, a card number or a bank password.</p>
         </div>
       </section>
 

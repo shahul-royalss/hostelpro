@@ -6,7 +6,7 @@
 /// built from the kit speaks the chosen language wherever a translation exists, and English
 /// wherever one does not yet — never a blank, never a key.
 ///
-/// A key may carry placeholders, `{name}`: "Pay {amount} now". A sentence that matches one is
+/// A key may carry placeholders, `{name}`: "Pay {amount}". A sentence that matches one is
 /// translated with the captured parts put back (each part is itself looked up, so a month name
 /// is translated too). English costs nothing: it returns before any lookup.
 library;

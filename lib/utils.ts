@@ -160,3 +160,10 @@ export function groupBy<T, K extends string | number>(arr: T[], key: (t: T) => K
 export function sumBy<T>(arr: T[], fn: (t: T) => number | string | null | undefined): number {
   return arr.reduce((s, t) => s + Number(fn(t) ?? 0), 0);
 }
+
+/** ₹8,500, or ₹8,500.50 when there are paise. */
+export function formatPaise(paise: number): string {
+  return paise % 100 === 0
+    ? formatINR(paise / 100)
+    : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+}

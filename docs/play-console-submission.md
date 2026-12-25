@@ -253,7 +253,7 @@ leave it alone and put 8 on top. Once 8 is up, 7 has no further use.
    ```
 
    Not `push-send` or `storage-erasure`: neither imports a changed file. Never add
-   `--no-verify-jwt`; only `payu-return` takes it, and it is not in this list. If anything
+   `--no-verify-jwt`; only `pay-webhook` takes it, and it is not in this list. If anything
    under `supabase/functions/` changes again before the deploy, work the list out again. Check the
    deployed source against the repository as in Step 4 A3. Like B2, this names no app and is not
    ordered against the rest.
@@ -431,7 +431,7 @@ the record of what was given and as the answer sheet for the next time Console a
 | Content rating | Fill in the questionnaire (it is free and instant) | — |
 | Target audience | 18+; this is an operational tool for PG owners and residents | — |
 | News app | No | — |
-| Financial features | Residents pay rent for a real place through PayU. No loans, banking, investment, insurance or crypto. Because rent pays for a **physical service**, Play's billing requirement does not apply. Read the note on the route through ShaReshi Tech before answering | [data-safety.md §5](data-safety.md) |
+| Financial features | Residents pay rent for a real place through Cashfree. No loans, banking, investment, insurance or crypto. Because rent pays for a **physical service**, Play's billing requirement does not apply. | [data-safety.md §5](data-safety.md) |
 | Government apps | No | — |
 | Health | No | — |
 | Data deletion | The in-app route and the web route both exist. The web page `/legal/account-deletion` prints the Android package from `ANDROID_PACKAGE`, now `com.nivorasr.app` (`lib/legal-config.ts:123`, shown at `app/legal/account-deletion/page.tsx:150`). The live site changes only when the website is pushed, so check that the page shows `com.nivorasr.app` before entering the URL on any submission. It did on 2026-09-20, re-checked signed out, and the URL is in the form | [account-deletion.md](account-deletion.md) |

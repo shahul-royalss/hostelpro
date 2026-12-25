@@ -9,7 +9,7 @@ Where another document disagrees with this one, check which was derived more rec
 safety answers that is [`data-safety.md`](./data-safety.md) (§2). §10 records corrections to older
 documents.
 
-> **Revised 23 December 2026: PayU is the only payment provider** ([`payments.md`](./payments.md)). The Data
+> **Revised 25 December 2026: Cashfree is the only payment provider** ([`payments.md`](./payments.md)). The Data
 > safety answers now live only in [`data-safety.md`](./data-safety.md), and the steps for a release in
 > [`play-store-release-guide.md`](./play-store-release-guide.md). The rest of this pack was written for
 > version 1.0.0 and is dated where it matters.
@@ -125,7 +125,7 @@ honestly — an inaccurate rating is grounds for removal.
 | Can users share their current location with other users? | No | No location capability of any kind |
 | Is unrestricted internet access provided (an open browser)? | No | The Android app is a Flutter build with no browser and no address bar. `apnivaas_app/pubspec.yaml` declares no WebView or `url_launcher` dependency, but `supabase_flutter` depends on `url_launcher`, so it is resolved transitively (`apnivaas_app/pubspec.lock:1191-1206`), and `url_launcher_android` 6.3.32 declares a non-exported `io.flutter.plugins.urllauncher.WebViewActivity` in its plugin manifest, which is merged into the app's. Nothing in `apnivaas_app/lib` calls `launchUrl`, so nothing opens it, and the answer stays No. This used to cite the TWA's `autoVerify` binding to `apnivaas.vercel.app`; the TWA is retired |
 | **Can users purchase digital goods?** | **No** | Rent is a **real-world service** — a bed in a physical building for a calendar month — not a digital good. There is no Play Billing library and no digital product of any kind. If the questionnaire also asks about **real-world** purchases, that one is **Yes**: a resident can pay rent from the app. See §5, which explains why Play requires this to sit outside Play Billing |
-| Does the app share personal information with third parties? | No | Service providers only — Supabase, Vercel, PayU and Google (Firebase Cloud Messaging). See data-safety.md §4 for why a payment provider is not a third party under this question |
+| Does the app share personal information with third parties? | No | Service providers only — Supabase, Vercel, Cashfree and Google (Firebase Cloud Messaging). See data-safety.md §4 for why a payment provider is not a third party under this question |
 | Is this a news app? | No | — |
 
 **Expected outcome: Everyone / PEGI 3 / IARC "3+"**, most likely with a mild social-interaction note

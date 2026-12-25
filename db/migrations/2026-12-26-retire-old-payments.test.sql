@@ -1,20 +1,29 @@
--- Run through scripts/run-sql-test.sh, after both 2026-12-23 migrations. Nothing is kept.
+-- Run through scripts/run-sql-test.sh, after 2026-12-25-cashfree-payments.sql and 2026-12-26-retire-old-payments.sql. Nothing is kept.
 do $test$
 declare
   v_tag text := 'rg-' || left(gen_random_uuid()::text, 8);
   v_owner uuid := gen_random_uuid(); v_tenant uuid := gen_random_uuid(); v_pg uuid := gen_random_uuid(); v_st uuid := gen_random_uuid();
   v_bad text; j jsonb; n int;
 begin
-  -- No function, view, policy, comment or column still names an old gateway.
+  -- No function, view, policy, comment or column still names an old gateway or uses an old table. The word
+  -- Cashfree is fine now; the old Cashfree tables, functions and cron job are not.
   select string_agg(x, ', ') into v_bad from (
     select n.nspname || '.' || p.proname as x from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname in ('public', 'app') and p.prosrc ~* '(razorpay|cashfree|karopay|collect_upi|direct_upi|payment_intents|payment_claims|payment_refunds|rent_payments|owner_settlements|subscription_payments|owner_payment_accounts|\mrz_|\mcf_)'
-    union all select 'view ' || viewname from pg_views where schemaname = 'public' and definition ~* '(razorpay|cashfree|payment_intents|subscription_payments)'
+     where n.nspname in ('public', 'app') and p.prosrc ~* '(razorpay|payu|karopay|collect_upi|direct_upi|direct_rent|hostel_upi_settings|upi_vpa|rent_gateway|payment_webhook_events|cashfree_|payment_intents|payment_claims|payment_refunds|rent_payments|owner_settlements|subscription_payments|owner_payment_accounts|\mrz_|\mcf_(?!payment_id))'
+    union all select 'view ' || viewname from pg_views where schemaname = 'public' and definition ~* '(razorpay|payu|payment_intents|subscription_payments)'
     union all select 'column ' || table_name || '.' || column_name from information_schema.columns
-     where table_schema = 'public' and column_name ~* '(razorpay|cashfree|gateway)'
+     where table_schema = 'public' and column_name ~* '(razorpay|cashfree|payu|upi_vpa|gateway)'
     union all select 'comment ' || d.description from pg_description d join pg_class c on c.oid = d.objoid join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and d.description ~* '(razorpay|cashfree|karopay)'
-    union all select 'cron ' || jobname from cron.job where command ~* 'cashfree') z;
+     where n.nspname = 'public' and d.description ~* '(razorpay|payu|karopay|ow_set_upi)'
+    union all select 'cron ' || jobname from cron.job where command ~* '(cashfree|payu)'
+    union all select 'table ' || tablename from pg_tables where schemaname = 'public' and tablename = any (array['rent_refunds', 'owner_settlements', 'rent_payments',
+      'owner_payment_accounts', 'payment_webhook_events', 'payment_refunds', 'payment_intents', 'subscription_payments', 'direct_upi_adjustments',
+      'direct_upi_receipts', 'direct_upi_bank_credits', 'direct_upi_attempts', 'collect_upi_orders', 'payment_claims', 'hostel_upi_settings', 'payu_payments', 'direct_rents'])
+    union all select 'function ' || p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'app') and p.proname ~* '(upi|payu|cashfree|^rz_|^cf_|^svc_cf_|payment_claim|direct_rent)') z;
+  if (select count(*) from pg_tables where schemaname = 'public' and tablename in ('fee_payments', 'subscriptions', 'platform_plans', 'online_payments', 'online_routes')) <> 5 then
+    raise exception 'FAIL too much was removed';
+  end if;
   if v_bad is not null then raise exception 'FAIL still named: %', left(v_bad, 600); end if;
 
   -- The functions that were changed still run.
@@ -36,11 +45,11 @@ begin
 
   reset role;
   perform set_config('request.jwt.claims', '', true);
-  insert into public.payu_payments (purpose, hostel_id, user_id, owner_id, plan_id, amount_paise, merchant_digest, route)
+  insert into public.online_payments (purpose, hostel_id, user_id, owner_id, plan_id, amount_paise, merchant_digest, route)
   values ('plan', v_pg, v_owner, v_owner, 'monthly', 109900, repeat('a', 64), 'own');
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   set local role service_role;
-  perform public.payu_captured((select txn_id from public.payu_payments where hostel_id = v_pg), 109900, '5512345678', null, 'UPI');
+  perform public.online_captured((select txn_id from public.online_payments where hostel_id = v_pg), 109900, '5512345678', null, 'UPI');
   reset role;
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   set local role authenticated;

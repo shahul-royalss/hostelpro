@@ -5,7 +5,7 @@
 /// every table is behind row-level security evaluated against the caller's JWT. Shipping it in
 /// an APK is the intended use.
 ///
-/// WHAT MUST NEVER BE HERE: SUPABASE_SERVICE_ROLE_KEY, the PayU merchant key and salt, or any
+/// WHAT MUST NEVER BE HERE: SUPABASE_SERVICE_ROLE_KEY, the Cashfree app ID and secret key, or any
 /// SMTP credential. Those bypass RLS or authorise money movement, and anything compiled into an
 /// APK is readable by anyone who downloads it. They stay in the Edge Functions' environment.
 ///

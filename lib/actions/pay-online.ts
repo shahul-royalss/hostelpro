@@ -8,35 +8,33 @@ export type PayOrder =
   | { purpose: "rent"; month: string; paise: number }
   | { purpose: "plan"; hostelId: string; planId: string | null };
 
-/** What the payu-checkout Edge Function answered. "ready" carries the signed form for PayU's page. */
+/** What the pay-checkout Edge Function answered. "ready" carries the session for Cashfree's page. */
 export interface PayReply {
   state: string;
   amount_paise?: number | null;
   note?: string | null;
-  can_restart?: boolean;
-  action?: string;
-  fields?: Record<string, string>;
+  session?: string;
+  environment?: "production" | "sandbox";
 }
 
-const UNREACHABLE = "Could not reach PayU. If money left your account, do not pay again. Check again in a minute.";
+const UNREACHABLE = "Could not reach Cashfree. If money left your account, do not pay again. Check again in a minute.";
 
 /**
- * Asks about a payment, or for the signed form to start one. The Edge Function checks the signed-in
+ * Asks about a payment, or for the session to start one. The Edge Function checks the signed-in
  * person again and takes the amount, the property and the receiving account from the database.
  */
-export async function payWithPayu(
+export async function payOnline(
   order: PayOrder,
-  options: { open?: boolean; email?: string; restart?: boolean } = {},
+  options: { open?: boolean; email?: string } = {},
 ): Promise<ActionResult<PayReply>> {
   try {
     await assertRole(order.purpose === "rent" ? "student" : "owner");
     const db = await createClient();
-    const { data, error } = await db.functions.invoke("payu-checkout", {
+    const { data, error } = await db.functions.invoke("pay-checkout", {
       body: {
         web: true,
         action: options.open ? "open" : "status",
         email: options.email,
-        restart: options.restart === true,
         ...(order.purpose === "rent"
           ? { purpose: "rent", month: order.month, expected_paise: order.paise }
           : { purpose: "plan", hostel_id: order.hostelId, plan_id: order.planId }),

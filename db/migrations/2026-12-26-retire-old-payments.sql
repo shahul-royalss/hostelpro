@@ -1,11 +1,16 @@
--- Removes Razorpay, Cashfree, KaroPay, Collect UPI and the direct-UPI claims from the database. Apply
--- after 2026-12-23-payu-payments.sql. There is no down file: restore from the export taken before.
+-- Removes Razorpay, the first Cashfree tables of November, KaroPay, Collect UPI, the direct-UPI claims and
+-- the owners' UPI IDs from the database. Apply last, on its own, after 2026-12-25-cashfree-payments.sql.
+-- There is no down file: restore from the export taken before.
 --
--- What stays: fee_payments, the rent book, which already holds every payment that was credited.
+-- What stays: fee_payments (the rent book, which already holds every payment that was credited),
+-- subscriptions and platform_plans.
 begin;
 
 do $$
 begin
+  if to_regclass('public.online_payments') is null then
+    raise exception 'Apply 2026-12-25-cashfree-payments.sql first.';
+  end if;
   -- Nothing may be dropped while it still holds money that the rent book does not know about.
   if exists (select 1 from public.payment_intents where status = 'captured' and credited_at is null)
      or exists (select 1 from public.payment_refunds where status <> 'failed')
@@ -33,7 +38,7 @@ begin
   execute v;
 
   v := pg_get_functiondef('app.mfa_satisfied()'::regprocedure);
-  execute replace(v, 'Edge Functions and the Razorpay', 'Edge Functions and the PayU');
+  execute replace(v, 'Edge Functions and the Razorpay', 'Edge Functions and the Cashfree');
 
   v := pg_get_functiondef('public.st_timeline(uuid)'::regprocedure);
   v := regexp_replace(v, '\n    union all\n[^\n]*''upi_claim''.*?from public\.payment_claims[^\n]*', '');
@@ -68,7 +73,7 @@ begin
     'writable',      coalesce(app.hostel_writable(p_hostel_id), false),
     'last_payment',  (select jsonb_build_object('plan_id', r.plan_id, 'amount_paise', r.amount_paise, 'paid_at', r.captured_at,
                                                 'period_start', s.start_date, 'period_end', s.end_date)
-                        from public.payu_payments r left join public.subscriptions s on s.id = r.subscription_id
+                        from public.online_payments r left join public.subscriptions s on s.id = r.subscription_id
                        where r.hostel_id = p_hostel_id and r.purpose = 'plan' and r.posted_at is not null
                          and r.refund_state is distinct from 'done'
                        order by r.captured_at desc limit 1));
@@ -87,18 +92,18 @@ end $$;
 drop table public.rent_refunds, public.owner_settlements, public.rent_payments, public.owner_payment_accounts,
   public.payment_webhook_events, public.payment_refunds, public.payment_intents, public.subscription_payments,
   public.direct_upi_adjustments, public.direct_upi_receipts, public.direct_upi_bank_credits, public.direct_upi_attempts,
-  public.collect_upi_orders, public.payment_claims;
+  public.collect_upi_orders, public.payment_claims, public.hostel_upi_settings;
 
 do $$
 declare f record;
 begin
   for f in
     select p.oid::regprocedure as sig from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-     where (n.nspname = 'app' and p.proname in ('cashfree_tick', 'claim_json'))
+     where (n.nspname = 'app' and p.proname in ('cashfree_tick', 'claim_json', 'upi_encode', 'upi_uri'))
         or (n.nspname = 'app' and p.proname like 'cf\_%')
         or (n.nspname = 'public' and (p.proname like 'rz\_%' or p.proname like 'svc\_cf\_%' or p.proname like 'cf\_%'
             or p.proname like '%\_direct\_upi%' or p.proname like '%payment\_claim%'
-            or p.proname in ('close_unpaid_rent_order', 'hostel_upi_settings', 'ow_rent_payment_summary', 'sa_set_hostel_payout_account',
+            or p.proname in ('close_unpaid_rent_order', 'hostel_upi_settings', 'ow_set_upi_settings', 'ow_rent_payment_summary', 'sa_set_hostel_payout_account',
                              'st_rent_gateway', 'svc_activate_subscription_payment', 'svc_mark_subscription_payment_failed',
                              'svc_open_subscription_order')))
   loop
@@ -110,9 +115,7 @@ drop type public.payment_intent_status, public.payment_refund_status;
 
 alter table public.hostels
   drop column razorpay_account_id, drop column razorpay_account_linked_at, drop column razorpay_direct_for_owner, drop column rent_gateway;
-alter table public.hostel_upi_settings drop column ownership_verified;
-comment on table public.hostel_upi_settings is 'Where an owner wants their online rent sent. Written by ow_set_upi_settings.';
 comment on column public.subscriptions.kind is
-  'manual = entered by the Super Admin; trial = the free month from ow_create_first_hostel; paid = a plan bought through PayU.';
+  'manual = entered by the Super Admin; trial = the free month from ow_create_first_hostel; paid = a plan bought online.';
 
 commit;

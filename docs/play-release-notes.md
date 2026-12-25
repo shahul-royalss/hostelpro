@@ -6,18 +6,17 @@ Play counts the characters *inside* the tags, not the tags themselves.
 
 ---
 
-## v1.10.2 (versionCode 35) — free rent by UPI, PayU, sign-up for every kind of property
+## v1.11.0 (versionCode 36) — rent through Cashfree, sign-up for every kind of property
 
-Upload `dist/APNIVAAS-1.10.2.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
-only after the database and the website of this version are live: the app asks everyone once to accept the
-Terms and Privacy Policy of 24 December 2026, and that needs their row in `public.legal_versions`.
-Versions 1.9.0 to 1.10.1 were not uploaded, so these notes cover them all. In 1.10.0 the Pay button did
-nothing when PayU was chosen but not connected.
+Upload `dist/APNIVAAS-1.11.0.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
+only after the database, the functions and the website of this version are live: the app asks everyone once
+to accept the Terms and Privacy Policy of 25 December 2026, and that needs their row in `public.legal_versions`.
+Versions 1.9.0 to 1.10.2 were not uploaded, so these notes cover them all.
 
 ```
 <en-US>
-• Free rent by UPI: tenants pay the owner's UPI ID from their own payment app, the owner confirms
-• Or pay with PayU, confirmed automatically
+• Pay rent online with any UPI app through Cashfree, confirmed automatically
+• Simpler payments: choose your payment app and pay
 • Now also for flats and houses, shops and offices, and societies and groups
 • Simpler home screens for every role, in six languages
 </en-US>

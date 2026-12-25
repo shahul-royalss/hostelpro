@@ -27,13 +27,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/data/models/models.dart';
-import 'package:mobile/data/models/payments.dart';
 import 'package:mobile/data/providers.dart';
 import 'package:mobile/data/repositories/fee_repository.dart';
-import 'package:mobile/data/repositories/payments_repository.dart' show rentWayProvider;
+import 'package:mobile/data/repositories/payments_repository.dart' show onlineRentProvider;
 import 'package:mobile/features/owner/owner_payments_screen.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
-import 'package:mobile/features/payments/direct_pay.dart' show DirectPay;
 import 'package:mobile/features/student/fees_screen.dart';
 import 'package:mobile/features/student/widgets/common.dart';
 import 'package:mobile/features/student/widgets/rent.dart';
@@ -293,7 +291,6 @@ Future<void> _showFeesScreen(
   /// The months on the resident's record, a page at a time. Empty by default: a resident whose
   /// warden has never recorded anything, which is what every test about the desk panel wants.
   List<List<FeePayment>> history = const [],
-  RentWay? way,
 }) async {
   tester.view.physicalSize = const Size(1200, 3400);
   tester.view.devicePixelRatio = 1;
@@ -318,7 +315,7 @@ Future<void> _showFeesScreen(
         currentPeriodMonthProvider.overrideWithValue(_period),
         myStudentProvider.overrideWith((ref) async => me),
         myRentThisMonthProvider.overrideWith((ref) async => rent),
-        if (way != null) rentWayProvider.overrideWith((ref) async => way),
+        onlineRentProvider.overrideWith((ref) async => true),
         hostelContactsProvider.overrideWith((ref) async => contacts),
         studentFeeHistoryProvider.overrideWith2(
           (id) => _FakeHistory(id, history.isEmpty ? const [<FeePayment>[]] : history),
@@ -358,7 +355,7 @@ void main() {
   // ONE PAY BUTTON since 2026-10-31: the owner asked for "pay cash at the desk" to go and for a
   // single button.
   group('the resident pays in the app, with one button', () {
-    testWidgets('the fees screen keeps the real figures and offers one Pay now',
+    testWidgets('the fees screen keeps the real figures and offers one Pay button',
         (tester) async {
       await _showFeesScreen(tester, rent: _ledger(due: 6200, paid: 0, status: 'unpaid'));
 
@@ -376,7 +373,7 @@ void main() {
       // affordance and paying rent is what it is spent on here. The figure on it is the
       // ledger's, not one this widget computed — same source as the hero above it.
       expect(find.byType(FilledButton), findsOneWidget);
-      expect(find.text('Pay ₹6,200 now'), findsOneWidget);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
     });
 
     testWidgets('a settled month is not sent to the desk at all', (tester) async {
@@ -385,48 +382,6 @@ void main() {
       expect(find.text('paid in full'), findsOneWidget);
       expect(find.text('Or pay cash at the desk'), findsNothing);
     });
-
-    testWidgets('money the owner has not answered for shows once, whichever month it is for', (tester) async {
-      DirectRent sent(String month) => DirectRent(id: month, month: month, paise: 620000);
-      await _showFeesScreen(
-        tester,
-        rent: _ledger(due: 6200, paid: 0, status: 'unpaid'),
-        way: RentWay(RentWayKind.direct, upi: 'ravi@okaxis', payee: 'Ravi', claims: [sent(_period), sent('2026-07')]),
-      );
-      expect(find.text('Waiting for the owner to confirm'), findsNWidgets(2));
-      expect(find.textContaining('for July 2026'), findsOneWidget);
-      expect(find.textContaining('for August 2026'), findsOneWidget);
-      expect(find.textContaining('Pay ₹6,200'), findsNothing);
-    });
-
-    for (final kind in RentWayKind.values) {
-      testWidgets('another month the owner did not find can be answered but not paid (${kind.name})', (tester) async {
-        final missing = DirectRent(id: 'd1', month: '2026-07', paise: 620000, state: 'missing', sentAt: DateTime(2026, 7, 30), note: 'Nothing came', upi: 'ravi@okaxis');
-        final way = RentWay(kind, upi: 'ravi@okaxis', payee: 'Ravi', claims: [missing]);
-        Finder other() => find.byWidgetPredicate((w) => w is DirectPay && w.month == '2026-07');
-        Future<void> show(RentWay way, List<FeePayment> history) async {
-          await tester.pumpWidget(const SizedBox());
-          await _showFeesScreen(tester, rent: _ledger(due: 6200, paid: 6200, status: 'paid'), way: way, history: [history]);
-        }
-
-        await show(way, const []);
-        expect(find.text('July 2026'), findsOneWidget);
-        expect(find.textContaining('did not find ₹6,200, sent on 30 Jul 2026'), findsOneWidget);
-        expect(find.textContaining('Nothing came'), findsOneWidget);
-        expect(find.text('I have paid'), findsOneWidget);
-        expect(find.textContaining('Pay ₹'), findsNothing);
-        expect(tester.widget<DirectPay>(other()).paise, 620000, reason: 'the desk has recorded nothing for it');
-
-        await show(way, [_row(due: 6200, paid: 1200, status: 'partial', period: '2026-07')]);
-        expect(tester.widget<DirectPay>(other()).paise, 500000, reason: 'what is still owed');
-
-        await show(way, [_row(due: 6200, paid: 6200, status: 'paid', period: '2026-07')]);
-        expect(other(), findsNothing, reason: 'settled at the desk');
-
-        await show(RentWay(kind, claims: [const DirectRent(id: 'd2', month: '2026-07', paise: 620000, state: 'withdrawn'), missing]), const []);
-        expect(other(), findsNothing, reason: 'the tenant took the newer one back');
-      });
-    }
 
     testWidgets('an unpaid month is not dressed as an error', (tester) async {
       await _showFeesScreen(tester, rent: _ledger(due: 6200, paid: 0, status: 'unpaid'));
@@ -438,7 +393,7 @@ void main() {
       expect(find.textContaining('unavailable'), findsNothing);
       expect(find.textContaining('went wrong'), findsNothing);
       expect(find.byType(ErrorNote), findsNothing);
-      expect(find.text('Pay ₹6,200 now'), findsOneWidget);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
     });
   });
 
@@ -497,7 +452,7 @@ void main() {
       expect(find.text('paid in full'), findsNothing);
       expect(find.text('still to pay'), findsOneWidget);
       expect(find.text('PARTLY PAID'), findsWidgets);
-      expect(find.text('Pay ₹3,000 now'), findsOneWidget);
+      expect(find.text('Pay ₹3,000'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'View receipt'));
       await tester.pumpAndSettle();

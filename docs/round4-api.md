@@ -1,6 +1,6 @@
 # Round 4 API (R4.1, R4.2)
 
-> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> **A record of a finished round.** Since December 2026 every payment goes through Cashfree
 > ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
 
 Migration `db/migrations/2026-10-31-round4.sql` (undo `.down.sql`, tests `.test.sql`). All RPCs are `SECURITY DEFINER`, `search_path ''`, callable by `authenticated` (never `anon`). Errors: `42501` means not allowed, `P0001` means a user-facing message; `hint` names the form field where one applies. Money is in rupees (`numeric`, 2 decimals).

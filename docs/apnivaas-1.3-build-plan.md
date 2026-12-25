@@ -1,6 +1,6 @@
 # Apnivaas 1.3 and beyond: master build plan
 
-> **A record of a finished round.** Since December 2026 every payment goes through PayU
+> **A record of a finished round.** Since December 2026 every payment goes through Cashfree
 > ([`payments.md`](./payments.md)). Where this page names an earlier payment provider, that part is history.
 
 Status: plan only. Nothing in this document has been built. Written 2026-10-18 from four read-only inventories (app, backend, RentOk teardown, Forest & Cream design canvas) and a check of the repository.

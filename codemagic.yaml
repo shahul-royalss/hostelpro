@@ -19,7 +19,7 @@
 #
 # NO SECRETS BELONG HERE. The Supabase URL and anon key are compiled into the app as defaults in
 # apnivaas_app/lib/core/config/env.dart, exactly as in the Android build, and the anon key is a
-# client key gated by RLS. PayU's key and salt stay in the Edge Functions. Signing
+# client key gated by RLS. Cashfree's keys stay in the Edge Functions. Signing
 # material is fetched at build time through the integration and never touches the repository.
 
 workflows:

@@ -72,13 +72,12 @@ DART_DEFINES_GRADLE="$(IFS=,; printf '%s' "${encoded_defines[*]}")"
 say "Source"
 # First, because they take a second and the build takes twenty minutes. The build uses a copy of this
 # same source.
-if grep -rnE "PAYU_MERCHANT_(KEY|SALT)" lib/; then
-  die "PayU credentials referenced in client source"
+if grep -rnE "CASHFREE_(APP_ID|SECRET_KEY)" lib/; then
+  die "Cashfree credentials referenced in client source"
 fi
-# Nothing may open a browser: the product requirement is that every flow stays in the app. PayU's
-# payment page is the one page shown inside it, and it opens only a validated UPI instruction in a UPI app.
-if grep -rnE '(launchUrl|launchUrlString|WebViewController|InAppWebView)' lib/ \
-    | grep -v 'features/payments/payu_checkout.dart:'; then
+# Nothing may open a browser: the product requirement is that every flow stays in the app. The
+# payment page and the payment apps are opened by Cashfree's SDK, inside the app.
+if grep -rnE '(launchUrl|launchUrlString|WebViewController|InAppWebView)' lib/; then
   die "a browser/WebView escape is present in client code"
 fi
 printf '  no secret reference, no browser escape — pass\n'
@@ -320,8 +319,8 @@ scan_for_secrets() {
 import re, sys, zipfile
 
 # The Supabase key that bypasses every RLS policy: by name, inside a JWT (base64 at any of its three
-# alignments), or in the newer format.
-PATTERN = re.compile(rb"service_role|c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbGU|sb_secret_[A-Za-z0-9_-]{10,}")
+# alignments), or in the newer format. cfsk_ starts a Cashfree secret key.
+PATTERN = re.compile(rb"service_role|c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbGU|sb_secret_[A-Za-z0-9_-]{10,}|cfsk_[a-z]+_")
 WANTED = re.compile(r"(?:base/)?(?:assets/flutter_assets/.+|lib/[^/]+/libapp\.so)")
 
 hits, snapshots = [], 0
@@ -419,7 +418,7 @@ verify_apk() {
   done
 
   # 5. NO SECRETS ON THE DEVICE. An APK is a zip anyone can unpack. The service-role key bypasses
-  #    every RLS policy; the PayU salt authorises money movement. Neither may be in here.
+  #    every RLS policy; the Cashfree secret key authorises money movement. Neither may be in here.
   #
   #    THIS USED TO SCAN A DIRECTORY THAT CANNOT CONTAIN A DART STRING. It extracted only
   #    assets/flutter_assets and grepped that. In a release AOT build every Dart string constant

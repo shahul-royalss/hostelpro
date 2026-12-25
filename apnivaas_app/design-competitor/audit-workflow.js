@@ -171,8 +171,8 @@ gonna crash our system".
 Map what protection exists TODAY and what is missing:
 - Read ${FLUTTER}/test/auth_throttle_test.dart and whatever it tests — there is some auth
   throttling already; describe exactly what it covers.
-- Read every edge function in ${APP}/supabase/functions (razorpay-order, razorpay-webhook and
-  any others). Do they rate limit? Can an authenticated user call razorpay-order in a loop and
+- Read every edge function in ${APP}/supabase/functions (pay-checkout, pay-webhook and
+  any others). Do they rate limit? Can an authenticated user call pay-checkout in a loop and
   create unlimited orders?
 - Read the SECURITY DEFINER RPCs in ${APP}/db — wd_record_payment, wd_register_student,
   rz_open_intent, sa_create_hostel_with_subscription, password_reset_gate. Which of these can
@@ -195,7 +195,7 @@ metadata in the repo. Check:
 - Permissions declared vs actually used. Every permission needs a reason a reviewer accepts.
 - Is there a Data safety story: what does the app collect, is it declared, does the privacy
   policy URL resolve?
-- ProGuard/R8: is minification on, and are there keep rules for Razorpay and Supabase? A
+- ProGuard/R8: is minification on, and are there keep rules for Cashfree and Supabase? A
   missing keep rule is a release-only crash, which is the worst kind.
 - Does the app handle being backgrounded/killed and restored?
 - Check for anything Play rejects: non-compliant target SDK, missing 64-bit, unrestricted

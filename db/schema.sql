@@ -1970,7 +1970,7 @@ end $$;
 -- PAY AT THE WARDEN'S DESK
 --
 -- A warden records rent handed over at the desk (rent paid online is posted by the server: see
--- db/migrations/2026-12-23-payu-payments.sql). That makes two things the schema did not have:
+-- db/migrations/2026-12-25-cashfree-payments.sql). That makes two things the schema did not have:
 --
 --   wd_correct_payment   wd_record_payment ADDS (it is an upsert with `amount_paid + excluded`),
 --                        which is right for a top-up and useless for a typo. A warden who keys

@@ -56,6 +56,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <!-- Cashfree's SDK asks for NFC to read a card by tapping it. Rent is paid by UPI only, and the SDK
+         works without it. -->
+    <uses-permission android:name="android.permission.NFC" tools:node="remove" />
     <!-- Round 5: the Facebook SDK merges Android's ad-services permissions and the install-referrer
          binding. The app uses Facebook for sign-in only (event logging and the advertising ID are
          off), so they are removed, and the Privacy Policy's "thirteen permissions" stays true. -->
@@ -236,16 +239,6 @@
             <data android:mimeType="text/plain"/>
         </intent>
 
-        <!-- The payment apps a tenant can choose from. The four most used are named because one that is
-             not set up for UPI links yet can still be opened to pay a UPI ID. -->
-        <package android:name="com.phonepe.app"/>
-        <package android:name="com.google.android.apps.nbu.paisa.user"/>
-        <package android:name="net.one97.paytm"/>
-        <package android:name="in.org.npci.upiapp"/>
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="upi" android:host="pay"/>
-        </intent>
         <!-- Round 5: Continue with Facebook signs in through the Facebook app. -->
         <package android:name="com.facebook.katana"/>
         <!-- Round 6: Continue with Truecaller signs in through the Truecaller app. -->

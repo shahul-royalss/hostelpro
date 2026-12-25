@@ -372,7 +372,7 @@ export default async function AccountDeletionPage() {
           <p>
             Your data is held on {APP_NAME}&rsquo;s behalf by Supabase (database, sign-in and
             private file storage, in Singapore) and Vercel (application hosting).
-            <strong> PayU</strong> processes payment details if you use an enabled online checkout.
+            <strong> Cashfree Payments</strong> processes payment details if you use an enabled online checkout.
             <strong> Google</strong> delivers account emails such as a confirmation link
             or a password reset, and also carries push notifications to your phone through
             Firebase Cloud Messaging. There is no advertising network and no analytics service in the
@@ -380,8 +380,8 @@ export default async function AccountDeletionPage() {
             <Link href="/legal/privacy">Privacy Policy</Link> lists exactly what each one holds.
           </p>
           <p>
-            <strong>Two things deletion here cannot reach.</strong> Where a rent payment went
-            through a gateway, that provider keeps its record of the transaction under its own
+            <strong>Two things deletion here cannot reach.</strong> Where a rent payment was made
+            online, the payment provider keeps its record of the transaction under its own
             policy and its own legal duties, in the same way a bank keeps a statement. Erasing your
             account in {APP_NAME} does not erase that, and neither {APP_NAME} nor your hostel can
             make it do so. Separately, notifications already delivered to your phone stay in its

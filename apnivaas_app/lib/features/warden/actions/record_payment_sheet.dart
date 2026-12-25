@@ -331,7 +331,7 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
             // two, and the reason is sound rather than cosmetic — a warden ticking "UPI" is
             // ASSERTING that money arrived in an account they cannot see. Nothing backs that
             // assertion up. A real online payment reaches this ledger from the server, after it
-            // has read the capture back from PayU, and a tenant who wants to pay that way does it
+            // has read the capture back from Cashfree, and a tenant who wants to pay that way does it
             // from their own dashboard.
             //
             // WHAT THIS IS CAREFUL ABOUT. A correction opens on the row the ledger already

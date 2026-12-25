@@ -1,5 +1,4 @@
-/// Payments, for the Super Admin: every PayU payment, the rent still to be sent to owners, and the
-/// route each property's rent takes. The server checks every action again, with a two-step login.
+/// Payments, for the Super Admin: every Cashfree payment, and the route each property's rent takes. The server checks every action again, with a two-step login.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,7 +19,6 @@ String _said(Object e) => SignupFailure.from(e).message;
 void _reload(WidgetRef ref) => ref
   ..invalidate(payOverviewProvider)
   ..invalidate(adminPaymentsProvider)
-  ..invalidate(payablesProvider)
   ..invalidate(propertyRoutesProvider);
 
 class SaRentPaymentsScreen extends StatelessWidget {
@@ -28,18 +26,18 @@ class SaRentPaymentsScreen extends StatelessWidget {
   final int tab;
 
   static Route<void> all() => MaterialPageRoute(builder: (_) => const SaRentPaymentsScreen());
-  static Route<void> routes() => MaterialPageRoute(builder: (_) => const SaRentPaymentsScreen(tab: 2));
+  static Route<void> routes() => MaterialPageRoute(builder: (_) => const SaRentPaymentsScreen(tab: 1));
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
+    length: 2,
     initialIndex: tab,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Payments'),
-        bottom: const TabBar(tabs: [Tab(text: 'Payments'), Tab(text: 'To send'), Tab(text: 'Routes')]),
+        bottom: const TabBar(tabs: [Tab(text: 'Payments'), Tab(text: 'Routes')]),
       ),
-      body: const TabBarView(children: [_PaymentsTab(), _ToSendTab(), _RoutesTab()]),
+      body: const TabBarView(children: [_PaymentsTab(), _RoutesTab()]),
     ),
   );
 }
@@ -122,7 +120,6 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
             padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
             child: Column(children: [
               SaDetailRow(label: 'This month', value: _money(o.monthPaise)),
-              SaDetailRow(label: 'To send', value: _money(o.toSendPaise)),
               SaDetailRow(label: 'Rent is on', value: '${o.ready} of ${o.properties} properties'),
             ]),
           ),
@@ -153,29 +150,35 @@ class _PaymentsTabState extends ConsumerState<_PaymentsTab> {
   }
 }
 
-/// Whether PayU accepts the key and salt saved on the server.
+/// Whether Cashfree accepts the keys saved on the server.
 class _Connection extends ConsumerWidget {
   const _Connection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final setup = ref.watch(payuSetupProvider);
+    final setup = ref.watch(paySetupProvider);
     final (String text, StatusTone tone) = switch (setup) {
       AsyncValue(:final value?) when !value.keysSet => (
-        'PayU is not connected. Save the merchant key and salt from PayU in Supabase, under Edge Functions, Secrets.',
+        'Cashfree is not connected. Save the App ID and Secret Key from Cashfree in Supabase, under Edge Functions, Secrets.',
         StatusTone.error,
       ),
-      AsyncValue(:final value?) when !value.works => ('PayU refused the saved key or salt. Check both in Supabase.', StatusTone.error),
-      AsyncValue(:final value?) when !value.live => ('PayU test mode. No real money moves.', StatusTone.warning),
-      AsyncValue(value: _?) => ('PayU is connected. Save this webhook address in PayU, under Settings, Webhooks.', StatusTone.success),
+      AsyncValue(:final value?) when !value.works => (
+        'Cashfree refused the saved App ID or Secret Key. Check both in Supabase.',
+        StatusTone.error,
+      ),
+      AsyncValue(:final value?) when !value.live => ('Cashfree test mode. No real money moves.', StatusTone.warning),
+      AsyncValue(value: _?) => (
+        'Cashfree is connected. Save this webhook address in Cashfree, under Developers, Webhooks.',
+        StatusTone.success,
+      ),
       AsyncValue(:final error?) => (_said(error), StatusTone.error),
-      _ => ('Checking PayU…', StatusTone.neutral),
+      _ => ('Checking Cashfree…', StatusTone.neutral),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.sm),
       child: SaCard(
         padding: const EdgeInsets.all(Space.md),
-        onTap: () => ref.invalidate(payuSetupProvider),
+        onTap: () => ref.invalidate(paySetupProvider),
         child: Row(children: [
           Icon(
             switch (tone) {
@@ -202,9 +205,8 @@ class _Connection extends ConsumerWidget {
   'captured' when !p.posted => ('Refund this', StatusTone.error),
   'captured' when p.splitState == 'failed' => ('Not sent to owner', StatusTone.error),
   'captured' when p.refundedPaise > 0 => ('Partly refunded', StatusTone.neutral),
-  'captured' when p.payoutId != null => ('Sent to owner', StatusTone.success),
   'captured' => ('Paid', StatusTone.success),
-  'review' => ('Check in PayU', StatusTone.error),
+  'review' => ('Check in Cashfree', StatusTone.error),
   'closed' => ('Not paid', StatusTone.neutral),
   _ => ('Waiting', StatusTone.warning),
 };
@@ -286,8 +288,8 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
           ? 'The payment stays as it is.'
           : p.plan
           ? 'This plan ends at once.'
-          : 'The month counts as unpaid again. If you already sent this rent to the owner, collect it from them.',
-      label: 'What PayU decided',
+          : 'The month counts as unpaid again. If this rent already reached the owner, collect it from them.',
+      label: 'What Cashfree decided',
       action: 'Save',
     );
     if (note != null) await _do((r) => r.closeReview(p.txnId, note, lost: lost));
@@ -296,7 +298,8 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
   @override
   Widget build(BuildContext context) {
     final (label, tone) = _status(p);
-    final canCheck = p.state == 'open' || p.state == 'review' || p.refundState == 'requested' || p.splitState == 'pending';
+    // Also a paid one: a refund made in Cashfree's dashboard shows here even if its message was lost.
+    final canCheck = p.state == 'open' || p.state == 'review' || (p.captured && p.leftPaise > 0);
     return Scaffold(
       appBar: AppBar(title: Text(_what(p))),
       body: ListView(
@@ -316,13 +319,9 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
                 ('Owner', p.owner),
                 ('Route', p.plan ? null : p.route?.label),
                 ('Paid on', p.capturedAt == null ? null : dayLabel(p.capturedAt!)),
-                ('PayU ID', p.payuId),
+                ('Cashfree ID', p.cfPaymentId),
                 ('Bank ref', p.bankRef),
                 ('Order', p.txnId),
-                ('PayU paid in', p.settledPaise == null || p.settledOn == null ? null : '${_money(p.settledPaise!)} on ${dayLabel(p.settledOn!)}'),
-                ('PayU bank ref', p.settlementRef),
-                ('Sent to owner', p.payoutOn == null ? null : dayLabel(p.payoutOn!)),
-                ('Transfer ref', p.payoutRef),
                 ('Refunded', p.refundedPaise == 0 ? null : _money(p.refundedPaise)),
               ])
                 if (value != null) SaDetailRow(label: label, value: value),
@@ -332,13 +331,13 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
           if (_error != null) ...[FormNote(_error!), const SizedBox(height: Space.sm)],
           if (_busy) const Center(child: CircularProgressIndicator()) else ...[
             if (canCheck)
-              FilledButton(onPressed: () => _do((r) => r.act('check', p.txnId)), child: const Text('Check with PayU')),
+              FilledButton(onPressed: () => _do((r) => r.act('check', p.txnId)), child: const Text('Check with Cashfree')),
             if (p.canSplitAgain)
               FilledButton(onPressed: () => _do((r) => r.act('retry_split', p.txnId)), child: const Text('Send to the owner again')),
             if (p.state == 'review')
               OutlinedButton(
                 onPressed: () async {
-                  final note = await _askText(context, title: 'Close as not paid?', label: 'What PayU shows', action: 'Close');
+                  final note = await _askText(context, title: 'Close as not paid?', label: 'What Cashfree shows', action: 'Close');
                   if (note != null) await _do((r) => r.closeReview(p.txnId, note));
                 },
                 child: const Text('Close as not paid'),
@@ -347,20 +346,17 @@ class _PaymentPageState extends ConsumerState<_PaymentPage> {
               OutlinedButton(onPressed: () => _endDispute(lost: false), child: const Text('Dispute won')),
               OutlinedButton(onPressed: () => _endDispute(lost: true), child: const Text('Dispute lost')),
             ],
-            if (p.payoutId != null)
-              OutlinedButton(
-                onPressed: () => _do((r) => r.undoTransfer(p.payoutId!)),
-                child: const Text('Undo the transfer entry'),
-              ),
             if (p.canRefund)
               OutlinedButton(
                 onPressed: () async {
                   final reason = await _askText(
                     context,
                     title: 'Refund ${_money(p.leftPaise)}?',
-                    body: p.payoutId == null
-                        ? 'It goes back to the account it was paid from.${p.plan ? ' This plan ends at once.' : ''}'
-                        : 'This rent was already sent to the owner. The refund comes from your PayU balance, so collect it from the owner.',
+                    body: [
+                      'It goes back to the account it was paid from.',
+                      if (p.plan) 'This plan ends at once.',
+                      if (p.splitState == 'done') 'This rent already went to the owner, so collect it from them.',
+                    ].join(' '),
                     label: 'Reason',
                     action: 'Refund',
                   );
@@ -422,161 +418,6 @@ class _TextDialogState extends State<_TextDialog> {
   );
 }
 
-// ───────────────────────── To send ─────────────────────────
-
-class _ToSendTab extends ConsumerWidget {
-  const _ToSendTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => _ListOf<Payable>(
-    value: ref.watch(payablesProvider),
-    empty: 'Every owner has their rent.',
-    row: (p) => _PayableCard(key: ValueKey(p.items.map((i) => i.txnId).join()), payable: p),
-  );
-}
-
-class _PayableCard extends ConsumerStatefulWidget {
-  const _PayableCard({super.key, required this.payable});
-  final Payable payable;
-  @override
-  ConsumerState<_PayableCard> createState() => _PayableCardState();
-}
-
-class _PayableCardState extends ConsumerState<_PayableCard> {
-  /// Starts with what PayU has already put in the bank: that money can be sent today.
-  late final Set<String> _picked = {for (final i in widget.payable.items) if (i.inBank) i.txnId};
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final p = widget.payable;
-    final paise = p.items.where((i) => _picked.contains(i.txnId)).fold(0, (sum, i) => sum + i.paise);
-    return SaCard(
-      padding: const EdgeInsets.all(Space.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(p.property, style: t.textTheme.titleMedium),
-          Text([p.owner, ?p.phone].join(' · '), style: t.textTheme.bodySmall),
-          const SizedBox(height: Space.xs),
-          if (p.upi == null)
-            const FormNote('The owner has not added a UPI ID. Ask them to open Online rent in their app.')
-          else
-            Row(children: [
-              Expanded(child: Text([p.upi!, ?p.payee].join('\n'))),
-              SaCopyButton(text: p.upi!, label: 'UPI ID'),
-            ]),
-          for (final i in p.items)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _picked.contains(i.txnId),
-              onChanged: (on) => setState(() => on == true ? _picked.add(i.txnId) : _picked.remove(i.txnId)),
-              title: Text('${i.tenant} · ${_money(i.paise)}'),
-              subtitle: Text('${monthLabel(i.month)} · ${i.inBank ? 'in your bank' : 'still with PayU'}'),
-            ),
-          const SizedBox(height: Space.xs),
-          FilledButton(
-            onPressed: paise == 0
-                ? null
-                : () async {
-                    final saved = await showModalBottomSheet<bool>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      showDragHandle: true,
-                      builder: (_) => _TransferSheet(txnIds: _picked.toList(), paise: paise, to: p.upi ?? p.owner),
-                    );
-                    if (saved == true) _reload(ref);
-                  },
-            child: Text(paise == 0 ? 'Choose payments' : 'I sent ${_money(paise)}'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TransferSheet extends ConsumerStatefulWidget {
-  const _TransferSheet({required this.txnIds, required this.paise, required this.to});
-  final List<String> txnIds;
-  final int paise;
-  final String to;
-  @override
-  ConsumerState<_TransferSheet> createState() => _TransferSheetState();
-}
-
-class _TransferSheetState extends ConsumerState<_TransferSheet> {
-  final _bankRef = TextEditingController();
-  DateTime _on = DateTime.now();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _bankRef.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(paymentsRepositoryProvider)
-          .recordTransfer(widget.txnIds, bankRef: _bankRef.text.trim(), paise: widget.paise, on: _on);
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) setState(() => _error = _said(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg + MediaQuery.viewInsetsOf(context).bottom),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('${_money(widget.paise)} sent', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: Space.xxs),
-        Text('Record a transfer you already made to ${widget.to}. This does not move money.'),
-        const SizedBox(height: Space.md),
-        TextField(
-          controller: _bankRef,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Bank reference (UTR)'),
-        ),
-        const SizedBox(height: Space.sm),
-        OutlinedButton.icon(
-          onPressed: _busy
-              ? null
-              : () async {
-                  final now = DateTime.now();
-                  final day = await showDatePicker(
-                    context: context,
-                    initialDate: _on,
-                    firstDate: now.subtract(const Duration(days: 60)),
-                    lastDate: now,
-                  );
-                  if (day != null && mounted) setState(() => _on = day);
-                },
-          icon: const Icon(Icons.event_rounded),
-          label: Text(dayLabel(_on)),
-        ),
-        const SizedBox(height: Space.md),
-        if (_error != null) ...[FormNote(_error!), const SizedBox(height: Space.sm)],
-        BusyFilledButton(label: 'Save', busy: _busy, onPressed: _save),
-      ],
-    ),
-  );
-}
-
 // ───────────────────────── Routes ─────────────────────────
 
 class _RoutesTab extends ConsumerWidget {
@@ -616,27 +457,28 @@ class _RouteSheet extends ConsumerStatefulWidget {
 
 class _RouteSheetState extends ConsumerState<_RouteSheet> {
   late RentRoute? _route = widget.property.needsReview ? null : widget.property.route;
-  late final _child = TextEditingController(text: widget.property.childKey);
-  late final _approval = TextEditingController(text: widget.property.approvalRef);
+  late final _vendor = TextEditingController(text: widget.property.vendorId);
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _child.dispose();
-    _approval.dispose();
+    _vendor.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
+    final vendor = _route == RentRoute.owner ? _vendor.text.trim() : null;
+    if (vendor != null && !RegExp(r'^[A-Za-z0-9_-]{1,50}$').hasMatch(vendor)) {
+      setState(() => _error = 'Enter the vendor ID exactly as Cashfree shows it.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref
-          .read(paymentsRepositoryProvider)
-          .setRoute(widget.property.hostelId, _route, childKey: _child.text.trim(), approvalRef: _approval.text.trim());
+      await ref.read(paymentsRepositoryProvider).setRoute(widget.property.hostelId, _route, vendorId: vendor);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) setState(() => _error = _said(e));
@@ -646,9 +488,8 @@ class _RouteSheetState extends ConsumerState<_RouteSheet> {
   }
 
   static const _about = {
-    RentRoute.owner: 'PayU pays the owner directly. PayU must switch on Split Payments for you, and the owner needs a PayU account under yours.',
-    RentRoute.platform: 'PayU pays your bank account, and you send the full rent on. Only after PayU approves this in writing.',
-    RentRoute.own: 'You run this property yourself, so the rent is yours.',
+    RentRoute.owner: 'Cashfree sends the full rent to the owner. Easy Split must be on in Cashfree, with the owner added there as a vendor.',
+    RentRoute.own: 'You run this property yourself. The rent goes to your own Cashfree account.',
   };
 
   @override
@@ -681,26 +522,17 @@ class _RouteSheetState extends ConsumerState<_RouteSheet> {
                 ),
             ]),
           ),
-          if (_route != null && ref.watch(payuSetupProvider).value?.works == false) ...[
+          if (_route != null && ref.watch(paySetupProvider).value?.works == false) ...[
             const SizedBox(height: Space.sm),
-            const FormNote('PayU is not connected yet, so tenants cannot pay this way. Choose Off, or save the PayU key and salt first.'),
+            const FormNote('Cashfree is not connected yet, so tenants cannot pay this way. Choose Off, or save the Cashfree keys first.'),
           ],
           if (_route == RentRoute.owner) ...[
             const SizedBox(height: Space.sm),
             TextField(
-              controller: _child,
+              controller: _vendor,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Owner\'s PayU merchant key'),
+              decoration: const InputDecoration(labelText: 'Vendor ID in Cashfree Easy Split'),
             ),
-          ],
-          if (_route == RentRoute.platform) ...[
-            const SizedBox(height: Space.sm),
-            TextField(
-              controller: _approval,
-              maxLength: 80,
-              decoration: const InputDecoration(labelText: 'PayU approval (mail date or ticket number)'),
-            ),
-            Text(p.upi == null ? 'The owner has not added a UPI ID yet.' : 'The owner wants the rent on ${p.upi}.'),
           ],
           const SizedBox(height: Space.md),
           if (_error != null) ...[FormNote(_error!), const SizedBox(height: Space.sm)],

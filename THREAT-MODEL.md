@@ -16,15 +16,18 @@ project; the old web wrapper was removed on 2026-10-14. **No** background
 workers/queues, **no** AI/LLM integration, **no** second backend.
 
 There IS a payment provider and there IS a webhook, and both widen this model:
-  * **PayU** takes online rent and plan payments (since December 2026; the earlier gateways are
-    gone). Four Edge Functions talk to it: `payu-checkout`, `payu-return`, `payu-worker` and
-    `payu-admin`. They call only PayU's fixed addresses, never one built from user input.
-  * **`payu-return`** is the one UNAUTHENTICATED entry point: PayU and the payer's browser are not
-    signed-in users. Nothing it receives is believed. It checks PayU's hash where there is one,
-    takes the payment number, and asks PayU's own status service what happened. Only that answer
-    can post rent, once per payment. Treat it as the highest-value control in the application.
-  * The website never loads PayU's scripts: it posts a form the server signed to PayU's page, and
-    the CSP allows form posts to `payu.in` only (`lib/security-headers.ts`).
+  * **Cashfree** takes online rent and plan payments, and is the only payment provider. Four Edge
+    Functions deal with it: `pay-checkout`, `pay-webhook`, `pay-worker` and `pay-admin`. They call
+    only Cashfree's fixed addresses, never one built from user input.
+  * **`pay-webhook`** is the one UNAUTHENTICATED entry point: Cashfree is not a signed-in user. It
+    checks Cashfree's signature over the raw body and the age of the message, and answers 401 to
+    anything else. A payment or refund message only makes the server ask Cashfree's own API what
+    happened. Only that answer can post rent, once per payment. Treat it as the highest-value control
+    in the application.
+  * The website loads one script that is not ours: Cashfree's checkout from `sdk.cashfree.com`, and
+    only when somebody presses Pay. Cashfree does not allow a copy of it, so its content is trusted
+    like the payment page itself. The CSP allows frames and form posts to `cashfree.com`
+    only (`lib/security-headers.ts`).
 
 Trust boundaries, outermost first:
 

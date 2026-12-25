@@ -16,7 +16,7 @@ export default function DeliveryPage() {
       <DocHeader
         title="Shipping and delivery policy"
         summary={`${LEGAL.operatorName} provides ${LEGAL.productName} online through this website and the Android app. The service is entirely digital. There are no physical goods, shipping charges or delivery addresses.`}
-        updated="2026-12-24"
+        updated="2026-12-25"
       />
       <DocBody>
         <Section id="access" title="Getting access">
@@ -28,8 +28,8 @@ export default function DeliveryPage() {
           <ul>
             <li>
               <strong>Owners.</strong> When you create your own account, your first workspace is
-              free for one month. After that, access follows your plan: it starts as soon as PayU
-              confirms the payment, with nothing to install or wait for.
+              free for one month. After that, access follows your plan: it starts as soon as Cashfree
+              Payments confirms the payment, with nothing to install or wait for.
             </li>
             <li>
               <strong>Tenants.</strong> Your property manages admissions and room assignments.
@@ -44,18 +44,14 @@ export default function DeliveryPage() {
 
         <Section id="payments" title="How rent payments are confirmed">
           <p>
-            Where online rent is switched on, tenants pay through PayU. {LEGAL.productName} checks
-            each payment with PayU and marks the month as paid as soon as PayU confirms it, usually
+            Where online rent is switched on, tenants pay through Cashfree Payments. {LEGAL.productName} checks
+            each payment with Cashfree and marks the month as paid as soon as Cashfree confirms it, usually
             within seconds. The receipt is then in the app.
           </p>
           <p>
-            Where the owner takes rent on their own UPI ID instead, the money goes from the tenant&rsquo;s
-            bank to the owner&rsquo;s. The month is marked as paid only when the owner confirms it.
-          </p>
-          <p>
-            Rent paid through PayU goes on in full to the property owner: PayU pays it into the
-            owner&rsquo;s own PayU account or, where PayU has approved that arrangement, to {LEGAL.operatorName}, which sends
-            it on to the UPI ID the owner gave. The owner sees each step in the app.
+            The full rent goes on to the property owner: Cashfree pays it into the owner&rsquo;s own
+            account or, where the property is run by the holder of our Cashfree account, into that
+            account. The owner sees each payment in the app.
           </p>
           <p>
             Staff can also record payments received at the property. If a receipt is missing or

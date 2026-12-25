@@ -1,20 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { payWithPayu, type PayOrder, type PayReply } from "@/lib/actions/payu";
-import { formatINR } from "@/lib/utils";
+import { payOnline, type PayOrder, type PayReply } from "@/lib/actions/pay-online";
+import { formatPaise } from "@/lib/utils";
 
-/** The words for every answer. `hold` hides the pay button, so nobody pays twice while a bank decides. */
+/**
+ * The words for every answer. `hold` hides the pay button. It stays while a bank is quiet, because a payment
+ * that was only closed looks the same, and the server hands out the same order, which is paid only once.
+ */
 function words(r: PayReply, plan: boolean): { text: string; hold: boolean } {
-  const amount = formatINR((r.amount_paise ?? 0) / 100);
+  const amount = formatPaise(r.amount_paise ?? 0);
   switch (r.state) {
     case "received":
       return { text: plan ? `We received ${amount}. Your plan is active.` : `We received ${amount}. Your rent is marked as paid.`, hold: true };
     case "waiting":
-      return { text: "Your bank has not answered yet. If money left your account, do not pay again.", hold: true };
+      return { text: "Your bank has not answered yet. If money left your account, do not pay again.", hold: false };
     case "checking":
       return { text: "We are checking this payment. Do not pay again. We will tell you when it is done.", hold: true };
     case "paid":
@@ -40,29 +43,52 @@ function words(r: PayReply, plan: boolean): { text: string; hold: boolean } {
     case "no_stay":
     case "no_rent":
       return { text: "There is no rent to pay online for this month.", hold: true };
-    default:
+    case "need_email":
       return { text: "", hold: false };
+    default:
+      return { text: "The payment was not finished. You can try again.", hold: false };
   }
 }
 
-/** Posts the signed form to PayU's page. The browser leaves this site for it. */
-function goToPayu({ action, fields }: PayReply) {
-  const url = new URL(action ?? "");
-  if (url.protocol !== "https:" || !["secure.payu.in", "test.payu.in"].includes(url.host) || url.pathname !== "/_payment" || !fields) {
-    throw new Error("Not a PayU form");
-  }
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = url.href;
-  for (const [name, value] of Object.entries(fields)) {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = name;
-    input.value = value;
-    form.append(input);
-  }
-  document.body.append(form);
-  form.submit();
+type CashfreeSdk = (config: { mode: "production" | "sandbox" }) => {
+  checkout(options: { paymentSessionId: string; redirectTarget: "_self" }): Promise<{ redirect?: boolean }>;
+};
+
+/** Cashfree requires its script to come from its own address. */
+const SDK = "https://sdk.cashfree.com/js/v3/cashfree.js";
+let loading: Promise<CashfreeSdk> | null = null;
+
+function loadCashfree(): Promise<CashfreeSdk> {
+  loading ??= new Promise<CashfreeSdk>((resolve, reject) => {
+    const script = document.createElement("script");
+    const stop = () => {
+      loading = null; // The next tap loads it again.
+      script.remove();
+      reject(new Error("Cashfree did not load"));
+    };
+    const timer = window.setTimeout(stop, 20_000);
+    script.src = SDK;
+    script.onerror = () => { window.clearTimeout(timer); stop(); };
+    script.onload = () => {
+      window.clearTimeout(timer);
+      const sdk = (window as { Cashfree?: CashfreeSdk }).Cashfree;
+      if (sdk) resolve(sdk);
+      else stop();
+    };
+    document.head.append(script);
+  });
+  return loading;
+}
+
+/**
+ * Opens Cashfree's page. True when the browser is leaving this site for it. On a phone Cashfree may show it
+ * over this page instead: then this waits until that is closed, and only our server knows how it ended.
+ */
+async function goToCashfree({ session, environment }: PayReply): Promise<boolean> {
+  if (!session || (environment !== "production" && environment !== "sandbox")) throw new Error("No payment session");
+  const cashfree = (await loadCashfree())({ mode: environment });
+  const result = await cashfree.checkout({ paymentSessionId: session, redirectTarget: "_self" });
+  return result?.redirect === true;
 }
 
 export interface PayChoice {
@@ -72,45 +98,54 @@ export interface PayChoice {
 
 /**
  * One or more pay buttons with a single answer below them. `checkFirst` looks up a payment that was
- * started earlier, for example when the payer comes back from PayU.
+ * started earlier, for example when the payer comes back from Cashfree.
  */
-export function PayWithPayu({ choices, checkFirst = false }: { choices: PayChoice[]; checkFirst?: boolean }) {
+export function PayOnline({ choices, checkFirst = false }: { choices: PayChoice[]; checkFirst?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(checkFirst ? "check" : null);
   const [note, setNote] = useState("");
   const [hold, setHold] = useState(false);
-  /** The bank or PayU still has to answer, so asking again makes sense. */
+  /** The bank or Cashfree still has to answer, so asking again makes sense. */
   const [pending, setPending] = useState(false);
-  const [canRestart, setCanRestart] = useState(false);
-  /** The payer has said that no money left their account, so the unfinished payment may be replaced. */
-  const [restart, setRestart] = useState(false);
   const [askEmail, setAskEmail] = useState<PayChoice | null>(null);
+  const slow = useRef(0);
+  const started = useRef(false);
   const first = choices[0];
 
   const run = useCallback(
-    async (choice: PayChoice, options: { open?: boolean; email?: string; restart?: boolean } = {}) => {
+    async (choice: PayChoice, options: { open?: boolean; email?: string } = {}) => {
+      window.clearTimeout(slow.current);
       setBusy(options.open ? choice.label : "check");
       let leaving = false;
       try {
-        const result = await payWithPayu(choice.order, options);
+        let result = await payOnline(choice.order, options);
+        if (result.ok && result.data.state === "ready" && options.open) {
+          setAskEmail(null);
+          setNote("");
+          leaving = await goToCashfree(result.data);
+          started.current = true;
+          if (leaving) {
+            slow.current = window.setTimeout(() => {
+              setBusy(null);
+              setNote("The payment page did not open. Please try again.");
+            }, 15_000);
+            return;
+          }
+          setBusy("check");
+          result = await payOnline(choice.order);
+        }
         if (!result.ok) return setNote(result.error);
         const reply = result.data;
         setAskEmail(reply.state === "need_email" ? choice : null);
-        if (reply.state === "ready") {
-          goToPayu(reply);
-          leaving = true;
-          return;
-        }
         const said = words(reply, choice.order.purpose === "plan");
         setNote(said.text);
         setHold(said.hold);
         setPending(reply.state === "waiting" || reply.state === "checking");
-        setCanRestart(reply.state === "waiting" && reply.can_restart === true);
-        setRestart(false);
-        // A failed payment is closed now, so the page may offer another way to pay.
         if (reply.state === "received" || reply.state === "failed") router.refresh();
       } catch {
-        setNote("This payment could not be started. Please try again.");
+        setNote(started.current
+          ? "We could not check this payment. If money left your account, do not pay again. Refresh this page in a minute."
+          : "This payment could not be started. Please try again.");
       } finally {
         if (!leaving) setBusy(null);
       }
@@ -122,10 +157,13 @@ export function PayWithPayu({ choices, checkFirst = false }: { choices: PayChoic
     if (checkFirst && first) void run(first);
     // Coming back with the browser's Back button restores this page as it was left: ask again.
     const back = (e: PageTransitionEvent) => {
-      if (e.persisted && first) void run(first);
+      if (e.persisted && started.current && first) void run(first);
     };
     window.addEventListener("pageshow", back);
-    return () => window.removeEventListener("pageshow", back);
+    return () => {
+      window.clearTimeout(slow.current);
+      window.removeEventListener("pageshow", back);
+    };
     // Only once: `choices` is a new array on every render of the page above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -136,11 +174,11 @@ export function PayWithPayu({ choices, checkFirst = false }: { choices: PayChoic
       {hold || askEmail ? null : (
         <div className="grid gap-2">
           {choices.map((c) => (
-            <Button key={c.label} size="xl" disabled={busy !== null} loading={busy === c.label} onClick={() => run(c, { open: true, restart })}>
+            <Button key={c.label} size="xl" disabled={busy !== null} loading={busy === c.label} onClick={() => run(c, { open: true })}>
               <Lock aria-hidden /> {c.label}
             </Button>
           ))}
-          <p className="text-center text-xs text-muted">UPI, cards and net banking. Secure payment by PayU.</p>
+          <p className="text-center text-xs text-muted">{first.order.purpose === "rent" ? "Pay with any UPI app." : "UPI, cards and net banking."} Secure payment by Cashfree Payments.</p>
         </div>
       )}
       {askEmail ? (
@@ -148,7 +186,7 @@ export function PayWithPayu({ choices, checkFirst = false }: { choices: PayChoic
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(askEmail, { open: true, restart, email: String(new FormData(e.currentTarget).get("email") ?? "") });
+            void run(askEmail, { open: true, email: String(new FormData(e.currentTarget).get("email") ?? "") });
           }}
         >
           <label className="block text-sm">
@@ -161,25 +199,7 @@ export function PayWithPayu({ choices, checkFirst = false }: { choices: PayChoic
       ) : null}
       <p role="status" className="text-sm text-label empty:hidden">{busy === "check" ? "Checking your payment…" : note}</p>
       {pending ? (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="lg" disabled={busy !== null} onClick={() => run(first)}>Check again</Button>
-          {canRestart ? (
-            <Button
-              variant="ghost"
-              size="lg"
-              disabled={busy !== null}
-              onClick={() => {
-                if (!window.confirm("First check your bank messages. Go on only if no money left your account.")) return;
-                setRestart(true);
-                setHold(false);
-                setPending(false);
-                setNote("");
-              }}
-            >
-              Money was not taken
-            </Button>
-          ) : null}
-        </div>
+        <Button variant="outline" size="lg" disabled={busy !== null} onClick={() => run(first)}>Check again</Button>
       ) : null}
     </div>
   );

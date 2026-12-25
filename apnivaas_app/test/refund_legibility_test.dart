@@ -87,7 +87,7 @@ Map<String, dynamic> _refundRow({
       'created_at': '2026-09-12T06:29:00.000Z',
     };
 
-/// A refund instructed but not yet moved — asked for in PayU.
+/// A refund instructed but not yet moved — asked for in Cashfree.
 Map<String, dynamic> _pendingRefundRow() => _refundRow(
       id: 'a7f2b913-05de-4c88-b6a1-2e94c07f5d31',
       status: 'pending',

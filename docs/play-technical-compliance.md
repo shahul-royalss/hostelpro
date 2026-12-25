@@ -341,10 +341,10 @@ An APK is a zip archive anyone can download and unpack, so this is not a theoret
 
 Verified on the staged artifact:
 
-- PayU's key and salt appear nowhere under `apnivaas_app/`
+- Cashfree's Secret Key appears nowhere under `apnivaas_app/`
 - every JWT literal in the client decodes to `"role":"anon"` — the anon key is public by design
   and grants nothing without RLS; there is **no** `service_role` key
-- the service-role key and PayU's key and salt live only as Supabase Edge Function secrets, set
+- the service-role key and Cashfree's App ID and Secret Key live only as Supabase Edge Function secrets, set
   with `supabase secrets set` and never committed
 
 `scripts/release.sh` re-checks all of this on every build and refuses to stage on a hit.

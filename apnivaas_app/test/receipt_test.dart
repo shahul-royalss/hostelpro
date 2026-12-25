@@ -148,7 +148,7 @@ void main() {
       final online = Receipt.forFeePayment(FeePayment.fromJson({
         'id': _feeRowId, 'hostel_id': _hostelId, 'student_id': _studentId, 'period_month': '2026-12',
         'amount_due': 5000, 'amount_paid': 5000, 'status': 'paid', 'paid_on': '2026-12-05', 'mode': 'upi',
-        'notes': 'Paid online · PayU 403993715', 'recorded_by': null,
+        'notes': 'Paid online · Cashfree 403993715', 'recorded_by': null,
         'created_at': '2026-12-05T09:15:00Z', 'updated_at': '2026-12-05T09:15:00Z',
       }))!;
       expect(online.channel, ReceiptChannel.online);

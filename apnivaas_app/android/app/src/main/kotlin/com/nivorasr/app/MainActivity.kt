@@ -2,18 +2,13 @@ package com.nivorasr.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.install.model.UpdateAvailability
-import java.io.ByteArrayOutputStream
 import java.util.Locale
-import kotlin.concurrent.thread
 
 // A FragmentActivity because local_auth's BiometricPrompt needs one (round 3 app lock).
 class MainActivity : FlutterFragmentActivity() {
@@ -34,23 +29,6 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/truecaller")
             .setMethodCallHandler { call, result ->
                 if (call.method == "authorize") truecaller.authorize(result) else result.notImplemented()
-            }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/payu")
-            .setMethodCallHandler { call, result ->
-                if (call.method != "openUpi") result.notImplemented()
-                else result.success(openPayuUpi((call.arguments as? Map<*, *>)?.get("uri") as? String))
-            }
-        // Free rent: the payment apps on this phone, and opening the one the tenant picked.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "apnivaas/upi")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "apps" -> thread {
-                        val apps = upiApps()
-                        runOnUiThread { result.success(apps) }
-                    }
-                    "open" -> result.success(openUpiApp(call.argument<String>("package"), call.argument<String>("link")))
-                    else -> result.notImplemented()
-                }
             }
         // Round 6: the Play Store and Google Maps, as apps. "openStore" opens this app's own
         // listing in the Play Store app and "openMap" a geo: pin in a maps app. Neither builds an
@@ -124,97 +102,6 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         return false
-    }
-
-    /** The apps that answer `upi://pay`, with their own names and icons. The list never leaves the phone. */
-    private fun upiApps(): List<Map<String, Any>> = try {
-        val pay = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
-        // Not filtered by ActivityInfo.enabled: that is only what the other app's manifest says. Payment
-        // apps switch their UPI screen on after registration, so the check hid every real one. The query
-        // leaves out what is switched off.
-        @Suppress("DEPRECATION")
-        val ready = packageManager.queryIntentActivities(pay, PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo }.filter { it.exported }.map { it.packageName }
-        // One that does not take UPI links yet can still be opened to pay a UPI ID.
-        val known = listOf("com.phonepe.app", "com.google.android.apps.nbu.paisa.user", "net.one97.paytm", "in.org.npci.upiapp")
-            .filter { packageManager.getLaunchIntentForPackage(it) != null }
-        (ready + known).distinct().filter { it != packageName }
-            .mapNotNull { pkg ->
-                try {
-                    val info = packageManager.getApplicationInfo(pkg, 0)
-                    val picture = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
-                    info.loadIcon(packageManager).apply { setBounds(0, 0, 144, 144) }.draw(Canvas(picture))
-                    val icon = ByteArrayOutputStream()
-                    picture.compress(Bitmap.CompressFormat.PNG, 100, icon)
-                    mapOf(
-                        "package" to pkg,
-                        "name" to info.loadLabel(packageManager).toString(),
-                        "icon" to icon.toByteArray(),
-                    )
-                } catch (_: Exception) {
-                    null
-                }
-            }
-    } catch (_: RuntimeException) {
-        emptyList()
-    }
-
-    /** With a [link] the app opens on that payment, without one on its own first screen. */
-    private fun openUpiApp(pkg: String?, link: String?): Boolean {
-        if (pkg.isNullOrBlank()) return false
-        val view = when {
-            link == null -> packageManager.getLaunchIntentForPackage(pkg)
-            link.startsWith("upi://pay?") -> Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(pkg)
-            else -> null
-        } ?: return false
-        return try {
-            startActivity(view)
-            true
-        } catch (_: RuntimeException) {
-            false
-        }
-    }
-
-    // The hosted checkout supplies the payment details. A successful launch says
-    // nothing about payment status, which must be verified on the server.
-    private fun openPayuUpi(raw: String?): Boolean {
-        if (raw.isNullOrBlank() || raw.length > 8192 || raw.any { it.isISOControl() }) return false
-        var target: String? = null
-        val link = when {
-            raw.startsWith("upi://pay?") -> raw
-            raw.startsWith("intent://pay?") && raw.endsWith(";end") -> {
-                // Extract only the UPI scheme and target package. Never launch a
-                // supplied Android Intent, component, flag, extra or fallback URL.
-                val marker = "#Intent;"
-                if (!raw.contains(marker)) return false
-                val attributes = raw.substringAfter(marker).removeSuffix(";end").split(';')
-                if (attributes.filter { it.startsWith("scheme=") }.singleOrNull() != "scheme=upi") return false
-                val pkg = attributes.filter { it.startsWith("package=") }.singleOrNull()
-                    ?.removePrefix("package=") ?: return false
-                if (pkg.length > 255 || !pkg.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z][a-zA-Z0-9_]*)+"))) return false
-                target = pkg
-                "upi:" + raw.substringBefore(marker).removePrefix("intent:")
-            }
-            else -> return false
-        }
-        return try {
-            val uri = Uri.parse(link)
-            if (uri.encodedAuthority != "pay" || !uri.encodedPath.isNullOrEmpty() || uri.fragment != null ||
-                uri.getQueryParameters("pa").singleOrNull().isNullOrBlank()) return false
-            val view = Intent(Intent.ACTION_VIEW, uri).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-                if (target != null) setPackage(target)
-            }
-            @Suppress("DEPRECATION")
-            val handlers = packageManager.queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY)
-            // As in upiApps(): no look at ActivityInfo.enabled.
-            if (handlers.none { it.activityInfo.exported && it.activityInfo.packageName != packageName &&
-                    (target == null || it.activityInfo.packageName == target) }) return false
-            startActivity(if (target == null) Intent.createChooser(view, "Pay with") else view)
-            true
-        } catch (_: RuntimeException) {
-            false
-        }
     }
 
     private fun showAuthenticatorIme() {

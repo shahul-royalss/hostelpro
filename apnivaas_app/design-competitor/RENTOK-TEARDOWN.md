@@ -199,7 +199,7 @@ bump. Copy the **experience**, not the data collection.
 | Server-driven home blocks, stories, coach marks | Fixed role dashboards |
 | Late fine rules, lock-in, notice period, advances | Partly (rent, dues, receipts) |
 | Electricity meters, bulk charges from CSV | Not yet |
-| Auto-debit, virtual account per tenant | Razorpay checkout and route transfers |
+| Auto-debit, virtual account per tenant | Cashfree checkout, the rent goes to the owner |
 | Rent agreement wizard with e-sign | Not yet |
 | Gate entry/exit, curfew, late-entry approvals | Leave requests only |
 | Wi-Fi / location attendance | Not yet |

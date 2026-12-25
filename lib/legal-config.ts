@@ -129,18 +129,18 @@ export const LEGAL = {
  * runs through its app; Google Play tells the app when a newer version exists. Row:
  * db/migrations/2026-11-01-legal-version-round6.sql.
  */
-/* 2026-11-04: rent online through a payment provider that PayU has since replaced. */
+/* 2026-11-04: rent online through a payment provider. */
 /* 2026-11-15: direct owner UPI with bank-credit matching, statement references and manual
  * refund/reversal record. Row: db/migrations/2026-11-15-legal-version-direct-upi.sql. */
-/* 2026-12-23 (PayU): every online payment goes through PayU, the month is marked paid once PayU
- * confirms it to our server, and the text says where the rent goes from there; the app is also for
- * flats and houses, shops and offices, and societies and groups. Direct UPI claims are gone. The
- * permission count is unchanged, at twelve. Row: db/migrations/2026-12-23-legal-version-payu.sql. */
-/* 2026-12-24 (free rent): a tenant can pay the owner's own UPI ID, and the month is paid only when the
- * owner confirms. The text says what is stored and who sees it, that this money never passes through
- * us, and that the list of payment apps stays on the phone. PayU and the twelve permissions are
- * unchanged. Row: db/migrations/2026-12-24-legal-version-direct-rent.sql. */
-export const LEGAL_VERSION = "2026-12-24";
+/* 2026-12-23: one payment provider for every online payment; the app is also for flats and houses, shops
+ * and offices, and societies and groups. Row: db/migrations/2026-12-23-legal-version-payu.sql. */
+/* 2026-12-24: rent straight to the owner's UPI ID. Row: db/migrations/2026-12-24-legal-version-direct-rent.sql. */
+/* 2026-12-25 (Cashfree): Cashfree Payments India Private Limited is the only payment provider, for rent
+ * and plans. The text says what it receives and why, that rent goes to the owner through Easy Split or to
+ * the holder of our Cashfree account for their own property, and that a month is paid only when Cashfree
+ * confirms it to our server. The other ways to pay are gone. The permission count is unchanged, at twelve.
+ * Row: db/migrations/2026-12-25-legal-version-cashfree.sql. */
+export const LEGAL_VERSION = "2026-12-25";
 
 /**
  * Android application id, so the deletion page can name the app Play users installed.

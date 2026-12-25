@@ -1,7 +1,7 @@
 # Edge Functions — deploy runbook
 
 **No secret value appears in this file, or anywhere else in this repository.** Everything below
-tells you which secret to set and how to set it; the values come from the Supabase and PayU
+tells you which secret to set and how to set it; the values come from the Supabase and Cashfree
 dashboards and go straight into Supabase's secret store. Nothing is committed.
 
 ---
@@ -20,10 +20,10 @@ APK is a *published* service-role key, and there is no way to un-publish it.
 So the key never goes near the phone. It lives in Supabase's secret store, is injected into the
 Edge Function process at runtime, and the phone holds nothing but an ordinary user session. The
 phone asks; the server decides and acts. The only Supabase credential in the app is the **anon
-key**, which is meant to be public. PayU's key and salt are not in the app at all.
+key**, which is meant to be public. Cashfree's App ID and Secret Key are not in the app at all.
 
-Every screen completes inside the app. PayU's payment page is the one web page, and it opens inside the
-app's payment screen.
+Every screen completes inside the app. Cashfree's payment page is the one web page, and Cashfree's own
+library shows it inside the app.
 
 ---
 
@@ -92,10 +92,10 @@ afterwards — the only difference is that nothing arrives while the app is clos
 | `sa-owner-account` | `super_admin` | Resets a hostel owner's password, or moves their login to a new email. The owner is resolved from the hostel, never sent | **on** (default) |
 | `owner-create-staff` | `owner` | Creates the manager or warden login for a hostel that owner owns | **on** (default) |
 | `warden-register-student` | `warden` | Creates a student login, uploads photo + ID proof, writes the students row and assigns a bed | **on** (default) |
-| `payu-checkout` | any signed-in payer | Opens a payment for the caller's own rent or plan, or checks one | **on** (default) |
-| `payu-return` | PayU (no user) | Where PayU sends the payer back, and its webhooks. Marks nothing as paid by itself: it asks PayU's server | **off** — see §5 |
-| `payu-worker` | the database's own job | Checks open payments, refunds and settlements every five minutes | **on** (default) |
-| `payu-admin` | `super_admin` with two-step login | Refunds, checks one payment, shows whether PayU is connected | **on** (default) |
+| `pay-checkout` | any signed-in payer | Opens a payment for the caller's own rent or plan, or checks one | **on** (default) |
+| `pay-webhook` | Cashfree (no user) | Receives Cashfree's signed messages. Marks nothing as paid by itself: it asks Cashfree's API | **off** — see §5 |
+| `pay-worker` | the database's own job | Checks open payments, refunds and splits every five minutes | **on** (default) |
+| `pay-admin` | `super_admin` with two-step login | Refunds, checks one payment, tries a split again, shows whether Cashfree is connected | **on** (default) |
 | `email-verification` | any signed-in user | Reports whether the caller's address is proved — and records the proof when GoTrue says the confirmation link was opened | **on** (default) |
 
 `email-verification` is the only one of these that is **not** on the critical path of anything.
@@ -161,14 +161,22 @@ rotate the key on your own schedule instead of depending on the platform default
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` are injected by the platform into every deployed function.
 Do not set them by hand.
 
-### 4.2 The PayU secrets (payments path)
+### 4.2 The Cashfree secrets (payments path)
 
-```bash
-npx supabase secrets set PAYU_MERCHANT_KEY=<key> PAYU_MERCHANT_SALT=<salt>
+The simplest way asks for both, checks them with Cashfree and shows neither:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/set-cashfree-keys.ps1
 ```
 
-Both must stay on the server, for the same reason as §4.1. `PAYU_MODE=test` switches to PayU's test system,
-where only the user IDs in `PAYU_TEST_USERS` can pay. Leave both out for real payments.
+By hand:
+
+```bash
+npx supabase secrets set CASHFREE_APP_ID=<app-id> CASHFREE_SECRET_KEY=<secret-key>
+```
+
+Both must stay on the server, for the same reason as §4.1. `CASHFREE_ENVIRONMENT=sandbox` switches to Cashfree's
+test system, where only the user IDs in `CASHFREE_TEST_USERS` can pay. Leave both out for real payments.
 
 ### 4.3 All at once, and how to check
 
@@ -176,8 +184,8 @@ where only the user IDs in `PAYU_TEST_USERS` can pay. Leave both out for real pa
 # One command, several secrets:
 npx supabase secrets set \
   NIVORA_SERVICE_ROLE_KEY=<service_role-key> \
-  PAYU_MERCHANT_KEY=<key> \
-  PAYU_MERCHANT_SALT=<salt>
+  CASHFREE_APP_ID=<app-id> \
+  CASHFREE_SECRET_KEY=<secret-key>
 
 # Lists NAMES and digests only — never the values:
 npx supabase secrets list
@@ -200,14 +208,14 @@ npx supabase functions deploy sa-create-owner
 npx supabase functions deploy sa-owner-account
 npx supabase functions deploy owner-create-staff
 npx supabase functions deploy warden-register-student
-npx supabase functions deploy payu-checkout payu-worker payu-admin
-npx supabase functions deploy payu-return --no-verify-jwt
+npx supabase functions deploy pay-checkout pay-worker pay-admin
+npx supabase functions deploy pay-webhook --no-verify-jwt
 ```
 
-`--no-verify-jwt` on `payu-return` only. PayU's servers and a payer's browser hold no project JWT. That
-function believes nothing it is sent: it asks PayU's server about the payment, and it accepts a dispute
-message only on the address with the secret ending. Do not add that flag to any of the others —
-least of all `sa-owner-account`, which hands out an owner's password.
+`--no-verify-jwt` on `pay-webhook` only. Cashfree's servers hold no project JWT. That function checks
+Cashfree's signature on every message, answers 401 without one, and asks Cashfree's API before anything
+counts as paid. Do not add that flag to any of the others — least of all `sa-owner-account`, which
+hands out an owner's password.
 
 Secrets take effect on the next invocation; you do not have to redeploy after `secrets set`.
 But if you deploy *before* setting the service-role key, the three account functions will return

@@ -54,7 +54,7 @@ export default function PricingPage() {
         <h2>Paying and renewing</h2>
         <div>
           <h3>Starting or renewing a plan</h3>
-          <p>Sign in on this website as the property owner and open Plan. Choose a length and pay by UPI, card or net banking on PayU&rsquo;s secure page. Your plan starts as soon as PayU confirms the payment, and a plan bought early starts when the current one ends. If you need help, email us.</p>
+          <p>Sign in on this website as the property owner and open Plan. Choose a length and pay by UPI, card or net banking on the secure page of Cashfree Payments. Your plan starts as soon as Cashfree confirms the payment, and a plan bought early starts when the current one ends. If you need help, email us.</p>
           <h3>If your plan ends</h3>
           <p>Your property becomes read-only. Everybody can still sign in and read their records, and nothing is deleted. Renewing brings editing back.</p>
           <h3>Setting up a large property</h3>

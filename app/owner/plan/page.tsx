@@ -1,4 +1,4 @@
-import { PayWithPayu } from "@/components/payments/pay-with-payu";
+import { PayOnline } from "@/components/payments/pay-online";
 import { GlassCard, GlassCardHeader } from "@/components/shared/glass-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { LEGAL } from "@/lib/legal-config";
@@ -69,7 +69,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
-          <PayWithPayu
+          <PayOnline
             choices={plans.map((p) => ({
               order: { purpose: "plan", hostelId: ctx.hostel.id, planId: p.plan_id },
               label: `Pay ${formatINR(p.amount)} for ${p.name}`,

@@ -978,7 +978,7 @@ void main() {
 /// language, as in the rest of the app.
 Set<String> _english(WidgetTester tester) {
   final names = RegExp(
-      r'Apnivaas|Google Maps|Google|Facebook|Truecaller|PayU|UPI|UIDAI|PAN|PG|ID|you@example\.com|'
+      r'Apnivaas|Google Maps|Google|Facebook|Truecaller|Cashfree|UPI|UIDAI|PAN|PG|ID|you@example\.com|'
       r'\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat|Nov|November|AM|PM)\b');
   final latin = RegExp('[A-Za-z]{2,}');
   return {
