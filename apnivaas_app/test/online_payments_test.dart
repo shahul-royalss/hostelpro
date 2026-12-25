@@ -393,6 +393,11 @@ void main() {
       await _phone(t, AppLifecycleState.paused);
       await _wait(t, 60);
       expect(repo.calls, hasLength(1));
+      // Cashfree's see-through screen is still over the app: no word about paying another way.
+      await _phone(t, AppLifecycleState.inactive);
+      await t.pump();
+      expect(find.text('Checking…'), findsOneWidget);
+      expect(find.textContaining('If nothing opens'), findsNothing);
       await _phone(t, AppLifecycleState.resumed);
       await _wait(t, 6);
       await t.pumpAndSettle();
@@ -406,6 +411,20 @@ void main() {
       await _openSheet(t);
       await t.tap(find.text('PhonePe'));
       await _wait(t, 26);
+      await t.pumpAndSettle();
+      expect(find.textContaining('The payment app did not open.'), findsOneWidget);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
+    });
+
+    testWidgets('Cashfree refuses before a payment app opens: they are told to choose another way', (t) async {
+      final repo = _Repo(replies: [_ready, _none, _none]), sdk = _Sdk();
+      await _pump(t, repo, _pay, sdk: sdk);
+      await _openSheet(t);
+      await t.tap(find.text('PhonePe'));
+      await t.pump();
+      sdk.answer();
+      await t.pump();
+      await _wait(t, 4);
       await t.pumpAndSettle();
       expect(find.textContaining('The payment app did not open.'), findsOneWidget);
       expect(find.text('Pay ₹6,200'), findsOneWidget);

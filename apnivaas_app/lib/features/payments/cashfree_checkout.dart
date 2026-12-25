@@ -195,7 +195,10 @@ class _PaySheetState extends State<_PaySheet> with WidgetsBindingObserver {
     if (_opening != null) return;
     setState(() => _opening = app?.name ?? 'Cashfree');
     widget.onAsked();
-    unawaited(widget.sdk.open(widget.order, app: app).then((_) => _close(PayEnd.returned)));
+    unawaited(widget.sdk.open(widget.order, app: app).then((_) {
+      // An answer while nothing was ever drawn over the app: Cashfree refused, no payment app opened.
+      _close(app != null && !_covered ? PayEnd.silent : PayEnd.returned);
+    }));
     _watch = Timer.periodic(const Duration(seconds: 1), (_) {
       final state = WidgetsBinding.instance.lifecycleState;
       if (state != null && state != AppLifecycleState.resumed) return;
@@ -215,7 +218,7 @@ class _PaySheetState extends State<_PaySheet> with WidgetsBindingObserver {
     if (_opening == null || state == AppLifecycleState.resumed) return;
     _covered = true;
     _front = 0;
-    if (state != AppLifecycleState.inactive) _left = true;
+    if (state != AppLifecycleState.inactive && !_left) setState(() => _left = true);
   }
 
   void _close(PayEnd end) {
@@ -246,17 +249,20 @@ class _PaySheetState extends State<_PaySheet> with WidgetsBindingObserver {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  context.tr('Opening {app}…', {'app': name}),
+                  _left ? context.tr('Checking…') : context.tr('Opening {app}…', {'app': name}),
                   style: t.textTheme.titleMedium,
                   textAlign: TextAlign.center,
                 ),
               ),
-              const SizedBox(height: Space.xxs),
-              Text(
-                context.tr('If nothing opens, go back and choose another way to pay.'),
-                style: muted,
-                textAlign: TextAlign.center,
-              ),
+              // Back from the payment app, maybe with the money sent: never ask for another way to pay.
+              if (!_left) ...[
+                const SizedBox(height: Space.xxs),
+                Text(
+                  context.tr('If nothing opens, go back and choose another way to pay.'),
+                  style: muted,
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ] else if (apps == null)
               const Center(child: CircularProgressIndicator())
             else ...[
