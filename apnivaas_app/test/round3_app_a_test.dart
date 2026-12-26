@@ -627,9 +627,9 @@ void main() {
         'demo_status': 'requested',
       })!,
     ]);
-    await _pump(tester, const SaSignupsScreen(), [saRound3ApiProvider.overrideWithValue(sa)]);
+    await _pump(tester, const Scaffold(body: SaSignupsTab()), [saRound3ApiProvider.overrideWithValue(sa)]);
     expect(find.text('Lakshmi Narayanan Iyer'), findsOneWidget);
-    expect(find.textContaining('Trial 20 Oct 2026'), findsOneWidget);
+    expect(find.textContaining('Trial started 20 Oct 2026'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _pump(tester, const AppLockScreen(), [

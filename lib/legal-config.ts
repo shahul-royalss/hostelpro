@@ -140,7 +140,11 @@ export const LEGAL = {
  * the holder of our Cashfree account for their own property, and that a month is paid only when Cashfree
  * confirms it to our server. The other ways to pay are gone. The permission count is unchanged, at twelve.
  * Row: db/migrations/2026-12-25-legal-version-cashfree.sql. */
-export const LEGAL_VERSION = "2026-12-25";
+/* 2026-12-27: until Cashfree Easy Split is active for a property, ShaReshi Tech receives its rent for the
+ * owner and sends all of it on to the owner's UPI ID or bank account. The text says when, what is stored
+ * about each transfer, and what happens with refunds. The permission count is unchanged, at twelve.
+ * Row: db/migrations/2026-12-27-legal-version-collect.sql. */
+export const LEGAL_VERSION = "2026-12-27";
 
 /**
  * Android application id, so the deletion page can name the app Play users installed.

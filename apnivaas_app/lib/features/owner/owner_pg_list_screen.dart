@@ -10,6 +10,7 @@ import 'owner_format.dart';
 import 'owner_insights.dart';
 import 'owner_pg_detail_screen.dart';
 import 'owner_providers.dart';
+import 'plan/plan_billing_screen.dart';
 import 'profile/pg_profile_editor_screen.dart';
 import 'widgets/meter.dart';
 import 'widgets/owner_header.dart';
@@ -75,14 +76,6 @@ class OwnerPgListScreen extends ConsumerWidget {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: OwnerRhythm.pagePadding,
                 children: [
-                  SectionHeader(
-                    title: hostels.length == 1 ? 'Registered PG' : 'Registered PGs',
-                    size: SectionHeaderSize.card,
-                  ),
-                  const SizedBox(height: OwnerRhythm.headingGap),
-                  // Two or more PGs is when "which one am I looking at" becomes a question, so
-                  // that is when the answer is written down: the badge on one card, and how to
-                  // move it.
                   if (hostels.length >= 2) ...[
                     const InfoNote(
                       icon: Icons.info_outline_rounded,
@@ -93,7 +86,10 @@ class OwnerPgListScreen extends ConsumerWidget {
                   ],
                   for (var i = 0; i < hostels.length; i++) ...[
                     if (i > 0) const SizedBox(height: Space.sm),
-                    _PgCard(hostel: hostels[i], isActive: hostels[i].id == activeId),
+                    _PgCard(
+                      hostel: hostels[i],
+                      isActive: hostels.length > 1 && hostels[i].id == activeId,
+                    ),
                   ],
                 ],
               ),
@@ -123,11 +119,6 @@ class _PgCard extends ConsumerWidget {
     return FlatSurface(
       borderRadius: Radii.rSurface,
       padding: const EdgeInsets.all(Space.md),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => OwnerPgDetailScreen(hostelId: hostel.id),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -156,30 +147,34 @@ class _PgCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: Space.xs),
-              // EVERY card is badged, `Active` in green as readily as `Suspended` in red. Drawing
-              // the chip only when something was wrong meant a healthy PG and a PG whose status
-              // had not loaded looked identical. A hostel that is not 'active' is read-only or
-              // suspended server-side (app.hostel_writable), and that is worth saying out loud
-              // rather than letting staff find out when a write fails.
-              StatusChip(
-                label: hostel.status.label,
-                dot: hostel.status != HostelStatus.active,
-                tone: switch (hostel.status) {
-                  HostelStatus.active => StatusTone.success,
-                  HostelStatus.suspended => StatusTone.error,
-                  _ => StatusTone.warning,
-                },
-              ),
             ],
           ),
-          if (isActive) ...[
-            const SizedBox(height: Space.xs),
-            const Padding(
-              padding: EdgeInsetsDirectional.only(start: ClaySize.list + Space.sm),
-              child: StatusChip(label: 'On your dashboard', tone: StatusTone.brand),
+          const SizedBox(height: Space.xs),
+          // Under the name, not beside it: at large text a chip there breaks the name mid-word.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: ClaySize.list + Space.sm),
+            child: Wrap(
+              spacing: Space.xs,
+              runSpacing: Space.xxs,
+              children: [
+                // EVERY card is badged, `Active` in green as readily as `Suspended` in red. Drawing
+                // the chip only when something was wrong meant a healthy PG and a PG whose status
+                // had not loaded looked identical. A hostel that is not 'active' is read-only or
+                // suspended server-side (app.hostel_writable), and that is worth saying out loud
+                // rather than letting staff find out when a write fails.
+                StatusChip(
+                  label: hostel.status.label,
+                  dot: hostel.status != HostelStatus.active,
+                  tone: switch (hostel.status) {
+                    HostelStatus.active => StatusTone.success,
+                    HostelStatus.suspended => StatusTone.error,
+                    _ => StatusTone.warning,
+                  },
+                ),
+                if (isActive) const StatusChip(label: 'On your dashboard', tone: StatusTone.brand),
+              ],
             ),
-          ],
+          ),
           const SizedBox(height: Space.sm),
           Divider(height: Strokes.hairline, color: t.dividerTheme.color),
           const SizedBox(height: Space.sm),
@@ -207,15 +202,37 @@ class _PgCard extends ConsumerWidget {
                 : _PgFigures(stats: s, period: period),
           ),
           const SizedBox(height: Space.xs),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () =>
-                  Navigator.of(context).push(PgProfileEditorScreen.route(hostel.id)),
-              icon: const Icon(Icons.photo_library_outlined, size: IconSize.sm),
-              label: const Text('PG profile & photos'),
+          for (final (icon, title, subtitle, route) in [
+            (
+              ClayIcons.beds,
+              'Rooms & beds',
+              'Who sleeps where, and the layout',
+              () => MaterialPageRoute<void>(builder: (_) => OwnerPgDetailScreen(hostelId: hostel.id)),
             ),
-          ),
+            (
+              ClayIcons.reviews,
+              'Profile & photos',
+              'What people see before they ask to join',
+              () => PgProfileEditorScreen.route(hostel.id),
+            ),
+            (
+              ClayIcons.invoice,
+              'Plan & billing',
+              switch (stats.value) {
+                final s? => subscriptionNotice(s)?.title ?? 'Your current plan and expiry date',
+                null => 'Your current plan and expiry date',
+              },
+              () => PlanBillingScreen.route(hostel.id),
+            ),
+          ]) ...[
+            Divider(height: Strokes.hairline, color: t.dividerTheme.color),
+            ListRow(
+              icon: icon,
+              title: title,
+              subtitle: subtitle,
+              onTap: () => Navigator.of(context).push(route()),
+            ),
+          ],
         ],
       ),
     );
@@ -224,14 +241,10 @@ class _PgCard extends ConsumerWidget {
 
 /// The design's `label ……… value` row — a caption on the left, the figure hard right.
 class _StatLine extends StatelessWidget {
-  const _StatLine({required this.label, required this.value, this.emphasis = false});
+  const _StatLine({required this.label, required this.value});
 
   final String label;
   final String value;
-
-  /// The card's closing figure — `Monthly Revenue` on 4:536, set a step larger than the rows
-  /// above it.
-  final bool emphasis;
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +266,7 @@ class _StatLine extends StatelessWidget {
         Text(label, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         Text(
           value,
-          style: emphasis ? t.textTheme.headlineSmall : t.textTheme.titleSmall,
+          style: t.textTheme.titleSmall,
           maxLines: 1,
         ),
       ],
@@ -270,8 +283,6 @@ class _PgFigures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final tones = context.tones;
-    final notice = subscriptionNotice(stats);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -290,34 +301,6 @@ class _PgFigures extends StatelessWidget {
           ),
           const SizedBox(height: Space.xs),
           ProportionMeter(value: stats.occupancyRate, semanticLabel: 'Beds occupied'),
-        ],
-        const SizedBox(height: Space.sm),
-        // The closing row is the month's money. It is filled with FEE COLLECTIONS, not
-        // `revenues.amount`: the two are separate ledgers (see the Revenue model), adding them
-        // double-counts any PG that also books rent as revenue, and collections are what an
-        // owner means by a property's month. The label says which one it is.
-        _StatLine(
-          label: 'Collected in ${monthNameOnly(period)}',
-          value: money(stats.feesCollected),
-          emphasis: true,
-        ),
-        if (stats.openComplaints > 0) ...[
-          const SizedBox(height: Space.xs),
-          Text(
-            '${countLabel(stats.openComplaints, 'complaint')} still open.',
-            // The resolved warning INK, never the canonical tone: the canonical amber is rated as
-            // a graphic only, and this line is text.
-            style: t.textTheme.bodySmall?.copyWith(color: tones.warning),
-          ),
-        ],
-        if (notice != null) ...[
-          const SizedBox(height: Space.xxs),
-          Text(
-            notice.title,
-            style: t.textTheme.bodySmall?.copyWith(
-              color: notice.severe ? tones.error : tones.warning,
-            ),
-          ),
         ],
       ],
     );

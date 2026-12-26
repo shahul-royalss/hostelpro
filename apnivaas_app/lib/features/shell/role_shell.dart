@@ -16,9 +16,11 @@ import '../owner/widgets/owner_header.dart';
 import '../student/student_section.dart';
 import '../student/widgets/format.dart' show firstName, greetingFor;
 import '../../data/people_providers.dart';
+import '../../data/repositories/staff_request_repository.dart' show pendingStaffRequestCountProvider;
+import '../../data/repositories/stay_repository.dart' show ownerCheckoutSummaryProvider;
+import '../owner/owner_providers.dart' show activeHostelIdProvider;
 import '../../shared/clay/app_header.dart';
 import '../../shared/person_avatar.dart';
-import 'staff_profile_sheet.dart';
 
 /// Per-role navigation. Each role gets the tabs its job needs — the brief's point that forcing
 /// every role through one navigation is what makes an operational tool feel generic.
@@ -32,7 +34,7 @@ final _tabs = <UserRole, List<({String label, IconData icon})>>{
   UserRole.owner: [for (final t in ownerTabs) (label: t.label, icon: Icons.circle_outlined)],
   UserRole.warden: [
     (label: 'Home', icon: Icons.home_rounded),
-    (label: 'Students', icon: Icons.people_alt_rounded),
+    (label: 'Residents', icon: Icons.people_alt_rounded),
     (label: 'Rooms', icon: Icons.meeting_room_rounded),
     (label: 'Payments', icon: Icons.payments_rounded),
     (label: 'Complaints', icon: Icons.report_problem_rounded),
@@ -46,18 +48,16 @@ final _tabs = <UserRole, List<({String label, IconData icon})>>{
   ],
   UserRole.manager: [
     (label: 'Home', icon: Icons.home_rounded),
-    (label: 'Expenses', icon: Icons.trending_down_rounded),
-    (label: 'Tasks', icon: Icons.checklist_rounded),
+    (label: 'Money', icon: Icons.payments_rounded),
     (label: 'Menu', icon: Icons.restaurant_rounded),
   ],
-  // Security is the fourth because the console has a reader now: security_alerts is where
-  // app.detect_suspicious_activity() files the patterns it finds in the audit trail, and until
-  // this tab existed nothing in either app ever looked at them. See SaShell.
+  // Drawn by SaShell, in this order.
   UserRole.superAdmin: [
-    (label: 'Overview', icon: Icons.grid_view_rounded),
-    (label: 'Hostels', icon: Icons.apartment_rounded),
-    (label: 'Subscriptions', icon: Icons.card_membership_rounded),
-    (label: 'Security', icon: Icons.shield_rounded),
+    (label: 'Home', icon: Icons.home_rounded),
+    (label: 'Properties', icon: Icons.apartment_rounded),
+    (label: 'Money', icon: Icons.payments_rounded),
+    (label: 'Requests', icon: Icons.inbox_rounded),
+    (label: 'More', icon: Icons.more_horiz_rounded),
   ],
 };
 
@@ -158,8 +158,6 @@ class _RoleShellState extends ConsumerState<RoleShell> {
     final t = Theme.of(context);
     final tabs = _tabs[widget.role] ?? const [];
     final owner = widget.role == UserRole.owner;
-    // The owner's tab is a provider so Home can send the owner to Money or People; the resident's
-    // is this widget's own, because nothing on their screens moves it. See [ownerTabProvider].
     final index = owner ? ref.watch(ownerTabProvider) : _index;
 
     return Scaffold(
@@ -193,9 +191,9 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   /// already the wayfinding, and a second colour per tab would only argue with it.
   Widget _navBar(List<({String label, IconData icon})> tabs, int index) {
     final owner = widget.role == UserRole.owner;
-    // Join requests waiting on the owner, as the People tab's badge. Null-safe: a failed or
-    // pending count draws no badge rather than a zero.
-    final joins = owner ? ref.watch(pendingJoinCountProvider).value ?? 0 : 0;
+    // Two of the owner's tabs say from anywhere what waits behind them: Home the people who asked
+    // for an answer, Money the tenants who have not paid. A failed or pending count draws nothing.
+    final (requests, unpaid) = owner ? _ownerBadges() : (0, 0);
     return ClayNavBar(
       selectedIndex: index.clamp(0, tabs.length - 1),
       onDestinationSelected: (i) {
@@ -210,13 +208,31 @@ class _RoleShellState extends ConsumerState<RoleShell> {
           ClayNavDestination(
             icon: _artOfTab(widget.role, i),
             label: tabs[i].label,
-            badgeCount: owner && i == OwnerTab.people.index && joins > 0 ? joins : null,
-            badgeLabel: owner && i == OwnerTab.people.index && joins > 0
-                ? '$joins join ${joins == 1 ? 'request' : 'requests'}'
-                : null,
+            badgeCount: switch (i) {
+              0 when requests > 0 => requests,
+              1 when unpaid > 0 => unpaid,
+              _ => null,
+            },
+            badgeLabel: switch (i) {
+              0 when requests > 0 => '$requests ${requests == 1 ? 'request' : 'requests'}',
+              1 when unpaid > 0 => '$unpaid unpaid',
+              _ => null,
+            },
           ),
       ],
     );
+  }
+
+  (int requests, int unpaid) _ownerBadges() {
+    final requests = (ref.watch(pendingJoinCountProvider).value ?? 0) +
+        (ref.watch(pendingStaffRequestCountProvider).value ?? 0) +
+        (ref.watch(ownerCheckoutSummaryProvider).value?.pending ?? 0);
+    final hostelId = ref.watch(activeHostelIdProvider);
+    if (hostelId == null) return (requests, 0);
+    final stats = ref.watch(hostelStatsProvider(
+      StatsQuery(hostelId: hostelId, periodMonth: ref.watch(currentPeriodMonthProvider)),
+    ));
+    return (requests, stats.value?.studentsUnpaid ?? 0);
   }
 
   /// The screen behind the selected tab.
@@ -228,9 +244,9 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   Widget _body(ThemeData t, List<({String label, IconData icon})> tabs, int index) {
     // The owner's section owns its bodies the way the student's does — an IndexedStack over
     // the tabs actually visited — and additionally warms the unvisited tabs' data in the
-    // background so a tap lands on drawn numbers, not a skeleton. All five owner tabs are
+    // background so a tap lands on drawn numbers, not a skeleton. All four owner tabs are
     // built; the placeholder is still passed because OwnerSection's contract asks for one, and
-    // a sixth tab added to the bar before its screen exists should say so rather than render
+    // a fifth tab added to the bar before its screen exists should say so rather than render
     // an empty page. See OwnerSection.
     if (widget.role == UserRole.owner) {
       return OwnerSection(tabIndex: index, placeholder: (_) => _placeholder(t, tabs, index));
@@ -284,8 +300,8 @@ class _RoleShellState extends ConsumerState<RoleShell> {
 }
 
 
-/// THE RESIDENT'S TOP BAR, the owner's shape: their photo (opening the profile sheet, where
-/// "Change photo" lives) and a greeting over their PG's name. Notices are a tab, so no bell.
+/// THE RESIDENT'S TOP BAR, the owner's shape: their photo and a greeting over their PG's name.
+/// The photo is only a picture: the account is the Profile tab, and notices are a tab too.
 class _StudentHeader extends ConsumerWidget {
   const _StudentHeader();
 
@@ -298,7 +314,7 @@ class _StudentHeader extends ConsumerWidget {
     return AppHeader(
       greeting: first.isEmpty ? greetingFor(DateTime.now()) : '${greetingFor(DateTime.now())}, $first',
       title: pg ?? 'Apnivaas',
-      leading: MyHeaderAvatar(onTap: () => showStaffProfile(context)),
+      leading: const ExcludeSemantics(child: MyHeaderAvatar(onTap: null)),
     );
   }
 }

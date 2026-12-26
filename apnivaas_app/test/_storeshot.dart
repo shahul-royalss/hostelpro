@@ -641,9 +641,6 @@ List<Override> _overridesFor(UserRole role) => [
       if (role == UserRole.owner) ...[
         hostelStatsProvider.overrideWith((ref, q) => _ownerStats),
         dailyFinanceProvider.overrideWith((ref, q) => _ownerFinance(q)),
-        // ownerActivityProvider is left alone deliberately: it is derived from
-        // complaintsProvider and noticesProvider, both of which are stubbed above, so it
-        // already resolves to real rows rather than an error.
       ],
 
       if (role == UserRole.warden) ...[

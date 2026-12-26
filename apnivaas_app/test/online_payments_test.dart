@@ -13,8 +13,6 @@ import 'package:mobile/data/repositories/signup_repository.dart' show SignupFail
 import 'package:mobile/features/owner/payments/online_rent_screen.dart';
 import 'package:mobile/features/payments/cashfree_checkout.dart';
 import 'package:mobile/features/student/pay_rent.dart';
-import 'package:mobile/features/super_admin/sa_rent_payments_screen.dart';
-import 'package:mobile/features/super_admin/widgets/sa_ui.dart' show SaCopyButton;
 
 class _OfflineAuth extends AuthController {
   @override
@@ -31,18 +29,12 @@ class _Repo implements PaymentsRepository {
     this.mine = const [],
     this.route,
     this.ownerRows = const [],
-    this.connection = const PaySetup(keysSet: true, live: true, works: true),
-    this.admin = const [],
-    this.places = const [],
   });
   final bool on;
   final List<Map> replies;
   final List<OnlinePayment> mine;
   final RentRoute? route;
   final List<OwnerOnlineRent> ownerRows;
-  final PaySetup connection;
-  final List<AdminPayment> admin;
-  final List<PropertyRoute> places;
   final calls = <String>[];
   Object? refuse;
 
@@ -56,26 +48,18 @@ class _Repo implements PaymentsRepository {
   @override
   Future<List<OnlinePayment>> myPayments() async => mine;
   @override
-  Future<PayReply> rent(String month, {bool open = false, int? paise, String? email}) async {
-    await _did([open ? 'open $paise' : 'status', month, ?email].join(' '));
+  Future<PayReply> rent(String month, {bool open = false, int? paise, String? email, String? seen}) async {
+    await _did([open ? 'open $paise' : 'status', month, ?email, ?seen].join(' '));
     return PayReply.fromJson(replies[calls.length - 1]);
   }
 
   @override
-  Future<RentRoute?> ownerRoute(String id) async => route;
+  Future<OwnerRentSetup> ownerSetup(String id) async => OwnerRentSetup(route: route);
   @override
   Future<List<OwnerOnlineRent>> ownerPayments(String id) async => ownerRows;
   @override
-  Future<PaySetup> setup() async => connection;
-  @override
   Future<PayOverview> overview() async =>
       const PayOverview(attention: 1, monthPaise: 1400000, ready: 1, properties: 2);
-  @override
-  Future<List<PropertyRoute>> routes() async => places;
-  @override
-  Future<List<AdminPayment>> payments(String view, {int limit = 50}) async => admin.take(limit).toList();
-  @override
-  Future<AdminPayment?> payment(String id) async => admin.where((p) => p.txnId == id).firstOrNull;
   @override
   Future<void> setRoute(String id, RentRoute? route, {String? vendorId}) =>
       _did('route $id ${route?.wire} $vendorId');
@@ -87,20 +71,16 @@ class _Repo implements PaymentsRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-/// A phone with [phone]'s payment apps. Its SDK stays silent until [answer].
+/// Its page stays open until [answer].
 class _Sdk extends CashfreeSdk {
-  _Sdk([this.phone = const [(id: 'com.phonepe.app', name: 'PhonePe', icon: null), (id: 'net.one97.paytm', name: 'Paytm', icon: null)]]);
-  final List<PayApp> phone;
   final opened = <String>[];
-  var _answer = Completer<void>();
-  void answer() => _answer.complete();
+  var _answer = Completer<PayError?>();
+  void answer([PayError? e]) => _answer.complete(e);
 
   @override
-  Future<List<PayApp>> apps() async => phone;
-  @override
-  Future<void> open(PayOrder order, {PayApp? app}) {
-    opened.add('${order.txnId} ${app?.id ?? 'page'}');
-    return (_answer = Completer<void>()).future;
+  Future<PayError?> open(PayOrder order) {
+    opened.add(order.txnId);
+    return (_answer = Completer<PayError?>()).future;
   }
 }
 
@@ -157,12 +137,11 @@ const _ready = {
 const _none = {'state': 'none'};
 const _received = {'state': 'received', 'amount_paise': 620000};
 
-/// Taps Pay and waits for the sheet with the payment apps.
-Future<void> _openSheet(WidgetTester t) async {
+/// Taps Pay. Cashfree's page opens at once.
+Future<void> _openPage(WidgetTester t) async {
   await t.tap(find.text('Pay ₹6,200'));
   await t.pump();
   await t.pump();
-  await t.pump(const Duration(milliseconds: 600));
 }
 
 void main() {
@@ -197,51 +176,30 @@ void main() {
       addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
     }
 
-    test('lists each app once, the four most used first, and reads an icon with line breaks', () async {
-      Map app(String id, String name, [String icon = '']) => {'id': id, 'displayName': name, 'base64Icon': icon};
-      phone((_) => [
-        app('in.amazon.mShop', 'Amazon', 'not base64!'),
-        app('in.org.npci.upiapp', 'BHIM'),
-        app('net.one97.paytm', 'Paytm'),
-        app('com.google.android.apps.nbu.paisa.user', 'Google Pay'),
-        app('com.phonepe.app', 'PhonePe', 'AQID\nBA==\n'),
-        app('com.phonepe.app', 'PhonePe'),
-      ]);
-      final apps = await const CashfreeSdk().apps();
-      expect(apps.map((a) => a.name), ['PhonePe', 'Google Pay', 'Paytm', 'BHIM', 'Amazon']);
-      expect(apps.first.icon, [1, 2, 3, 4]);
-      expect(apps.last.icon, isNull);
-    });
-
-    test('a list that fails is an empty list', () async {
-      phone((_) => throw PlatformException(code: 'x'));
-      expect(await const CashfreeSdk().apps(), isEmpty);
-      phone((_) => null);
-      expect(await const CashfreeSdk().apps(), isEmpty);
-    });
-
-    test('opens exactly the chosen app, or Cashfree\'s page', () async {
+    test('opens Cashfree\'s own page for exactly this order', () async {
       phone((c) => c.method == 'response' ? null : jsonEncode({'status': 'success', 'data': {'order_id': _txn}}));
-      await const CashfreeSdk().open(order, app: (id: 'com.phonepe.app', name: 'PhonePe', icon: null));
-      expect(calls.last.method, 'doUPIPayment');
-      expect(calls.last.arguments, {
-        'session': {'environment': 'PRODUCTION', 'order_id': _txn, 'payment_session_id': 'session_abc'},
-        'upi': {'channel': 'intent', 'upi_id': 'com.phonepe.app'},
-      });
-      await const CashfreeSdk().open(order);
+      expect(await const CashfreeSdk().open(order), isNull);
       expect(calls.last.method, 'doWebPayment');
+      expect((calls.last.arguments as Map)['session'],
+          {'environment': 'PRODUCTION', 'order_id': _txn, 'payment_session_id': 'session_abc'});
     });
 
-    for (final (name, reply) in <(String, Object? Function())>[
-      ('a failure', () => jsonEncode({'status': 'failed', 'data': {'status': 'FAILED', 'message': 'm', 'code': 'c', 'type': 't', 'order_id': _txn}})),
-      ('a failure with holes in it', () => jsonEncode({'status': 'failed', 'data': {'message': null}})),
-      ('an exception', () => jsonEncode({'status': 'exception', 'data': {'message': 'm'}})),
-      ('something that is no JSON', () => 'oops'),
-      ('a crash of the plugin', () => throw PlatformException(code: 'x')),
+    test('a reason is cut to what may be shown, sent and logged', () {
+      expect(PayError('payment_failed', 'Not "paid" by\n a.b@okaxis (x)').text, 'payment_failed: Not paid by x');
+      expect(PayError('c', 'y' * 500).text, hasLength(160));
+    });
+
+    for (final (name, said, reply) in <(String, String, Object? Function())>[
+      ('a failure', 'c: m', () => jsonEncode({'status': 'failed', 'data': {'status': 'FAILED', 'message': 'm', 'code': 'c', 'type': 't', 'order_id': _txn}})),
+      ('a failure with holes in it', 'sdk_error: the answer could not be read', () => jsonEncode({'status': 'failed', 'data': {'message': null}})),
+      ('an exception', 'invalid_request: m', () => jsonEncode({'status': 'exception', 'data': {'message': 'm'}})),
+      ('something that is no JSON', 'sdk_error: the answer could not be read', () => 'oops'),
+      ('a crash of the plugin', 'sdk_error: the answer could not be read', () => throw PlatformException(code: 'x')),
     ]) {
-      test('$name is an answer, never an error', () async {
+      test('$name is an answer with a reason, never a crash', () async {
         phone((c) => c.method == 'response' ? null : reply());
-        await const CashfreeSdk().open(order).timeout(const Duration(seconds: 3));
+        final e = await const CashfreeSdk().open(order).timeout(const Duration(seconds: 3));
+        expect(e?.text, said);
       });
     }
 
@@ -323,17 +281,12 @@ void main() {
       expect(repo.calls, ['open 620000 2026-12', 'open 620000 2026-12 asha@example.com']);
     });
 
-    testWidgets('pays with the app they tap, and only the server\'s answer counts', (t) async {
+    testWidgets('one tap opens Cashfree\'s page, and only the server\'s answer counts', (t) async {
       final repo = _Repo(replies: [_ready, _received]), sdk = _Sdk();
       await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      expect(find.text('Rent for December 2026'), findsOneWidget);
-      expect(find.text('Other ways to pay'), findsOneWidget);
-      await t.tap(find.text('PhonePe'));
-      await t.pump();
-      expect(sdk.opened, ['$_txn com.phonepe.app']);
-      expect(find.text('Opening PhonePe…'), findsOneWidget);
-      expect(find.text('Paytm'), findsNothing);
+      await _openPage(t);
+      expect(sdk.opened, [_txn]);
+      expect(find.text('Opening Cashfree…'), findsOneWidget);
       sdk.answer();
       await t.pumpAndSettle();
       expect(repo.calls, ['open 620000 2026-12', 'status 2026-12']);
@@ -347,10 +300,6 @@ void main() {
       await t.tap(find.text('Pay ₹6,200'));
       await t.tap(find.text('Pay ₹6,200'), warnIfMissed: false);
       await t.pump();
-      await t.pump(const Duration(milliseconds: 600));
-      await t.tap(find.text('PhonePe'));
-      await t.tap(find.text('PhonePe'), warnIfMissed: false);
-      await t.tap(find.text('Other ways to pay'), warnIfMissed: false);
       await t.pump();
       expect(sdk.opened, hasLength(1));
       expect(repo.calls, ['open 620000 2026-12']);
@@ -358,93 +307,75 @@ void main() {
       await t.pumpAndSettle();
     });
 
-    testWidgets('"Other ways to pay" opens Cashfree\'s page', (t) async {
-      final repo = _Repo(replies: [_ready, _none, _none]), sdk = _Sdk();
-      await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('Other ways to pay'));
-      await t.pump();
-      expect(sdk.opened, ['$_txn page']);
-      sdk.answer();
-      await t.pump();
-      await _wait(t, 4);
-      await t.pumpAndSettle();
-      expect(find.text('The payment was not finished. You can pay again.'), findsOneWidget);
-      expect(find.text('Pay ₹6,200'), findsOneWidget);
-    });
+    // Every way the page can end without money: what they read, the reason under it, and what the server is told.
+    for (final (error, said, small) in <(PayError?, String, bool)>[
+      (null, 'The payment was not finished. You can pay again.', false),
+      (PayError('action_cancelled', 'action has been cancelled'), 'The payment was not finished. You can pay again.', false),
+      (PayError('order_expired', 'order is no longer active'), 'The payment was not finished. You can pay again.', true),
+      (PayError('no_internet_connection', 'check your internet connection'), 'Cashfree did not open. Check your internet, then pay again.', true),
+      (
+        PayError('installer_package_not_approved', 'com.google.android.packageinstaller is not a trusted source.'),
+        'Cashfree takes payments only in the app from Google Play. Delete this app, install Apnivaas from Google Play, then pay.',
+        true,
+      ),
+    ]) {
+      testWidgets('Cashfree ends with ${error?.code}', (t) async {
+        final repo = _Repo(replies: [_ready, _none, _none]), sdk = _Sdk();
+        await _pump(t, repo, _pay, sdk: sdk);
+        await _openPage(t);
+        sdk.answer(error);
+        await t.pump();
+        await _wait(t, 4);
+        await t.pumpAndSettle();
+        expect(repo.calls, ['open 620000 2026-12', ['status 2026-12', ?error?.text].join(' '), 'status 2026-12']);
+        expect(find.text(said), findsOneWidget);
+        expect(find.textContaining('Cashfree: '), small ? findsOneWidget : findsNothing);
+        if (small) expect(find.text('Cashfree: ${error!.text}'), findsOneWidget);
+        expect(find.text('Pay ₹6,200'), findsOneWidget);
+      });
+    }
 
-    testWidgets('without a payment app Cashfree\'s page opens at once', (t) async {
-      final repo = _Repo(replies: [_ready, _received]), sdk = _Sdk(const []);
+    testWidgets('an error of the page never hides that the money arrived', (t) async {
+      final repo = _Repo(replies: [_ready, _received]), sdk = _Sdk();
       await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      expect(sdk.opened, ['$_txn page']);
-      expect(find.text('Opening Cashfree…'), findsOneWidget);
-      sdk.answer();
+      await _openPage(t);
+      sdk.answer(PayError('payment_failed', 'x'));
       await t.pumpAndSettle();
       expect(find.textContaining('marked as paid'), findsOneWidget);
+      expect(find.textContaining('Cashfree: '), findsNothing);
     });
 
-    testWidgets('the SDK never answers: coming back from the payment app is enough', (t) async {
+    testWidgets('the page closes without a word: coming back is enough', (t) async {
       addTearDown(() => _phone(t, AppLifecycleState.resumed));
       final repo = _Repo(replies: [_ready, {'state': 'waiting'}, _received]), sdk = _Sdk();
       await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('PhonePe'));
+      await _openPage(t);
+      // The page lies over the app, then a payment app takes the whole screen.
+      await _phone(t, AppLifecycleState.inactive);
+      await _wait(t, 40);
       await _phone(t, AppLifecycleState.paused);
       await _wait(t, 60);
-      expect(repo.calls, hasLength(1));
-      // Cashfree's see-through screen is still over the app: no word about paying another way.
       await _phone(t, AppLifecycleState.inactive);
-      await t.pump();
-      expect(find.text('Checking…'), findsOneWidget);
-      expect(find.textContaining('If nothing opens'), findsNothing);
+      await _wait(t, 40);
+      expect(repo.calls, hasLength(1));
       await _phone(t, AppLifecycleState.resumed);
-      await _wait(t, 6);
+      await _wait(t, 8);
       await t.pumpAndSettle();
-      expect(repo.calls, ['open 620000 2026-12', 'status 2026-12', 'status 2026-12']);
+      expect(repo.calls, ['open 620000 2026-12', 'status 2026-12 ${PayError.noAnswer.text}', 'status 2026-12']);
       expect(find.textContaining('marked as paid'), findsOneWidget);
     });
 
-    testWidgets('nothing opens at all: they are told so, and can pay again', (t) async {
-      final repo = _Repo(replies: [_ready, _none, _none]), sdk = _Sdk();
-      await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('PhonePe'));
-      await _wait(t, 26);
-      await t.pumpAndSettle();
-      expect(find.textContaining('The payment app did not open.'), findsOneWidget);
-      expect(find.text('Pay ₹6,200'), findsOneWidget);
-    });
-
-    testWidgets('Cashfree refuses before a payment app opens: they are told to choose another way', (t) async {
-      final repo = _Repo(replies: [_ready, _none, _none]), sdk = _Sdk();
-      await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('PhonePe'));
-      await t.pump();
-      sdk.answer();
-      await t.pump();
-      await _wait(t, 4);
-      await t.pumpAndSettle();
-      expect(find.textContaining('The payment app did not open.'), findsOneWidget);
-      expect(find.text('Pay ₹6,200'), findsOneWidget);
-    });
-
-    testWidgets('an empty SDK screen that they close with Back does not hold them for long', (t) async {
+    testWidgets('nothing opens at all: they are told so, can pay again, and a late page is noticed', (t) async {
       addTearDown(() => _phone(t, AppLifecycleState.resumed));
       final repo = _Repo(replies: [_ready, _none, _none, _received]), sdk = _Sdk();
       await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('PhonePe'));
-      await _phone(t, AppLifecycleState.inactive);
-      await _wait(t, 30);
-      expect(find.textContaining('If nothing opens, go back'), findsOneWidget);
-      await _phone(t, AppLifecycleState.resumed);
-      await _wait(t, 9);
+      await _openPage(t);
+      await _wait(t, 36);
       await t.pumpAndSettle();
-      expect(find.textContaining('The payment app did not open.'), findsOneWidget);
+      expect(repo.calls[1], 'status 2026-12 ${PayError.nothingOpened.text}');
+      expect(find.text('Cashfree did not open. Check your internet, then pay again.'), findsOneWidget);
+      expect(find.text('Pay ₹6,200'), findsOneWidget);
 
-      // It opened late after all: coming back asks the server again.
       await _phone(t, AppLifecycleState.paused);
       await _phone(t, AppLifecycleState.resumed);
       await t.pumpAndSettle();
@@ -452,27 +383,10 @@ void main() {
       expect(find.textContaining('marked as paid'), findsOneWidget);
     });
 
-    testWidgets('closing the sheet before choosing asks nothing; after choosing it asks the server', (t) async {
-      final repo = _Repo(replies: [_ready, _ready, _received]), sdk = _Sdk();
-      await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tapAt(const Offset(10, 10));
-      await t.pumpAndSettle();
-      expect(repo.calls, hasLength(1));
-      await _openSheet(t);
-      await t.tap(find.text('Paytm'));
-      await t.pump();
-      await t.tapAt(const Offset(10, 10));
-      await t.pumpAndSettle();
-      expect(repo.calls.last, 'status 2026-12');
-      expect(find.textContaining('marked as paid'), findsOneWidget);
-    });
-
     testWidgets('no internet after paying: never invited to pay twice', (t) async {
       final repo = _Repo(replies: [_ready, _received, _received]), sdk = _Sdk();
       await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('PhonePe'));
+      await _openPage(t);
       repo.refuse = const SignupFailure('You are offline.');
       sdk.answer();
       await t.pumpAndSettle();
@@ -487,9 +401,7 @@ void main() {
     testWidgets('a bank that stays quiet is asked a few times, then the tenant is told', (t) async {
       final repo = _Repo(replies: [_ready, for (var i = 0; i < 5; i++) {'state': 'waiting'}]), sdk = _Sdk();
       await _pump(t, repo, _pay, sdk: sdk);
-      await _openSheet(t);
-      await t.tap(find.text('PhonePe'));
-      await t.pump();
+      await _openPage(t);
       sdk.answer();
       await _wait(t, 16);
       await t.pumpAndSettle();
@@ -591,142 +503,10 @@ void main() {
     });
   });
 
-  group('the Super Admin', () {
-    AdminPayment payment(Map extra) => AdminPayment.fromJson({
-      'txn_id': 'AP1', 'purpose': 'rent', 'hostel_name': 'Lake PG', 'owner_name': 'Ravi', 'payer_name': 'Asha', 'period_month': '2026-12',
-      'amount_paise': 500000, 'state': 'captured', 'route': 'owner', 'captured_at': '2026-12-05T10:00:00Z', 'cf_payment_id': '403993715', 'posted': true, ...extra,
-    });
-
-    testWidgets('is told when the Cashfree keys are missing', (t) async {
-      await _pump(t, _Repo(connection: const PaySetup(keysSet: false, live: false, works: false)), const SaRentPaymentsScreen());
-      expect(find.textContaining('Cashfree is not connected'), findsOneWidget);
-      expect(find.text('No payments yet.'), findsOneWidget);
-    });
-
-    testWidgets('refunds extra money, with a reason', (t) async {
-      final repo = _Repo(admin: [payment({'posted': false, 'note': 'The month was already paid. Refund this payment.'})]);
-      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 1600));
-      await t.tap(find.text('Refund this'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(OutlinedButton, 'Refund'));
-      await t.pumpAndSettle();
-      expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Refund')).onPressed, isNull);
-      await t.enterText(find.byType(TextField), 'Paid twice');
-      await t.pump();
-      await t.tap(find.widgetWithText(FilledButton, 'Refund'));
-      await t.pumpAndSettle();
-      expect(repo.calls, ['refund AP1 Paid twice']);
-    });
-
-    testWidgets('copies the webhook address, and closes a dispute that is over', (t) async {
-      final repo = _Repo(
-        connection: const PaySetup(keysSet: true, live: true, works: true, webhook: 'https://db.test/functions/v1/pay-webhook'),
-        admin: [payment({'needs_admin': true, 'disputed_at': '2026-12-20T10:00:00Z'})],
-      );
-      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 1600));
-      expect(find.byType(SaCopyButton), findsOneWidget);
-      await t.tap(find.text('Disputed'));
-      await t.pumpAndSettle();
-      for (final (button, note) in [('Dispute won', 'We won'), ('Dispute lost', 'Bank paid back')]) {
-        await t.tap(find.text(button));
-        await t.pumpAndSettle();
-        await t.enterText(find.byType(TextField), note);
-        await t.pump();
-        await t.tap(find.text('Save'));
-        await t.pumpAndSettle();
-      }
-      expect(repo.calls, ['close AP1 We won', 'close AP1 Bank paid back lost']);
-    });
-
-    testWidgets('refunds what is left of a payment, and never sends returned rent to the owner', (t) async {
-      final repo = _Repo(admin: [
-        payment({'split_state': 'failed', 'refund_state': 'done', 'refunded_paise': 100000, 'route': 'owner'}),
-      ]);
-      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 1600));
-      await t.tap(find.text('Not sent to owner'));
-      await t.pumpAndSettle();
-      expect(find.text('Send to the owner again'), findsNothing);
-      await t.tap(find.widgetWithText(OutlinedButton, 'Refund'));
-      await t.pumpAndSettle();
-      expect(find.text('Refund ₹4,000?'), findsOneWidget);
-    });
-
-    testWidgets('can ask Cashfree about a paid payment, for a refund whose message was lost', (t) async {
-      final repo = _Repo(admin: [payment({})]);
-      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 1600));
-      await t.tap(find.text('Paid'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Check with Cashfree'));
-      await t.pumpAndSettle();
-      expect(repo.calls, ['check AP1']);
-    });
-
-    testWidgets('can reach payments older than the newest fifty', (t) async {
-      final repo = _Repo(admin: [for (var i = 0; i < 60; i++) payment({'txn_id': 'AP$i', 'payer_name': 'Tenant $i'})]);
-      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 12000));
-      expect(find.text('Tenant 49'), findsOneWidget);
-      expect(find.text('Tenant 50'), findsNothing);
-      await t.tap(find.text('Show more'));
-      await t.pumpAndSettle();
-      expect(find.text('Tenant 59'), findsOneWidget);
-      expect(find.text('Show more'), findsNothing);
-    });
-
-    testWidgets('sends rent again when it did not reach the owner', (t) async {
-      final repo = _Repo(admin: [payment({'split_state': 'failed'})]);
-      await _pump(t, repo, const SaRentPaymentsScreen(), size: const Size(390, 1600));
-      await t.tap(find.text('Not sent to owner'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Send to the owner again'));
-      await t.pumpAndSettle();
-      expect(repo.calls, ['retry_split AP1']);
-    });
-
-    testWidgets('is warned before choosing a route while it is not connected', (t) async {
-      final repo = _Repo(
-        connection: const PaySetup(keysSet: false, live: true, works: false),
-        places: const [PropertyRoute(hostelId: 'h1', property: 'Lake PG', owner: 'Ravi')],
-      );
-      await _pump(t, repo, const SaRentPaymentsScreen(tab: 1), size: const Size(390, 1200));
-      await t.tap(find.text('Lake PG'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Cashfree is not connected yet'), findsNothing);
-      await t.tap(find.text('My own property'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Cashfree is not connected yet'), findsOneWidget);
-    });
-
-    testWidgets('sets a property\'s route, and sees the server\'s refusal', (t) async {
-      final repo = _Repo(places: const [PropertyRoute(hostelId: 'h1', property: 'Lake PG', owner: 'Ravi')])
-        ..refuse = const SignupFailure('This owner has no account yet.');
-      await _pump(t, repo, const SaRentPaymentsScreen(tab: 1), size: const Size(390, 1200));
-      await t.tap(find.text('Lake PG'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Owner\'s Cashfree account'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField), 'not a vendor');
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      expect(repo.calls, isEmpty);
-      expect(find.textContaining('exactly as Cashfree shows it'), findsOneWidget);
-      await t.enterText(find.byType(TextField), 'vendor_1');
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      expect(find.text('This owner has no account yet.'), findsOneWidget);
-      repo.refuse = null;
-      await t.tap(find.text('My own property'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      expect(repo.calls, ['route h1 owner vendor_1', 'route h1 own null']);
-    });
-  });
-
   // A small phone with the largest text: nothing may overflow.
   for (final (name, home) in <(String, Widget)>[
     ('pay', _pay),
     ('online rent', const OnlineRentScreen(hostelId: 'h1')),
-    for (var i = 0; i < 2; i++) ('admin $i', SaRentPaymentsScreen(tab: i)),
   ]) {
     testWidgets('$name fits a 320dp phone at 2x text', (t) async {
       await _pump(
@@ -736,8 +516,6 @@ void main() {
           ownerRows: [
             OwnerOnlineRent(txnId: 'a', tenant: 'Tenant With A Long Name', month: '2026-12', paise: 1234550, money: RentMoney.directWaiting, paidAt: DateTime(2026)),
           ],
-          admin: [AdminPayment.fromJson({'txn_id': 'AP1', 'hostel_name': 'A Property With A Long Name', 'payer_name': 'Tenant With A Long Name', 'period_month': '2026-12', 'amount_paise': 1234550, 'state': 'review'})],
-          places: const [PropertyRoute(hostelId: 'h', property: 'A Property With A Long Name', owner: 'Owner With A Long Name', route: RentRoute.owner)],
         ),
         home,
         size: const Size(320, 640),
@@ -747,16 +525,15 @@ void main() {
     });
   }
 
-  testWidgets('the sheet fits a 320dp phone at 2x text, with many apps', (t) async {
-    final sdk = _Sdk([for (var i = 0; i < 14; i++) (id: 'app$i', name: 'A Payment App With A Long Name $i', icon: null)]);
-    await _pump(t, _Repo(replies: [_ready, _received]), _pay, sdk: sdk, size: const Size(320, 640), text: 2);
-    await _openSheet(t);
-    expect(t.takeException(), isNull);
-    await t.ensureVisible(find.text('Other ways to pay'));
-    await t.tap(find.text('Other ways to pay'));
+  testWidgets('a reason from Cashfree fits a 320dp phone at 2x text', (t) async {
+    final sdk = _Sdk();
+    await _pump(t, _Repo(replies: [_ready, _none, _none]), _pay, sdk: sdk, size: const Size(320, 640), text: 2);
+    await _openPage(t);
+    sdk.answer(PayError('installer_package_not_approved', 'com.google.android.packageinstaller ' * 5));
     await t.pump();
-    expect(t.takeException(), isNull);
-    sdk.answer();
+    await _wait(t, 4);
     await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.textContaining('Cashfree: installer_package_not_approved'), findsOneWidget);
   });
 }

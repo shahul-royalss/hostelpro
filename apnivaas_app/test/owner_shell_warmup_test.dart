@@ -21,13 +21,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/features/owner/owner_payments_screen.dart';
 import 'package:mobile/features/owner/owner_pg_list_screen.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/core/perf/session_keep_alive.dart';
 import 'package:mobile/data/models/models.dart';
 import 'package:mobile/data/providers.dart';
-import 'package:mobile/features/owner/owner_insights.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
 import 'package:mobile/features/owner/owner_tabs.dart';
 import 'package:mobile/features/owner/staff/staff_models.dart';
@@ -111,16 +111,6 @@ List<StaffMember> _staff() => [
       ),
     ];
 
-List<ActivityItem> _activity() => [
-      ActivityItem(
-        kind: ActivityKind.notice,
-        id: 'n1',
-        title: 'Water tanker on Sunday',
-        detail: 'Notice to everyone',
-        at: DateTime.now().toUtc().subtract(const Duration(days: 1)),
-      ),
-    ];
-
 List<RecentPayment> _payments() => [
       RecentPayment(
         id: 'fp-1',
@@ -201,9 +191,6 @@ Future<void> _pumpShell(WidgetTester tester) async {
           _staffFetches += 1;
           return Future<List<StaffMember>>.delayed(_lag, _staff);
         }),
-        // Composed from two held list providers in production; pinned here so the home tab's
-        // activity feed is not what this file is testing.
-        ownerActivityProvider.overrideWith((ref, hostelId) => AsyncData(_activity())),
       ],
       // Stock theme, not the app's: ApnivaasTheme is built on google_fonts, which would try to
       // fetch a font file over the network from inside the test binary. context.tones falls
@@ -236,7 +223,7 @@ Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
-/// The second PG's card. Since round 5 each card carries a "PG profile & photos" button, so on
+/// The second PG's card. Each card carries three rows, so on
 /// this 800x600 test screen the second card starts below the fold and is scrolled to, as an
 /// owner with two PGs would.
 Future<void> _seeLakeview(WidgetTester tester) async {
@@ -259,12 +246,11 @@ void main() {
 
     // Warm-up fetched every tab's data in the background, exactly once each: both PGs' card
     // stats (the active PG's request was the Dashboard's own; the warmer joined it), the
-    // staff roster, and the 30-day cash-flow window — which on a phone sits below the
-    // Dashboard's fold, so the warmer is the only thing that fetched it at all.
+    // staff roster. The 30-day cash flow has a page of its own and is read when it opens.
     expect(_statsFetches, {_sunriseId: 1, _lakeviewId: 1});
     expect(_staffFetches, 1);
     expect(_paymentsFetches, 1);
-    expect(_financeFetches, 1);
+    expect(_financeFetches, 0);
     expect(_hostelsFetches, 1);
 
     // Property: both cards drawn on the arrival frame, figures included.
@@ -281,20 +267,6 @@ void main() {
     _expectNoLoadingUi();
     expect(find.textContaining('not built yet'), findsNothing);
 
-    // Money: "who paid" is warmed like every other tab, so the first frame after the tap
-    // already carries the resident, the figure and the name of the warden who took it.
-    await _tapTab(tester, 'Money');
-    _expectNoLoadingUi();
-    expect(find.text('Rohan Deshmukh'), findsOneWidget);
-    expect(find.text('₹6,200'), findsOneWidget);
-    expect(find.text('Priya Nair (Warden)'), findsOneWidget);
-
-    // MORE IS A MENU NOW (2026-09-12), not the staff roster: Tasks and the expense charts
-    // live behind it too. The warm-up contract is unchanged and is asserted one hop further
-    // in — the roster was fetched in the background, so opening Staff accounts lands on
-    // people rather than on a skeleton.
-    await _tapTab(tester, 'More');
-    _expectNoLoadingUi();
     expect(find.text('Staff accounts'), findsOneWidget);
 
     // EXPLICIT PUMPS, NOT pumpAndSettle. Settling waits for EVERY animation to stop, and this
@@ -311,11 +283,26 @@ void main() {
     Navigator.of(tester.element(find.text('Ravi Kulkarni'))).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    // Back to Home: the hero figure is still standing.
-    await _tapTab(tester, 'Home');
+    // Money: "who paid" is warmed like every other tab, so the first frame after the tap
+    // already carries the resident, the figure and the name of the warden who took it.
+    await _tapTab(tester, 'Money');
     _expectNoLoadingUi();
-    expect(find.text('₹50,200'), findsWidgets);
+    expect(find.text('₹50,200'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Priya Nair (Warden)'),
+      200,
+      scrollable: find
+          .descendant(of: find.byType(OwnerPaymentsScreen), matching: find.byType(Scrollable))
+          .first,
+    );
+    expect(find.text('Rohan Deshmukh'), findsOneWidget);
+    expect(find.text('₹6,200'), findsOneWidget);
+    expect(find.text('Priya Nair (Warden)'), findsOneWidget);
+
+    await _tapTab(tester, 'Home');
+    expect(find.text('Complaints'), findsOneWidget);
 
     // And around the whole shell again: not one of those taps fetched anything.
     await _tapTab(tester, 'Property');
@@ -323,7 +310,7 @@ void main() {
     expect(_statsFetches, {_sunriseId: 1, _lakeviewId: 1});
     expect(_staffFetches, 1);
     expect(_paymentsFetches, 1);
-    expect(_financeFetches, 1);
+    expect(_financeFetches, 0);
     expect(_hostelsFetches, 1);
   });
 
@@ -348,6 +335,10 @@ void main() {
 
   testWidgets('a background refresh updates in place — the old numbers hold the screen',
       (tester) async {
+    // Tall enough for both cards, so both refetch while they are on screen.
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await _pumpShell(tester);
     await tester.pump();
     await _letWarmupRun(tester);

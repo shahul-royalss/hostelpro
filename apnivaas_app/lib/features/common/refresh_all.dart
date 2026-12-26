@@ -101,7 +101,7 @@ void refreshEverything(WidgetRef ref) {
     ..invalidate(managerFinanceProvider)
     ..invalidate(onlineRentProvider)
     ..invalidate(myOnlinePaymentsProvider)
-    ..invalidate(ownerRentRouteProvider)
+    ..invalidate(ownerRentSetupProvider)
     ..invalidate(ownerOnlineRentProvider);
 
   // The PG's day: complaints, notices, menu, tasks, its public page.
@@ -123,10 +123,18 @@ void refreshEverything(WidgetRef ref) {
     ..invalidate(saHostelsProvider)
     ..invalidate(saHostelListProvider)
     ..invalidate(saHostelProvider)
-    ..invalidate(saOnboardingProvider)
+    ..invalidate(saHomeProvider)
+    ..invalidate(saHostelCountsProvider)
+    ..invalidate(saHostelStaffProvider)
+    ..invalidate(payOverviewProvider)
+    ..invalidate(paySetupProvider)
+    ..invalidate(adminPaymentsProvider)
+    ..invalidate(payablesProvider)
+    ..invalidate(payoutsProvider)
+    ..invalidate(propertyRoutesProvider)
     ..invalidate(saOwnersProvider)
     ..invalidate(saAlertsProvider)
-    ..invalidate(saOpenAlertCountProvider)
+    ..invalidate(saDemoRequestsProvider)
     ..invalidate(saSubscriptionHistoryProvider)
     ..invalidate(saSignupsProvider)
     ..invalidate(saDeletedAccountsProvider);

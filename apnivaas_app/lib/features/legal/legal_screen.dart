@@ -206,29 +206,34 @@ class _LegalScreenState extends State<LegalScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                  Space.md, Space.lg, Space.md, Space.xxl + MediaQuery.paddingOf(context).bottom),
-              children: [
-                LegalDocumentView(document: document),
-                const SizedBox(height: Space.xl),
-                // The published copy, printed rather than linked. `url_launcher` is not a
-                // dependency of this project (pubspec.yaml records why for its neighbours), and
-                // adding one to open text the app is already showing would be a poor trade. The
-                // string is selectable here so it can be copied into a browser by hand.
-                FlatSurface(
-                  borderRadius: Radii.rSurface,
-                  padding: const EdgeInsets.all(Space.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Published copy', style: t.textTheme.titleSmall),
-                      const SizedBox(height: Space.xxs),
-                      SelectableText(document.url, style: t.textTheme.bodySmall),
-                    ],
+            // Ends above the phone's own buttons, so no text runs behind them.
+            child: SafeArea(
+              top: false,
+              child: ListView(
+                // A list of its own for each document, so the other one opens at its top.
+                key: ValueKey(_index),
+                padding: const EdgeInsets.fromLTRB(Space.md, Space.lg, Space.md, Space.xxl),
+                children: [
+                  LegalDocumentView(document: document),
+                  const SizedBox(height: Space.xl),
+                  // The published copy, printed rather than linked. `url_launcher` is not a
+                  // dependency of this project (pubspec.yaml records why for its neighbours), and
+                  // adding one to open text the app is already showing would be a poor trade. The
+                  // string is selectable here so it can be copied into a browser by hand.
+                  FlatSurface(
+                    borderRadius: Radii.rSurface,
+                    padding: const EdgeInsets.all(Space.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Published copy', style: t.textTheme.titleSmall),
+                        const SizedBox(height: Space.xxs),
+                        SelectableText(document.url, style: t.textTheme.bodySmall),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

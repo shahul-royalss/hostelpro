@@ -15,6 +15,7 @@ import 'package:mobile/features/student/home_screen.dart';
 import 'package:mobile/features/student/notices_screen.dart';
 import 'package:mobile/features/student/raise_complaint_sheet.dart';
 import 'package:mobile/features/student/profile_screen.dart';
+import 'package:mobile/features/student/room_screen.dart';
 import 'package:mobile/features/student/student_providers.dart';
 import 'package:mobile/features/student/widgets/common.dart';
 
@@ -263,7 +264,7 @@ void main() {
             'rpc_hostel_stats test, and in StudentHomeScreen.');
   });
 
-  testWidgets('home leads with what is owed, then the essentials band', (tester) async {
+  testWidgets('home is the rent, the food and the room, and repeats no tab', (tester) async {
     await showScreen(
       tester,
       const StudentHomeScreen(),
@@ -272,40 +273,52 @@ void main() {
       notices: [_notice],
     );
 
-    // The greeting and the hostel's name are the shell's forest header, so the body says
-    // neither a second time.
-    expect(find.text('Hi Rohan,'), findsNothing);
-    expect(find.text('Sunrise Residency'), findsNothing);
-
-    // Rent, first and loudest, still full width and still carrying the one filled button.
+    // Rent, first and loudest, carrying the one filled button. The month's figures are in Fees.
     expect(find.text('Rent · August'), findsOneWidget);
     expect(find.text('still to pay'), findsOneWidget);
+    expect(find.text('Received so far'), findsNothing);
 
-    // Then the overview. Each tile is a figure and a destination; the lists they replaced live
-    // on the screens the tiles open.
-    expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Your room'), findsOneWidget);
-    expect(find.text('Room 101'), findsOneWidget);
-    expect(find.text('Bed 3'), findsOneWidget);
-    expect(find.text('Open complaints'), findsOneWidget);
-    // The one thing done from here. Notices and fees are tabs, one tap below.
-    expect(find.text('Report a problem'), findsOneWidget);
-    expect(find.text('Notices'), findsNothing);
-    expect(find.text('Fee history'), findsNothing);
+    expect(find.text('Room 101 · Bed 3'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Rent · August')).dy,
+        lessThan(tester.getTopLeft(find.text('Room 101 · Bed 3')).dy),
+        reason: 'rent must stay first on the screen');
 
-    // The open complaint and the newest notice, by name, under "Recent updates".
-    expect(find.text('Recent updates'), findsOneWidget);
-    expect(find.text('Bathroom tap leaking on 1st floor'), findsOneWidget);
-    expect(find.text('Water supply maintenance on Sunday'), findsOneWidget);
-
-    // And the overview really is BELOW the rent, which is the one ordering constraint the
-    // owner set on this screen: nothing may push "still to pay" off the first view.
-    final rent = tester.getTopLeft(find.text('Rent · August')).dy;
-    final band = tester.getTopLeft(find.text('Overview')).dy;
-    expect(rent, lessThan(band), reason: 'rent must stay first on the screen');
+    // Complaints and notices are tabs, one tap below.
+    expect(find.textContaining('omplaint'), findsNothing);
+    expect(find.text('Report a problem'), findsNothing);
+    expect(find.text('Bathroom tap leaking on 1st floor'), findsNothing);
+    expect(find.text('Water supply maintenance on Sunday'), findsNothing);
   });
 
-  testWidgets("today's food is a tile under the rent, showing the next meal", (tester) async {
+  testWidgets('a paid month steps back to one line, without a figure', (tester) async {
+    await showScreen(
+      tester,
+      const StudentHomeScreen(),
+      rent: FeeLedgerRow(
+        studentId: _me.id,
+        fullName: _me.fullName,
+        phone: _me.phone,
+        monthlyFee: 6000,
+        amountDue: 6000,
+        amountPaid: 6000,
+        status: FeeStatus.paid,
+      ),
+    );
+    expect(find.text('Rent paid'), findsOneWidget);
+    expect(find.text('Nothing to pay'), findsNothing, reason: 'an earlier month can still be open');
+    expect(find.text('Your rent for August 2026 is paid.'), findsOneWidget);
+    expect(find.textContaining('₹'), findsNothing);
+  });
+
+  testWidgets('the room row opens the room, with who shares it', (tester) async {
+    await showScreen(tester, const StudentHomeScreen(), rent: partialRow);
+    await tester.tap(find.text('Your room and roommates'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StudentRoomScreen), findsOneWidget);
+    expect(find.text('Ishaan Verma'), findsOneWidget);
+  });
+
+  testWidgets("today's food is a row under the rent, showing the next meal", (tester) async {
     // THE OWNER'S ONE CONSTRAINT ON WHERE THIS WENT SURVIVES THE REWORK: money first, food
     // second. Rent is why the app gets opened; anything that pushes "still to pay" off the
     // first screen is a regression a screenshot review would not catch on a tall test window.
@@ -322,16 +335,15 @@ void main() {
     );
 
     final rent = tester.getTopLeft(find.text('Rent · August')).dy;
-    final food = tester.getTopLeft(find.text("Today's food")).dy;
-    expect(rent, lessThan(food), reason: 'rent must stay first on the screen');
+    final room = tester.getTopLeft(find.text('Your room and roommates')).dy;
+    expect(rent, lessThan(room), reason: 'rent must stay first on the screen');
 
-    // ONE MEAL, NOT FOUR. A quarter tile cannot hold a day, so it holds the meal the clock
-    // says is next — and it must be one of the two that were actually written, never the
+    // ONE MEAL, NOT FOUR: the meal the clock says is next — and it must be one of the two that were actually written, never the
     // "Not set yet" that stands in for the two nobody filled.
     final shown = find.text('Idli, sambar, coconut chutney').evaluate().length +
         find.text('Chapati, dal fry').evaluate().length +
         find.text('Not set yet').evaluate().length;
-    expect(shown, 1, reason: 'the tile shows exactly one meal');
+    expect(shown, 1, reason: 'the row shows exactly one meal');
   });
 
   testWidgets('a hostel that has planned nothing is not an error on the home screen',
@@ -340,21 +352,7 @@ void main() {
     // who fills the menu in, not a failed read — the two must never look the same.
     await showScreen(tester, const StudentHomeScreen(), rent: partialRow);
 
-    expect(find.text("Today's food"), findsOneWidget);
     expect(find.text('Not set yet'), findsOneWidget);
-    expect(find.byType(ErrorNote), findsNothing);
-  });
-
-  testWidgets('a resident with nothing outstanding gets zeroes, not empty lists',
-      (tester) async {
-    await showScreen(tester, const StudentHomeScreen(), rent: partialRow);
-
-    // The old home drew three empty-state cards here, one under another, for the three things
-    // that happened to be empty. The overview says the same thing in figures — and the updates
-    // section, with nothing to say, is not drawn at all.
-    expect(find.text('Open complaints'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('Recent updates'), findsNothing);
     expect(find.byType(ErrorNote), findsNothing);
   });
 
@@ -414,9 +412,9 @@ void main() {
     expect(find.text('Received 4 Jul 2026 · Cash'), findsOneWidget);
   });
 
-  testWidgets('profile shows a roommate name, phone and bed — and nothing more',
+  testWidgets('the room shows a roommate name, phone and bed — and nothing more',
       (tester) async {
-    await showScreen(tester, const StudentProfileScreen(), rent: partialRow);
+    await showScreen(tester, const StudentRoomScreen(), rent: partialRow);
 
     expect(find.text('Ishaan Verma'), findsOneWidget);
     expect(find.text('9000000002'), findsOneWidget);
@@ -424,9 +422,18 @@ void main() {
 
     // Hard rule §4.8: a resident may see three fields about another resident. The roommate
     // rows must not have grown a rent figure, a guardian or a tap into a fuller profile.
-    expect(find.text('₹6,000 per month'), findsOneWidget); // the resident's OWN rent, once
-    expect(find.text('Sunil Deshmukh'), findsOneWidget); // the resident's OWN guardian, once
+    expect(find.textContaining('₹'), findsNothing);
     expect(find.textContaining('Ishaan').evaluate().length, 1);
+  });
+
+  testWidgets('the profile says each fact about the person once', (tester) async {
+    await showScreen(tester, const StudentProfileScreen(), rent: partialRow);
+    expect(find.text('Rohan Deshmukh'), findsOneWidget);
+    expect(find.textContaining('9000000004'), findsOneWidget);
+    expect(find.text('Sunil Deshmukh'), findsOneWidget);
+    // The room is on Home.
+    expect(find.textContaining('Room 101'), findsNothing);
+    expect(find.text('Ishaan Verma'), findsNothing);
   });
 
   testWidgets('profile no longer carries the hostel contact card, and offers the account '
@@ -444,7 +451,7 @@ void main() {
 
     // And the slot it left is doing something a resident actually needs. Sign-out was only
     // ever the header icon and the password change was only reachable by being forced into it.
-    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Change password'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
   });
@@ -463,7 +470,7 @@ void main() {
     // Pushed over the profile rather than swapped in for it.
     GoRouter.of(tester.element(find.text('The password form'))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
   });
 
   testWidgets('the noticeboard renders the notices RLS returned', (tester) async {
@@ -539,7 +546,7 @@ void main() {
   // those three into one picture, and the analyzer cannot see any of it.
 
   testWidgets('one failed ledger read draws one error panel, not two', (tester) async {
-    // Home draws the rent card and the room card from the SAME `rpc_fee_ledger` row. They were
+    // Home draws the rent card and the room row from the SAME `rpc_fee_ledger` row. They were
     // two AsyncSections bound to one AsyncValue, so a single failed read stacked the identical
     // panel twice — the first thing a resident sees, visibly broken.
     await showScreen(
@@ -556,32 +563,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a failed complaints read leaves no count standing over it', (tester) async {
-    // A count is a claim, and there is nothing to back it up when the read that produced it
-    // failed. The tile keeps its title and its destination and carries no figure — the same
-    // guarantee the old section gave by refusing to print a heading count.
-    await showScreen(
-      tester,
-      const StudentHomeScreen(),
-      rent: partialRow,
-      complaintsFailure: const ServerFailure('502'),
-    );
-
-    // The tonal tile: the destination's name and where it leads, with no figure.
-    expect(find.text('Complaints'), findsOneWidget);
-    // "Open complaints" is the label that only appears UNDER a figure, so its absence is the
-    // absence of the figure.
-    expect(find.text('Open complaints'), findsNothing);
-    expect(find.text('0'), findsNothing);
-  });
-
   testWidgets('a shopkeeper sees a shop: no food, no bed, no roommates', (tester) async {
     await showScreen(tester, const StudentHomeScreen(),
         rent: partialRow, category: WorkspaceCategory.shops);
     expect(find.text('Your shop'), findsOneWidget);
     expect(find.text("Today's food"), findsNothing);
-    expect(find.text('Bed 3'), findsNothing);
-    expect(find.text('Report a problem'), findsOneWidget);
+    expect(find.textContaining('Bed'), findsNothing);
+    expect(find.text('Your room and roommates'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await showScreen(tester, const StudentProfileScreen(),
@@ -608,12 +596,10 @@ void main() {
 
   testWidgets('a refusal is not dressed up as a retry', (tester) async {
     // 42501 from `st_my_roommates()`. Retrying cannot change an RLS decision, so the screen
-    // must not send a resident back to a gesture that will refuse them again. This lives on
-    // Profile now: the room card that used to carry this copy on Home went when the home
-    // screen became a band of tiles, and Profile is where the roommate read is drawn.
+    // must not send a resident back to a gesture that will refuse them again.
     await showScreen(
       tester,
-      const StudentProfileScreen(),
+      const StudentRoomScreen(),
       rent: partialRow,
       roommatesFailure: const AccessDeniedFailure('insufficient_privilege'),
     );
@@ -623,12 +609,10 @@ void main() {
     expect(find.text('Try again'), findsNothing);
   });
 
-  testWidgets('profile states one roommate failure, in one place', (tester) async {
-    // Profile draws the roommate read twice over — a count on the room card and the list
-    // beneath it. Only the list, which is the richer of the two, owns the failure.
+  testWidgets('the room states one roommate failure, in one place', (tester) async {
     await showScreen(
       tester,
-      const StudentProfileScreen(),
+      const StudentRoomScreen(),
       rent: partialRow,
       roommatesFailure: const ServerFailure('502'),
     );

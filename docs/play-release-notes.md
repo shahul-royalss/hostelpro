@@ -1,8 +1,27 @@
 # Play Console — release notes
 
 Paste the block below into **Release notes** for the release. Play accepts one block per language;
-`en-US` is the only one this listing declares. The limit is **500 characters per language**, and
+the tag is always `<en-US>`, the only language this listing declares. The limit is **500 characters per language**, and
 Play counts the characters *inside* the tags, not the tags themselves.
+
+---
+
+## v1.12.0 (versionCode 37) — rent collected for every owner, a new Super Admin
+
+Upload `dist/APNIVAAS-1.12.0.aab` with [`play-store-release-guide.md`](./play-store-release-guide.md), and
+only after the database, the functions and the website of this version are live: the app asks everyone once
+to accept the Terms and Privacy Policy of 27 December 2026, and that needs their row in `public.legal_versions`.
+They cover everything since the last version on Google Play.
+
+```
+<en-US>
+• Pay rent online with any UPI app through Cashfree, confirmed automatically
+• Owners see where every rent payment is and when it is sent to them
+• Simpler payments: one tap opens Cashfree's secure page
+• Now also for flats and houses, shops and offices, and societies and groups
+• Simpler home screens for every role, in six languages
+</en-US>
+```
 
 ---
 

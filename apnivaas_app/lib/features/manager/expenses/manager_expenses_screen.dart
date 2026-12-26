@@ -12,6 +12,7 @@ import '../../common/refresh.dart';
 import '../data/manager_providers.dart';
 import '../widgets/manager_ui.dart';
 import '../widgets/paged_list.dart';
+import 'manager_cashflow_screen.dart';
 import 'record_money_sheet.dart';
 
 /// The hostel's day-to-day book: what went out, what came in, and a way to add to either.
@@ -57,40 +58,13 @@ class ManagerExpensesScreen extends ConsumerWidget {
     return ManagerScreen(
       title: 'Money',
       subtitle: out ? 'Everything the hostel has spent' : 'Entries booked by hand — not rent',
-      actions: [
-        // The charts are about EXPENSES, so the way in sits on the expense side of the switch.
-        // It opens the same screen the owner opens from More: one set of figures, one widget,
-        // no second place for them to drift.
-        if (out)
-          HeaderIconButton(
-            icon: Icons.bar_chart_rounded,
-            label: 'Month by month',
-            onPressed: () => Navigator.of(context).push(ExpenseStatsScreen.route(hostelId)),
-          ),
-        // TWO KINDS OF MONEY OUT, one kind of money in.
-        //
-        // The product owner asked for exactly this split: "one time monthly expense" and "day
-        // to day expenses". They are two different acts — a bill that belongs to a month, and
-        // a purchase that belongs to a day — and the sheet asks a different question for each,
-        // so the choice is made before it opens rather than as a toggle inside it.
-        //
-        // Revenue goes straight to its sheet: public.revenues has no kind column, and offering
-        // the same choice there would be a control that writes nowhere.
-        HeaderIconButton(
-          icon: Icons.add_rounded,
-          label: out ? 'Record an expense' : 'Record money in',
-          onPressed: out
-              ? () => _chooseAndRecord(context, hostelId)
-              : () => showRecordRevenueSheet(context, hostelId: hostelId),
-        ),
-      ],
       child: out ? _ExpenseList(hostelId: hostelId) : _RevenueList(hostelId: hostelId),
     );
   }
 
   /// Which kind of expense, asked on a sheet of its own — each kind with its clay art and the
   /// sentence that tells the two apart — and then the recording sheet for that kind.
-  static Future<void> _chooseAndRecord(BuildContext context, String hostelId) async {
+  static Future<void> chooseAndRecord(BuildContext context, String hostelId) async {
     final kind = await showApnivaasSheet<ExpenseKind>(
       context: context,
       title: 'Record an expense',
@@ -114,6 +88,60 @@ class ManagerExpensesScreen extends ConsumerWidget {
     );
     if (kind == null || !context.mounted) return;
     await showRecordExpenseSheet(context, hostelId: hostelId, kind: kind);
+  }
+}
+
+/// The month's total for the side being read, and the way to add an entry to it. A tap on the
+/// total opens every day of it.
+class _Summary extends ConsumerWidget {
+  const _Summary({required this.hostelId});
+  final String hostelId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final out = ref.watch(moneyDirectionProvider) == MoneyDirection.out;
+    final finance = ref.watch(managerFinanceProvider(hostelId));
+    final window = finance.value;
+    final today = out ? window?.todayOut : window?.todayIn;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListGroup(
+          children: [
+            ListRow(
+              icon: out ? ClayIcons.expense : ClayIcons.money,
+              title: out ? 'Spent this month' : 'Recorded in this month',
+              subtitle: finance.hasValue
+                  ? (today == null ? 'No figure for today' : '${money(today)} today')
+                  : finance.hasError
+                      ? 'Could not load'
+                      : 'Adding up',
+              trailing: window == null
+                  ? null
+                  : ListRowAmount(amount: money(out ? window.monthOut : window.monthIn)),
+              showChevron: true,
+              onTap: () => Navigator.of(context).push(ManagerCashflowScreen.route(hostelId)),
+            ),
+            if (out)
+              ListRow(
+                icon: ClayIcons.analytics,
+                title: 'Expenses month by month',
+                subtitle: 'What you spend, beside the months before',
+                onTap: () => Navigator.of(context).push(ExpenseStatsScreen.route(hostelId)),
+              ),
+          ],
+        ),
+        const SizedBox(height: Space.sm),
+        FilledButton.icon(
+          onPressed: () => out
+              ? ManagerExpensesScreen.chooseAndRecord(context, hostelId)
+              : showRecordRevenueSheet(context, hostelId: hostelId),
+          icon: const Icon(Icons.add_rounded, size: IconSize.md),
+          label: Text(out ? 'Record an expense' : 'Record money in'),
+        ),
+        const SizedBox(height: Space.md),
+      ],
+    );
   }
 }
 
@@ -167,7 +195,10 @@ class _ExpenseList extends ConsumerWidget {
         return settleRefresh(context, () => ref.read(managerExpensesProvider(query).future));
       },
       onLoadMore: () => ref.read(managerExpensesProvider(query).notifier).loadMore(),
-      header: const _ExpenseFilters(),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_Summary(hostelId: hostelId), const _ExpenseFilters()],
+      ),
       // A filtered book that is empty says "no match for that" in the category's own art; the
       // whole book empty is the first-run face, and invites the first entry.
       empty: EmptyState(
@@ -176,7 +207,7 @@ class _ExpenseList extends ConsumerWidget {
             ? 'Nothing booked yet'
             : 'Nothing under ${category.label.toLowerCase()}',
         body: category == null
-            ? 'Tap + and choose a monthly or a day-to-day expense. It shows on the charts the '
+            ? 'Record a monthly or a day-to-day expense. It shows on the charts the '
                 'same day.'
             : 'Clear the filter to see the rest of the book.',
       ),
@@ -325,9 +356,12 @@ class _RevenueList extends ConsumerWidget {
             context, () => ref.read(managerRevenuesProvider(hostelId).future));
       },
       onLoadMore: () => ref.read(managerRevenuesProvider(hostelId).notifier).loadMore(),
-      header: const Padding(
-        padding: EdgeInsets.only(bottom: Space.xs),
-        child: _Direction(),
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: Space.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_Summary(hostelId: hostelId), const _Direction()],
+        ),
       ),
       empty: const EmptyState(
         icon: ClayIcons.money,

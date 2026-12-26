@@ -87,9 +87,9 @@ void main() {
     await _pumpShell(tester);
     await _warmUp(tester);
 
-    await _tapTab(tester, 'Students');
+    await _tapTab(tester, 'Residents');
     expect(find.text('Aarav Sharma'), findsOneWidget);
-    _expectNoLoadingIndicators('Students');
+    _expectNoLoadingIndicators('Residents');
 
     await _tapTab(tester, 'Rooms');
     expect(find.text('101'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
     await _pumpShell(tester);
     await _warmUp(tester);
 
-    await _tapTab(tester, 'Students');
+    await _tapTab(tester, 'Residents');
     expect(find.text('Aarav Sharma'), findsOneWidget);
     await _tapTab(tester, 'Home');
     expect(_fetches('students'), 1, reason: 'leaving a tab must not throw its pages away');
@@ -136,11 +136,11 @@ void main() {
     container.invalidate(studentsProvider);
     await tester.pump(); // the refetch is dispatched…
 
-    await _tapTab(tester, 'Students'); // …and the warden comes back MID-refresh
+    await _tapTab(tester, 'Residents'); // …and the warden comes back MID-refresh
     expect(_fetches('students'), 2, reason: 'the refresh really is in flight');
     expect(find.text('Aarav Sharma'), findsOneWidget,
         reason: 'stale-while-revalidate: the held rows render, never a blank');
-    _expectNoLoadingIndicators('Students, revisited mid-refresh');
+    _expectNoLoadingIndicators('Residents, revisited mid-refresh');
 
     await tester.pump(_latency); // the refresh lands behind rows that never left the screen
     expect(find.text('Aarav Sharma'), findsOneWidget);

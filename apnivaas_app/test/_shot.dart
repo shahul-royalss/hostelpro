@@ -20,7 +20,6 @@ import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/core/theme/theme.dart';
 import 'package:mobile/data/models/models.dart';
 import 'package:mobile/data/providers.dart';
-import 'package:mobile/features/owner/owner_insights.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
 import 'package:mobile/features/onboarding/onboarding_screen.dart';
 import 'package:mobile/features/owner/rooms/floor_plan_screen.dart';
@@ -57,7 +56,6 @@ Future<void> _shoot(WidgetTester tester, String name, ThemeData theme, [UserRole
         currentPeriodMonthProvider.overrideWithValue(_period),
         myHostelsProvider.overrideWith((ref) => [_sunrise]),
         hostelStatsProvider.overrideWith((ref, q) => Completer<HostelStats?>().future),
-        ownerActivityProvider.overrideWith((ref, h) => const AsyncValue<List<ActivityItem>>.data([])),
       ],
       child: RepaintBoundary(
         key: key,

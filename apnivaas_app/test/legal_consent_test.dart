@@ -439,6 +439,25 @@ void main() {
       expect(find.text('Who these terms bind'), findsOneWidget);
     });
 
+    testWidgets('the other document opens at its top, and the text ends above the phone\'s buttons', (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(theme: ApnivaasTheme.light(), home: const LegalScreen(initial: 'terms')));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.byType(ListView)).dy, 752);
+
+      ScrollPosition position() =>
+          tester.state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first).position;
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(position().pixels, greaterThan(0));
+      await tester.tap(find.text('Privacy Policy').first);
+      await tester.pumpAndSettle();
+      expect(position().pixels, 0);
+    });
+
     testWidgets('the privacy policy names what is actually collected', (tester) async {
       // Not a wording test — a "this is a real document" test. A policy that does not mention
       // the ID scan is not describing THIS app, and an ID scan is the highest-consequence

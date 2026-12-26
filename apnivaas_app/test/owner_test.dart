@@ -70,29 +70,6 @@ Hostel _hostel(String id, {String? name}) => Hostel(
       updatedAt: _t0,
     );
 
-Complaint _complaint(String id, DateTime at, {ComplaintStatus status = ComplaintStatus.open}) =>
-    Complaint(
-      id: id,
-      hostelId: 'h1',
-      studentId: 's1',
-      category: ComplaintCategory.wifi,
-      title: 'Complaint $id',
-      status: status,
-      createdAt: at,
-      updatedAt: at,
-    );
-
-Notice _notice(String id, DateTime at) => Notice(
-      id: id,
-      hostelId: 'h1',
-      authorUserId: 'owner-1',
-      title: 'Notice $id',
-      body: 'body',
-      audience: NoticeAudience.all,
-      createdAt: at,
-      updatedAt: at,
-    );
-
 void main() {
   group('money reads the way an Indian owner reads it', () {
     test('grouping is lakh-first, not thousand-first', () {
@@ -216,38 +193,6 @@ void main() {
     });
   });
 
-  group('what needs the owner', () {
-    test('a clear morning produces an empty list, not a wall of zeroes', () {
-      expect(attentionItems(_stats(activeStudents: 24, occupiedBeds: 24)), isEmpty);
-    });
-
-    test('only the non-zero things appear, money first', () {
-      final s = _stats(
-        activeStudents: 24,
-        occupiedBeds: 24,
-        studentsUnpaid: 6,
-        feesPending: 33800,
-        openComplaints: 3,
-        pendingTasks: 1,
-      );
-      final items = attentionItems(s);
-      expect(items.map((i) => i.kind).toList(), [
-        AttentionKind.unpaidFees,
-        AttentionKind.openComplaints,
-        AttentionKind.openTasks,
-      ]);
-      expect(items.first.title, '6 residents have not paid');
-      expect(items.first.detail, '₹33,800 outstanding');
-    });
-
-    test('residents registered without a bed are surfaced', () {
-      final s = _stats(activeStudents: 27, occupiedBeds: 24);
-      final item = attentionItems(s).single;
-      expect(item.kind, AttentionKind.unhousedResidents);
-      expect(item.title, '3 residents without a bed');
-    });
-  });
-
   group('subscription', () {
     test('an active subscription says nothing at all', () {
       expect(subscriptionNotice(_stats()), isNull);
@@ -304,37 +249,6 @@ void main() {
       final g = errorGuidance(StateError('boom'));
       expect(g.title, 'That did not load');
       expect(g.canRetry, isTrue);
-    });
-  });
-
-  group('recent activity', () {
-    test('two tables become one timeline, newest first', () {
-      final feed = buildActivityFeed(
-        complaints: [
-          _complaint('c1', DateTime.utc(2026, 8, 24, 9)),
-          _complaint('c2', DateTime.utc(2026, 8, 22, 9)),
-        ],
-        notices: [_notice('n1', DateTime.utc(2026, 8, 23, 9))],
-      );
-      expect(feed.map((i) => i.id).toList(), ['c1', 'n1', 'c2']);
-      expect(feed.first.kind, ActivityKind.complaint);
-      expect(feed.first.complaintStatus, ComplaintStatus.open);
-      expect(feed[1].detail, 'Notice to everyone');
-    });
-
-    test('the feed is capped so the dashboard cannot become a list screen', () {
-      final feed = buildActivityFeed(
-        complaints: [
-          for (var i = 0; i < 20; i++) _complaint('c$i', DateTime.utc(2026, 8, 20 - (i % 19))),
-        ],
-        notices: const [],
-        limit: 6,
-      );
-      expect(feed, hasLength(6));
-    });
-
-    test('no activity is an empty list, never a fabricated row', () {
-      expect(buildActivityFeed(complaints: const [], notices: const []), isEmpty);
     });
   });
 
@@ -417,18 +331,6 @@ void main() {
     test('occupancy', () {
       expect(occupancyHeadline(sunrise), '12 of 36 beds filled');
       expect(occupancyCaption(sunrise), '33% occupancy — 24 beds vacant.');
-    });
-
-    test('what is waiting on the owner', () {
-      expect(
-        attentionItems(sunrise).map((i) => i.title).toList(),
-        [
-          '6 residents have not paid',
-          '3 complaints still open',
-          '1 leave request waiting',
-          '1 task not done',
-        ],
-      );
     });
 
     test('the month is running at a loss and the figure says so', () {

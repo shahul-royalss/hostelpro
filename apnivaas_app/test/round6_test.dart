@@ -3,6 +3,7 @@
 // card that opens Google Maps, and Find a PG's opening list and browse-only mode.
 // ignore_for_file: depend_on_referenced_packages
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -65,6 +66,9 @@ class _Launcher implements AppsLauncher {
     maps.add((latitude, longitude, label));
     return true;
   }
+
+  @override
+  Future<bool> dial(String phone) async => true;
 }
 
 class _Api implements SignupApi {
@@ -94,7 +98,7 @@ void main() {
       addTearDown(client.dispose);
     });
 
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(WidgetTester tester, {Locale? locale}) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
@@ -107,7 +111,13 @@ void main() {
           truecallerCredentialSourceProvider.overrideWithValue(const SocialSignInNotConfigured(
               enabledByFlag: true, message: SocialSignInWords.truecallerNotSetUp)),
         ],
-        child: MaterialApp(theme: ApnivaasTheme.light(), home: const LoginScreen()),
+        child: MaterialApp(
+          theme: ApnivaasTheme.light(),
+          locale: locale,
+          supportedLocales: [const Locale('en'), ?locale],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const LoginScreen(),
+        ),
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -126,6 +136,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text(SocialSignInWords.truecallerNotSetUp), findsOneWidget);
+    });
+
+    testWidgets('in an Indian language: the terms link, a centred sign-up link, errors on two lines', (tester) async {
+      await pump(tester, locale: const Locale('ta'));
+      expect(find.text('Terms of Use'), findsNothing);
+      expect(find.text('பயன்பாட்டு விதிமுறைகள்'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('புதியவரா? கணக்கை உருவாக்கவும்')).textAlign, TextAlign.center);
+      await tester.tap(find.text('உள்நுழைக'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('மின்னஞ்சல் / தொலைபேசி எண்ணை உள்ளிடவும்')).maxLines, 2);
     });
 
     testWidgets('the language switch opens the six languages', (tester) async {

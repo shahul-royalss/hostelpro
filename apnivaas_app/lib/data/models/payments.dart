@@ -91,16 +91,38 @@ class OnlinePayment {
 
 /// Whose bank account a property's online rent goes to.
 enum RentRoute {
+  /// Cashfree pays Apnivaas, and Apnivaas sends the full rent on to the owner.
+  platform('platform', 'Through Apnivaas'),
   owner('owner', 'Owner\'s Cashfree account'),
-  own('own', 'My own property');
+  own('own', 'My own property'),
+  off('off', 'Off');
 
   const RentRoute(this.wire, this.label);
   final String wire, label;
   static RentRoute? of(Object? wire) => values.where((r) => r.wire == wire).firstOrNull;
 }
 
+/// `ow_online_status`: whether online rent is on for a property, and where the owner wants it sent.
+class OwnerRentSetup {
+  const OwnerRentSetup({this.route, this.upi, this.payee});
+
+  /// Null or [RentRoute.off] while online rent is off.
+  final RentRoute? route;
+  final String? upi, payee;
+
+  factory OwnerRentSetup.fromJson(Map j) =>
+      OwnerRentSetup(route: RentRoute.of(j['route']), upi: _str(j['send_to_upi']), payee: _str(j['send_to_name']));
+}
+
 /// Where an online rent payment's money is now.
 enum RentMoney {
+  withCashfree('with_cashfree', 'With Cashfree'),
+  inTransit('in_transit', 'With Apnivaas'),
+
+  /// A refund was started, or the bank disputes the payment. It is not sent on.
+  held('held', 'On hold'),
+  sent('sent', 'Sent to you'),
+  received('received', 'Received'),
   own('own', 'In your Cashfree account'),
   directWaiting('direct_waiting', 'On its way to you'),
   direct('direct', 'Sent to your account'),
@@ -108,7 +130,7 @@ enum RentMoney {
 
   const RentMoney(this.wire, this.label);
   final String wire, label;
-  static RentMoney of(Object? wire) => values.firstWhere((m) => m.wire == wire, orElse: () => directWaiting);
+  static RentMoney of(Object? wire) => values.firstWhere((m) => m.wire == wire, orElse: () => withCashfree);
 }
 
 /// One row of `ow_online_payments`.
@@ -120,11 +142,22 @@ class OwnerOnlineRent {
     required this.paise,
     required this.money,
     this.paidAt,
+    this.payoutId,
+    this.bankRef,
+    this.sentOn,
+    this.sentPaise = 0,
+    this.transferOpen = false,
   });
   final String txnId, tenant, month;
   final int paise;
+
+  /// The bank transfer that covered this payment: its whole amount, and whether the owner still has
+  /// to say that it arrived. A later refund changes neither.
+  final int sentPaise;
+  final bool transferOpen;
   final RentMoney money;
-  final DateTime? paidAt;
+  final DateTime? paidAt, sentOn;
+  final String? payoutId, bankRef;
 
   factory OwnerOnlineRent.fromJson(Map j) => OwnerOnlineRent(
     txnId: '${j['txn_id']}',
@@ -133,6 +166,11 @@ class OwnerOnlineRent {
     paise: _int(j['amount_paise']),
     money: RentMoney.of(j['money']),
     paidAt: _time(j['paid_at']),
+    payoutId: _str(j['payout_id']),
+    bankRef: _str(j['bank_ref']),
+    sentOn: _time(j['sent_on']),
+    sentPaise: _int(j['sent_paise']),
+    transferOpen: j['sent_open'] == true,
   );
 }
 
@@ -161,15 +199,55 @@ class PayOverview {
     this.monthPaise = 0,
     this.ready = 0,
     this.properties = 0,
+    this.toSendPaise = 0,
+    this.toSendOwners = 0,
+    this.inBankPaise = 0,
+    this.collectForAll = false,
   });
-  final int attention, waiting, monthPaise, ready, properties;
+  final int attention, waiting, monthPaise, ready, properties, toSendPaise, toSendOwners;
+
+  /// The part of [toSendPaise] Cashfree has already paid into the bank.
+  final int inBankPaise;
+
+  /// A property without its own setting takes rent through Apnivaas.
+  final bool collectForAll;
   factory PayOverview.fromJson(Map j) => PayOverview(
     attention: _int(j['attention']),
     waiting: _int(j['waiting']),
     monthPaise: _int(j['month_paise']),
     ready: _int(j['routes_ready']),
     properties: _int(j['properties']),
+    toSendPaise: _int(j['to_send_paise']),
+    toSendOwners: _int(j['to_send_owners']),
+    inBankPaise: _int(j['in_bank_paise']),
+    collectForAll: j['collect_for_all'] == true,
   );
+}
+
+/// `sa_home`: everything the Super Admin's first screen shows.
+class SaHome {
+  SaHome.fromJson(Map j)
+    : attention = _int(j['payments_attention']),
+      toSendPaise = _int(j['to_send_paise']),
+      toSendOwners = _int(j['to_send_owners']),
+      signups = _int(j['signups_waiting']),
+      demos = _int(j['demo_requests_open']),
+      deletions = _int(j['deletions_waiting']),
+      plansEnding = _int(j['plans_ending']),
+      plansEnded = _int(j['plans_ended']),
+      alerts = _int(j['security_alerts_open']),
+      rentMonthPaise = _int(j['rent_month_paise']),
+      active = _int(j['properties_active']),
+      properties = _int(j['properties_total']),
+      owners = _int(j['owners']),
+      tenants = _int(j['tenants']),
+      planIncome = j['plan_income_month'] is num ? j['plan_income_month'] as num : 0;
+
+  final int attention, toSendPaise, toSendOwners, signups, demos, deletions, plansEnding, plansEnded, alerts;
+  final int rentMonthPaise, active, properties, owners, tenants;
+
+  /// In rupees, like every plan amount.
+  final num planIncome;
 }
 
 /// One property in `sa_online_routes`.
@@ -182,14 +260,18 @@ class PropertyRoute {
     this.vendorId,
     this.needsReview = false,
     this.tenants = 0,
+    this.ownSetting = false,
   });
   final String hostelId, property, owner;
+
+  /// The route that counts now: the property's own setting, or else the general one.
   final RentRoute? route;
+  final bool ownSetting;
 
   /// The owner's Easy Split vendor ID at Cashfree.
   final String? vendorId;
 
-  /// The property changed hands after the route was set, so online rent is off until it is checked.
+  /// The property changed hands after its own setting was made, so the general one counts now.
   final bool needsReview;
   final int tenants;
 
@@ -201,6 +283,7 @@ class PropertyRoute {
     vendorId: _str(j['vendor_id']),
     needsReview: j['needs_review'] == true,
     tenants: _int(j['tenants']),
+    ownSetting: j['setting'] == 'own setting',
   );
 }
 
@@ -225,16 +308,27 @@ class AdminPayment {
       bankRef = _str(j['bank_ref']),
       posted = j['posted'] == true,
       splitState = _str(j['split_state']),
+      settledPaise = j['settled_paise'] is num ? _int(j['settled_paise']) : null,
+      feePaise = j['fee_paise'] is num ? _int(j['fee_paise']) : null,
+      settlementRef = _str(j['settlement_ref']),
+      settledOn = _time(j['settled_on']),
+      payoutId = _str(j['payout_id']),
+      payoutRef = _str(j['payout_ref']),
+      payoutOn = _time(j['payout_on']),
       refundState = _str(j['refund_state']),
       refundedPaise = _int(j['refunded_paise']),
       disputed = j['disputed_at'] != null;
 
   final String txnId, state;
   final bool plan, needsAdmin, posted, disputed;
-  final String? property, owner, payer, month, planId, note, cfPaymentId, bankRef, splitState, refundState;
+  final String? property, owner, payer, month, planId, note, cfPaymentId, bankRef, splitState, refundState,
+      settlementRef, payoutId, payoutRef;
   final int paise, refundedPaise;
+
+  /// What Cashfree paid into the bank, and its charge with tax. Null until Cashfree says so.
+  final int? settledPaise, feePaise;
   final RentRoute? route;
-  final DateTime? openedAt, capturedAt;
+  final DateTime? openedAt, capturedAt, settledOn, payoutOn;
 
   bool get captured => state == 'captured';
 
@@ -242,4 +336,52 @@ class AdminPayment {
   int get leftPaise => paise - refundedPaise;
   bool get canRefund => captured && refundState != 'requested' && leftPaise > 0;
   bool get canSplitAgain => splitState == 'failed' && refundState != 'requested' && refundedPaise == 0;
+}
+
+/// Rent collected by Apnivaas that still has to go to one property's owner (`sa_online_payables`).
+class Payable {
+  Payable.fromJson(Map j)
+    : hostelId = '${j['hostel_id']}',
+      property = _str(j['hostel_name']) ?? 'Closed property',
+      owner = _str(j['owner_name']) ?? 'Owner',
+      phone = _str(j['owner_phone']),
+      upi = _str(j['send_to_upi']),
+      payee = _str(j['send_to_name']),
+      items = [for (final i in j['items'] as List) PayableItem.fromJson(i as Map)];
+
+  final String hostelId, property, owner;
+  final String? phone, upi, payee;
+  final List<PayableItem> items;
+}
+
+class PayableItem {
+  PayableItem.fromJson(Map j)
+    : txnId = '${j['txn_id']}',
+      tenant = '${j['tenant']}',
+      month = '${j['month']}',
+      paise = _int(j['amount_paise']),
+      paidAt = _time(j['paid_at']),
+      inBank = j['settled_on'] != null;
+  final String txnId, tenant, month;
+  final int paise;
+  final DateTime? paidAt;
+
+  /// Cashfree has already paid this one into Apnivaas's bank account.
+  final bool inBank;
+}
+
+/// One bank transfer to an owner (`sa_online_payouts`).
+class SentTransfer {
+  SentTransfer.fromJson(Map j)
+    : id = '${j['id']}',
+      property = _str(j['hostel_name']) ?? 'Closed property',
+      owner = _str(j['owner_name']) ?? 'Owner',
+      paise = _int(j['amount_paise']),
+      bankRef = '${j['bank_ref']}',
+      paidOn = _time(j['paid_on']),
+      receivedAt = _time(j['received_at']),
+      payments = _int(j['payments']);
+  final String id, property, owner, bankRef;
+  final int paise, payments;
+  final DateTime? paidOn, receivedAt;
 }

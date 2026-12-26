@@ -6,7 +6,6 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/auth/session.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
-import 'owner_insights.dart';
 import 'owner_repository.dart';
 
 /// Owner-scoped wiring on top of lib/data/providers.dart.
@@ -105,36 +104,6 @@ final ownerFinanceWindowProvider = Provider<FinanceRangeQuery?>((ref) {
   final from = DateTime(today.year, today.month, today.day - (financeWindowDays - 1));
   return FinanceRangeQuery(hostelId: hostelId, from: from, to: today);
 });
-
-/// Complaints and notices on one timeline — the dashboard's "recent activity".
-///
-/// Composed from the two data-layer providers rather than a third query, so the feed and the
-/// full lists can never disagree about what happened.
-final ownerActivityProvider =
-    Provider.autoDispose.family<AsyncValue<List<ActivityItem>>, String>((ref, hostelId) {
-  final complaints = ref.watch(complaintsProvider(ComplaintQuery(hostelId: hostelId)));
-  final notices = ref.watch(noticesProvider(hostelId));
-  return combineActivity(complaints, notices);
-});
-
-/// Folds two independent loads into one. Either failing fails the section — a feed missing
-/// half its sources without saying so is worse than a feed that admits it could not load.
-AsyncValue<List<ActivityItem>> combineActivity(
-  AsyncValue<PagedResult<Complaint>> complaints,
-  AsyncValue<PagedResult<Notice>> notices,
-) {
-  final error = complaints.error ?? notices.error;
-  if (error != null) {
-    return AsyncError(
-      error,
-      complaints.stackTrace ?? notices.stackTrace ?? StackTrace.empty,
-    );
-  }
-  final c = complaints.value;
-  final n = notices.value;
-  if (c == null || n == null) return const AsyncLoading();
-  return AsyncData(buildActivityFeed(complaints: c.items, notices: n.items));
-}
 
 /// How long a pull-to-refresh waits before it gives up and lets the body draw the failure.
 ///

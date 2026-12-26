@@ -1,6 +1,6 @@
-/// The Play Store and Google Maps, opened as apps (round 6).
+/// The Play Store, Google Maps and the phone's dialler, opened as apps (round 6).
 ///
-/// MainActivity's `apnivaas/apps` channel builds only `market://` and `geo:` intents, so nothing
+/// MainActivity's `apnivaas/apps` channel builds only `market://`, `geo:` and `tel:` intents, so nothing
 /// here can land in a browser: "Update now" opens this app's listing in the Play Store app, and
 /// a PG's pin opens in Google Maps (or another maps app when Google Maps is missing).
 library;
@@ -29,6 +29,9 @@ abstract interface class AppsLauncher {
 
   /// True when a maps app opened on the pin.
   Future<bool> openMap({required double latitude, required double longitude, String? label});
+
+  /// True when the dialler opened with [phone] typed in. The person still presses Call.
+  Future<bool> dial(String phone);
 }
 
 final class ChannelAppsLauncher implements AppsLauncher {
@@ -71,6 +74,17 @@ final class ChannelAppsLauncher implements AppsLauncher {
             'label': ?label,
           }) ??
           false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> dial(String phone) async {
+    try {
+      return await _channel.invokeMethod<bool>('dial', {'phone': phone}) ?? false;
     } on PlatformException {
       return false;
     } on MissingPluginException {

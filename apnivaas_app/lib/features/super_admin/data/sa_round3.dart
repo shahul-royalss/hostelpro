@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../data/models/people.dart' show DemoRequestRow;
 import '../../../data/models/stay.dart' show dateWire;
 import '../../../data/providers.dart' show supabaseClientProvider;
+import '../../../data/repositories/people_repository.dart' show peopleApiProvider;
 import '../../../data/repositories/signup_repository.dart' show SignupFailure;
 
 String? _s(Map row, String k) {
@@ -27,7 +29,7 @@ List<Map<String, dynamic>> _rows(Object? data) =>
 
 /// `plan_status` values and their words.
 const saPlanStatuses = <String, String>{
-  'no_pg': 'No PG yet',
+  'no_pg': 'No property yet',
   'trial': 'Trial',
   'paid': 'Paid',
   'manual': 'Manual',
@@ -296,5 +298,11 @@ final saSignupsProvider = FutureProvider.autoDispose.family<SaPage<SaSignup>, Sa
 final saDeletedAccountsProvider =
     FutureProvider.autoDispose.family<SaPage<SaDeletedAccount>, SaDeletionQuery>(
   (ref, q) => ref.watch(saRound3ApiProvider).deletedAccounts(q),
+  retry: _noRetry,
+);
+
+/// Demo requests with one status, or all of them for null.
+final saDemoRequestsProvider = FutureProvider.autoDispose.family<List<DemoRequestRow>, String?>(
+  (ref, status) => ref.watch(peopleApiProvider).demoRequests(status: status),
   retry: _noRetry,
 );

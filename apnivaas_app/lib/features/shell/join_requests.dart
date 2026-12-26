@@ -31,8 +31,8 @@ import '../warden/actions/rent_sheet.dart';
 
 const _pendingStatus = 'pending';
 
-/// "Join requests · 3 waiting", shown only while something is waiting. People tab, Students
-/// tab, owner home and warden home all draw this one widget, so they cannot disagree.
+/// "Join requests · 3 waiting", shown only while something is waiting. The owner's and the
+/// warden's Home both draw it.
 class JoinRequestsEntry extends ConsumerWidget {
   const JoinRequestsEntry({super.key, this.padding = EdgeInsets.zero});
 

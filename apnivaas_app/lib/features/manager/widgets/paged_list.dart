@@ -34,6 +34,7 @@ class PagedList<T> extends StatelessWidget {
     required this.onRefresh,
     required this.empty,
     this.header,
+    this.centreEmpty = true,
     this.padding = const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, Space.huge),
   });
 
@@ -49,10 +50,25 @@ class PagedList<T> extends StatelessWidget {
 
   /// Pinned above the rows and scrolls with them — filters, a summary.
   final Widget? header;
+
+  /// False when the header is a page of its own, so the empty state follows it directly.
+  final bool centreEmpty;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
+    // A list that failed to load must not take the header with it: Home's says whether the PG is
+    // read-only.
+    if (value.hasError && !value.hasValue && header != null) {
+      return RefreshIndicator(
+        onRefresh: onRefresh,
+        child: ListView(
+          padding: padding,
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [header!, FailureNote(error: value.error!, onRetry: onRefresh)],
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: AsyncSection<PagedResult<T>>(
@@ -85,7 +101,7 @@ class PagedList<T> extends StatelessWidget {
                   ?header,
                   ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: math.max(0, box.maxHeight - padding.vertical),
+                      minHeight: centreEmpty ? math.max(0, box.maxHeight - padding.vertical) : 0,
                     ),
                     child: Center(child: empty),
                   ),

@@ -3,6 +3,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/models.dart';
+import '../../../data/repositories/payments_repository.dart' show propertyRoutesProvider, saHomeProvider;
 import '../data/sa_models.dart';
 import '../data/sa_repository.dart';
 import '../data/sa_providers.dart';
@@ -30,8 +31,8 @@ import '../data/sa_providers.dart';
 /// One step of the wizard.
 enum WizardStep {
   owner('Owner'),
-  hostel('Hostel'),
-  subscription('Subscription'),
+  hostel('Property'),
+  subscription('Plan'),
   review('Review');
 
   const WizardStep(this.label);
@@ -274,7 +275,12 @@ class CreateWizardController extends Notifier<CreateWizardState> {
         case CreateSucceeded(:final result):
           // The owner list gained a row (new mode) or a hostel count (existing mode), and the
           // hostel lists gained a hostel. Everything that shows either is now stale.
-          ref.invalidate(saOwnersProvider);
+          ref
+            ..invalidate(saOwnersProvider)
+            ..invalidate(saHostelListProvider)
+            ..invalidate(saHostelCountsProvider)
+            ..invalidate(saHomeProvider)
+            ..invalidate(propertyRoutesProvider);
           state = state.copyWith(submitting: false, result: result);
         case CreateRejected(:final message, :final fieldErrors):
           state = state.copyWith(
@@ -371,7 +377,7 @@ Map<String, String> validateHostel(CreateOwnerHostelDraft draft) {
 
   final name = draft.hostelName.trim();
   if (name.length < 2) {
-    errors['hostel.name'] = 'Enter the hostel name';
+    errors['hostel.name'] = 'Enter the property name';
   } else if (name.length > 120) {
     errors['hostel.name'] = 'Keep this under 120 characters.';
   }

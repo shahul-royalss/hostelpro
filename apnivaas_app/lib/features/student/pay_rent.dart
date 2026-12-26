@@ -16,7 +16,7 @@ import '../common/form_parts.dart';
 import '../payments/cashfree_checkout.dart';
 import 'stay_screens.dart' show stayErrorText;
 import 'student_providers.dart' show refreshStudentData;
-import 'widgets/format.dart' show monthLabel, rupees;
+import 'widgets/format.dart' show rupees;
 
 class PayNowButton extends ConsumerStatefulWidget {
   const PayNowButton({super.key, required this.amount, required this.periodMonth});
@@ -34,12 +34,18 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
   String? _note;
   bool _hold = false;
 
+  /// Cashfree's own reason, when its page ended with an error.
+  String? _reason;
+
   /// The bank has not answered. Paying stays on, because a payment app that was only closed looks the
   /// same, and the server hands out the same order, which Cashfree takes money for only once.
   bool _waiting = false;
 
-  /// A payment app or Cashfree's page was opened from here. It may open late, or close without a word.
+  /// Cashfree's page was asked for from here. It may open late, or close without a word.
   bool _handed = false;
+
+  /// Cashfree's page is about to open, or is open.
+  bool _opening = false;
   late final AppLifecycleListener _back;
 
   int get _paise => (widget.amount * 100).round();
@@ -62,18 +68,22 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
   void didUpdateWidget(PayNowButton old) {
     super.didUpdateWidget(old);
     if (widget.periodMonth != old.periodMonth || widget.amount != old.amount) {
-      _note = null;
+      _note = _reason = null;
       _hold = _waiting = _asked = _handed = false;
     }
   }
 
   Future<void> _run({required bool open, String? email}) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _opening = open;
+      if (open) _note = _reason = null;
+    });
     final repo = ref.read(paymentsRepositoryProvider);
     final month = widget.periodMonth, paise = _paise;
     bool stale() => !mounted || widget.periodMonth != month || _paise != paise;
-    PayEnd? end;
+    PayError? error;
     try {
       var reply = await repo.rent(month, open: open, paise: paise, email: email);
       while (reply.step == PayStep.needEmail) {
@@ -86,28 +96,30 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
       if (open && reply.step == PayStep.none) throw const FormatException('no payment and no reason');
       if (open && reply.step == PayStep.ready) {
         final order = PayOrder.parse(reply.data, month: month, paise: paise);
-        end = await showPaySheet(
-          context,
-          sdk: ref.read(cashfreeSdkProvider),
-          order: order,
-          subtitle: context.tr('Rent for {month}', {'month': monthLabel(month)}),
-        );
-        if (!mounted || end == PayEnd.dismissed) return;
         _handed = true;
-        reply = await repo.rent(month);
-        // The bank often answers a few seconds after the payment app closes.
+        error = await payWithCashfree(ref.read(cashfreeSdkProvider), order);
+        if (!mounted) return;
+        setState(() => _opening = false);
+        reply = await repo.rent(month, seen: error?.text);
+        // The bank often answers a few seconds after the page closes.
         for (var i = 0; i < 4 && mounted && (reply.step == PayStep.waiting || (i == 0 && _unpaid(reply))); i++) {
           await Future<void>.delayed(const Duration(seconds: 3));
           if (mounted) reply = await repo.rent(month);
         }
       }
-      if (mounted) _show(reply, end);
+      if (mounted) _show(reply, error, open: open);
     } on FormatException {
-      if (mounted) setState(() => _note = context.tr('This payment could not be started. Please try again.'));
+      if (mounted) {
+        setState(() {
+          _note = context.tr('This payment could not be started. Please try again.');
+          _reason = null;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        if (end != null || _handed) {
+        _reason = null;
+        if (_handed) {
           _hold = true;
           _note = context.tr('We could not check this payment. If money left your account, do not pay again.');
         } else {
@@ -116,7 +128,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
       });
     } finally {
       if (mounted) {
-        setState(() => _busy = false);
+        setState(() => _busy = _opening = false);
         ref.invalidate(myOnlinePaymentsProvider);
         refreshStudentData(ref);
       }
@@ -126,7 +138,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
   /// The order is there and nobody has paid it.
   static bool _unpaid(PayReply r) => r.step == PayStep.none || r.step == PayStep.ready;
 
-  void _show(PayReply r, PayEnd? end) {
+  void _show(PayReply r, PayError? error, {required bool open}) {
     final (String? note, bool hold) = switch (r.step) {
       PayStep.received => ('We received {amount}. Your rent is marked as paid.', true),
       PayStep.waiting => ('Your bank has not answered yet. If money left your account, do not pay again.', false),
@@ -142,10 +154,13 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
       PayStep.needPhone => ('Your record has no phone number. Ask the office to add it, then pay.', false),
       PayStep.noStay || PayStep.noRent => ('There is no rent to pay online for this month.', true),
       PayStep.none || PayStep.ready => (
-        switch (end) {
-          PayEnd.silent => 'The payment app did not open. Pay again and choose another app, or "Other ways to pay".',
-          PayEnd.returned => 'The payment was not finished. You can pay again.',
-          _ => null,
+        switch (error?.code) {
+          _ when !open => null,
+          // Cashfree takes live payments only in an app that came from the Play Store.
+          'installer_package_not_approved' =>
+            'Cashfree takes payments only in the app from Google Play. Delete this app, install Apnivaas from Google Play, then pay.',
+          'nothing_opened' || 'no_internet_connection' => 'Cashfree did not open. Check your internet, then pay again.',
+          _ => 'The payment was not finished. You can pay again.',
         },
         false,
       ),
@@ -161,6 +176,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
                 'amount': rupees((r.paise ?? _paise) / 100),
                 'reason': r.note == null ? '' : context.tr(r.note!),
               }).replaceAll('  ', ' ');
+        _reason = error != null && error.explains && (_unpaid(r) || r.step == PayStep.failed) ? error.text : null;
       }
       _hold = hold;
       _waiting = r.step == PayStep.waiting;
@@ -195,6 +211,13 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
             liveRegion: true,
             child: InfoNote(icon: _hold || _waiting ? Icons.hourglass_top_rounded : Icons.info_outline_rounded, message: note),
           ),
+          if (_reason case final reason?) ...[
+            const SizedBox(height: Space.xxs),
+            Text(
+              'Cashfree: $reason',
+              style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ],
           const SizedBox(height: Space.xs),
         ],
         if (_hold || _waiting)
@@ -209,7 +232,7 @@ class _PayNowButtonState extends ConsumerState<PayNowButton> {
             label: context.tr('Pay {amount}', {'amount': rupees(widget.amount)}),
             icon: Icons.lock_rounded,
             busy: _busy || (on.isLoading && !on.hasValue && !on.hasError),
-            busyLabel: context.tr(_handed ? 'Checking…' : 'Please wait…'),
+            busyLabel: context.tr(_opening ? 'Opening Cashfree…' : _busy ? 'Checking…' : 'Please wait…'),
             onPressed: () => _run(open: true),
           ),
           const SizedBox(height: Space.xs),

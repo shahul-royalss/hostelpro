@@ -363,23 +363,19 @@ void main() {
       // five people are in the building when three of them went home at lunchtime.
       await _pumpHome(tester, stats: _stats(visitorsToday: 5), onSite: 2);
 
-      expect(find.text('2'), findsOneWidget);
-      expect(find.text('5 logged today'), findsOneWidget);
+      expect(find.text('2 inside now · 5 logged today'), findsOneWidget);
     });
 
-    testWidgets('each queue shows its own count', (tester) async {
+    testWidgets('home shows who waits, and repeats no tab', (tester) async {
       await _pumpHome(tester, stats: _stats(), onSite: 2);
 
-      // Each queue is a line of "Needs your attention", its count in its own words, so the
-      // number and the thing it counts cannot be read apart. The list sits under the overview
-      // and the quick actions — past the first screenful of the test surface — so it is
-      // scrolled to first; the page's ListView only builds what is near the viewport.
-      await tester.scrollUntilVisible(find.text('1 leave request'), 200,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text('6 residents owe rent'), findsOneWidget); // students unpaid
-      expect(find.text('3 complaints open'), findsOneWidget); // complaints not resolved
-      expect(find.text('1 leave request'), findsOneWidget); // leave requests pending
-      expect(find.text('₹33,800 outstanding this month'), findsOneWidget);
+      expect(find.text('Leave requests'), findsOneWidget);
+      expect(find.text('Notices'), findsOneWidget);
+      // Payments, complaints, rooms and residents are tabs; the bar carries their counts.
+      expect(find.textContaining('₹'), findsNothing);
+      for (final gone in ['Complaints', 'Add resident', 'Record payment', 'Beds free']) {
+        expect(find.text(gone), findsNothing, reason: gone);
+      }
     });
 
     testWidgets('an expired subscription is announced before a write is refused',
@@ -397,19 +393,6 @@ void main() {
       await _pumpHome(tester, stats: _stats(), onSite: 0);
       expect(find.text('This hostel is read-only'), findsNothing);
       expect(find.text('Subscription ending'), findsNothing);
-    });
-
-    testWidgets('the four quick actions are on screen without scrolling for them',
-        (tester) async {
-      await _pumpHome(tester, stats: _stats(), onSite: 0);
-      expect(find.text('Add resident'), findsOneWidget);
-      expect(find.text('Assign bed'), findsOneWidget);
-      expect(find.text('Record payment'), findsOneWidget);
-      expect(find.text('Visitors'), findsOneWidget);
-      // Tabs, or shown by themselves when there is something to answer.
-      for (final gone in ['Resolve complaint', 'Leave requests', 'Rooms & beds']) {
-        expect(find.text(gone), findsNothing);
-      }
     });
   });
 }

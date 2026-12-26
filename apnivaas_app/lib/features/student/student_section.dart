@@ -75,22 +75,19 @@ List<Warmer> studentTabWarmers(WidgetRef ref) {
         ref.read(studentFeeHistoryProvider(me.id).future),
       ]);
     },
-    // Complaints: the tab's unfiltered list. NOT the same cache entry as Home's open-only
-    // summary — the query is the family key — so it needs its own warm.
+    // Complaints: the tab's list.
     () async {
       final me = await ref.read(myStudentProvider.future);
       if (me == null) return;
       await ref.read(complaintsProvider(ComplaintQuery(hostelId: me.hostelId)).future);
     },
-    // Notices: one instance serves both the tab and Home's below-the-fold preview.
+    // Notices: the tab's list.
     () async {
       final me = await ref.read(myStudentProvider.future);
       if (me == null) return;
       await ref.read(noticesProvider(me.hostelId).future);
     },
-    // Profile (and Home's greeting/room card): roommates and hostel contacts. Home usually
-    // dispatches both during its own build; this joins that fetch, and does the real read only
-    // when Home never got that far.
+    // The room's page behind Home, and the hostel's name on a receipt.
     () async {
       final me = await ref.read(myStudentProvider.future);
       if (me == null) return;
@@ -98,24 +95,6 @@ List<Warmer> studentTabWarmers(WidgetRef ref) {
         ref.read(roommatesProvider.future),
         ref.read(hostelContactsProvider.future),
       ]);
-    },
-    // Home below the fold: the open-complaints summary. Home's ListView mounts children
-    // lazily, so on a phone this section may sit under the fold unbuilt — warmed last, it is
-    // ready by the time anyone scrolls to it.
-    () async {
-      final me = await ref.read(myStudentProvider.future);
-      if (me == null) return;
-      await ref.read(
-        complaintsProvider(ComplaintQuery(hostelId: me.hostelId, openOnly: true)).future,
-      );
-    },
-    // Home below the fold again, and the pushed week view behind it: the mess menu. ONE
-    // instance serves both — the same family key — so warming it here means "Whole week" opens
-    // on data rather than on a skeleton, without a second request for the same 28 rows.
-    () async {
-      final me = await ref.read(myStudentProvider.future);
-      if (me == null) return;
-      await ref.read(weeklyMenuProvider(me.hostelId).future);
     },
   ];
 }

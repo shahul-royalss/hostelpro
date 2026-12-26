@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/theme/theme.dart';
 import 'package:mobile/core/theme/tokens.dart';
 import 'package:mobile/features/manager/widgets/manager_ui.dart' show ManagerScreen;
-import 'package:mobile/features/super_admin/widgets/sa_ui.dart' show SaIconButton, SaScreen;
 import 'package:mobile/features/warden/widgets/warden_ui.dart' show ToneDot, WardenScreen;
 import 'package:mobile/shared/brow_header.dart';
 import 'package:mobile/shared/clay/app_header.dart';
@@ -17,7 +16,7 @@ import 'package:mobile/shared/wordmark.dart';
 /// THE BROW HEADER — held to the things the owner's screenshot and the new design ask for.
 ///
 ///  1. The lines are LIGHT, whatever theme the phone is in. The bug was the Super Admin
-///     "Subscriptions" header drawn in the theme's dark ink on the brand colour, so the SaScreen
+///     "Subscriptions" header drawn in the theme's dark ink on the brand colour, so the _BrowScreen
 ///     tests read the colour the paragraph was actually laid out with, in both themes, and
 ///     measure it. The icon buttons in `actions` are read the same way, disabled ones included:
 ///     a Material 3 IconButton does not take its colour from IconTheme alone.
@@ -77,7 +76,45 @@ Widget _host(Widget child, {ThemeData? theme, bool reduceMotion = false, double 
 Color _inkOf(WidgetTester tester, String text) =>
     tester.renderObject<RenderParagraph>(find.text(text)).text.style!.color!;
 
-const _subscriptions = SaScreen(
+/// The brow header as a kit draws it: the title block, or the signature on a home.
+class _BrowScreen extends StatelessWidget {
+  const _BrowScreen({
+    required this.title,
+    required this.child,
+    this.eyebrow = 'SUPER ADMIN',
+    this.subtitle,
+    this.actions = const [],
+    this.masthead = false,
+  });
+  final String title, eyebrow;
+  final String? subtitle;
+  final List<Widget> actions;
+  final bool masthead;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        GlassHeader(
+          onBrow: true,
+          child: masthead
+              ? BrowTitleBlock.masthead(name: subtitle ?? '', leading: AccountAvatar(name: subtitle ?? ''))
+              : BrowTitleBlock(eyebrow: eyebrow, title: title, subtitle: subtitle, actions: actions),
+        ),
+        Expanded(child: child),
+      ]);
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({required this.icon, required this.tooltip, required this.onPressed});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(icon: Icon(icon), tooltip: tooltip, onPressed: onPressed);
+}
+
+const _subscriptions = _BrowScreen(
   title: 'Subscriptions',
   subtitle: 'One subscription per hostel',
   child: SizedBox.shrink(),
@@ -227,7 +264,7 @@ void main() {
 
     testWidgets('a masthead: the greeting and the signature are light too', (tester) async {
       await tester.pumpWidget(_host(
-        const SaScreen(title: 'Overview', subtitle: 'Priya Nair', masthead: true, child: SizedBox()),
+        const _BrowScreen(title: 'Overview', subtitle: 'Priya Nair', masthead: true, child: SizedBox()),
       ));
       expect(find.byType(AccountAvatar), findsOneWidget);
       expect(find.byType(MastheadBlock), findsOneWidget);
@@ -274,7 +311,7 @@ void main() {
         ];
 
     final screens = <String, Widget Function()>{
-      'SaScreen': () => SaScreen(title: 'Hostels', actions: actions(), child: const SizedBox()),
+      '_BrowScreen': () => _BrowScreen(title: 'Hostels', actions: actions(), child: const SizedBox()),
       'WardenScreen': () =>
           WardenScreen(title: 'Rooms', actions: actions(), child: const SizedBox()),
       'ManagerScreen': () =>
@@ -342,11 +379,11 @@ void main() {
       // MaterialApp's AnimatedTheme would animate between them and that, not the header, would
       // hold frames.
       final theme = ApnivaasTheme.light();
-      await tester.pumpWidget(_host(const SaScreen(title: 'Hostels', child: SizedBox()), theme: theme));
+      await tester.pumpWidget(_host(const _BrowScreen(title: 'Hostels', child: SizedBox()), theme: theme));
       await tester.pump();
 
       await tester.pumpWidget(
-        _host(const SaScreen(title: 'Hostels · 12', child: SizedBox()), theme: theme),
+        _host(const _BrowScreen(title: 'Hostels · 12', child: SizedBox()), theme: theme),
       );
       await tester.pump(Motion.base ~/ 2);
       expect(find.text('Hostels'), findsOneWidget, reason: 'the old title is fading out');
@@ -366,13 +403,13 @@ void main() {
     const longSubtitle = 'One subscription per hostel, renewed by the owner or by Apnivaas on request';
 
     final screens = <String, Widget>{
-      'SaScreen with two actions': SaScreen(
+      '_BrowScreen with two actions': _BrowScreen(
         eyebrow: longEyebrow,
         title: longTitle,
         subtitle: longSubtitle,
         actions: [
-          SaIconButton(icon: Icons.shield_rounded, tooltip: 'Security', onPressed: () {}),
-          SaIconButton(icon: Icons.logout_rounded, tooltip: 'Sign out', onPressed: () {}),
+          _HeaderButton(icon: Icons.shield_rounded, tooltip: 'Security', onPressed: () {}),
+          _HeaderButton(icon: Icons.logout_rounded, tooltip: 'Sign out', onPressed: () {}),
         ],
         child: const SizedBox(),
       ),
@@ -387,7 +424,7 @@ void main() {
         subtitle: longSubtitle,
         child: SizedBox(),
       ),
-      'a masthead': const SaScreen(
+      'a masthead': const _BrowScreen(
         title: 'Overview',
         subtitle: 'Venkataramanasubramaniam Raghunathan-Iyer',
         masthead: true,
@@ -411,11 +448,11 @@ void main() {
 
         // The long title ellipsises rather than wrapping or pushing the actions off.
         await tester.pumpWidget(const SizedBox());
-        await tester.pumpWidget(_host(screens['SaScreen with two actions']!, scale: scale));
+        await tester.pumpWidget(_host(screens['_BrowScreen with two actions']!, scale: scale));
         await tester.pump();
         expect(tester.renderObject<RenderParagraph>(find.text(longTitle)).didExceedMaxLines,
             isTrue);
-        expect(find.byType(SaIconButton), findsNWidgets(2));
+        expect(find.byType(_HeaderButton), findsNWidgets(2));
       });
     }
   });

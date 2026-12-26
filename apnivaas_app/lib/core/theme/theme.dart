@@ -270,6 +270,7 @@ abstract final class ApnivaasTheme {
       helperStyle: text.bodySmall?.copyWith(color: muted),
       // An error is never colour alone: the border thickens and the sentence says it.
       errorStyle: text.bodySmall?.copyWith(color: semantics.error, fontWeight: FontWeight.w600),
+      errorMaxLines: 2,
       prefixIconColor: muted,
       suffixIconColor: muted,
     );

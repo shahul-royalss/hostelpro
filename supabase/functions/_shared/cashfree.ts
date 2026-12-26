@@ -2,7 +2,7 @@
  * Cashfree Payment Gateway: orders, Easy Split, refunds and the signature on webhooks.
  *
  * A page return, the SDK's answer and a webhook are only hints. Every state in the database comes from
- * lookUp(), splitArrived() or askRefunds(), which ask Cashfree's own server.
+ * lookUp(), splitArrived(), askRefunds() or askSettlement(), which ask Cashfree's own server.
  *
  * Read from Cashfree's API reference on 2026-12-24: https://www.cashfree.com/docs/llms.txt
  */
@@ -99,8 +99,10 @@ export interface NewOrder {
   vendor_id?: string | null;
 }
 
-/** Cashfree allows 5 minutes at least. A payment started in time can still arrive after this. */
-/** Cashfree wants at least 15 minutes from the moment it reads the request, so exactly 15 is refused. */
+/**
+ * Cashfree wants at least 15 minutes from the moment it reads the request, so exactly 15 is refused. A
+ * payment started in time can still arrive after this.
+ */
 export const ORDER_MINUTES = 20;
 
 /**
@@ -314,6 +316,45 @@ export function readRefunds(reply: unknown, paymentId: string, token: string | n
     requestId: text(ours?.cf_refund_id) || null,
     seen: ours !== undefined,
     failed: REFUND_FAILED.test(text(ours?.refund_status)),
+  };
+}
+
+// ───────────────────────── Settlements ─────────────────────────
+
+export interface Settlement {
+  /** What reached the bank account, after Cashfree's charge. */
+  netPaise: number;
+  /** Cashfree's charge with tax. Null when Cashfree does not tell it. */
+  feePaise: number | null;
+  ref: string;
+  /** The day in India on which Cashfree paid, "2026-12-27". */
+  on: string;
+}
+
+export async function askSettlement(a: Account, txnId: string, paymentId: string): Promise<Settlement | null> {
+  try {
+    return readSettlement(await call(a, "GET", `/orders/${txnId}/settlements`), paymentId);
+  } catch (e) {
+    if (e instanceof CashfreeRefusal && e.status === 404) return null; // nothing yet
+    throw e;
+  }
+}
+
+/** Null until the money has left Cashfree: only then is there a bank reference and a time. */
+export function readSettlement(reply: unknown, paymentId: string): Settlement | null {
+  const s = object(reply);
+  /** Tax can have more than two decimals. */
+  const paise = (v: unknown) => /^\d{1,10}(\.\d+)?$/.test(text(v)) ? Math.round(Number(v) * 100) : null;
+  const ref = text(s.transfer_utr);
+  const at = Date.parse(text(s.transfer_time));
+  const netPaise = paise(s.settlement_amount);
+  if (text(s.cf_payment_id) !== paymentId || !ref || !at || netPaise === null) return null;
+  const charge = paise(s.service_charge);
+  return {
+    netPaise,
+    feePaise: charge === null ? null : charge + (paise(s.service_tax) ?? 0),
+    ref,
+    on: new Date(at + 330 * MINUTE).toISOString().slice(0, 10),
   };
 }
 

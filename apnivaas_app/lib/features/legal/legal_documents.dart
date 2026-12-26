@@ -33,7 +33,7 @@
 /// refuses a version it has never heard of, and at the gate the only thing a user may do is
 /// accept — so the wrong order locks every account out of the product: Agree fails with 22023
 /// "Unknown legal document version" and Sign out is the only way off the screen. The row for the
-/// version below is db/migrations/2026-12-25-legal-version-cashfree.sql; the rule it has to
+/// version below is db/migrations/2026-12-27-legal-version-collect.sql; the rule it has to
 /// satisfy is db/migrations/2026-09-02-legal-consent.sql §4.
 ///
 /// test/legal_consent_test.dart asserts (1) and (2) against each other, so the pair cannot
@@ -90,10 +90,15 @@ library;
 /// Split or to the holder of our Cashfree account for their own property, and that a month is paid
 /// only when Cashfree confirms it to our server. The other ways to pay are gone. The permission
 /// count is unchanged, at twelve. Row: db/migrations/2026-12-25-legal-version-cashfree.sql.
-const kLegalVersion = '2026-12-25';
+///
+/// 2026-12-27: until Cashfree Easy Split is active for a property, ShaReshi Tech receives its rent
+/// for the owner and sends all of it on to the owner's UPI ID or bank account. The text says when,
+/// what is stored about each transfer, and what happens with refunds. The permission count is
+/// unchanged, at twelve. Row: db/migrations/2026-12-27-legal-version-collect.sql.
+const kLegalVersion = '2026-12-27';
 
 /// Human-readable form of [kLegalVersion], for the "last updated" line.
-const kLegalVersionLabel = '25 December 2026';
+const kLegalVersionLabel = '27 December 2026';
 
 const kTermsUrl = 'https://apnivaas.vercel.app/legal/terms';
 const kPrivacyUrl = 'https://apnivaas.vercel.app/legal/privacy';
@@ -372,9 +377,17 @@ const kPrivacyPolicy = LegalDocument(
           ),
           (
             term: 'Where an owner\'s rent is sent',
-            detail: 'The reference of the owner\'s account at Cashfree, so that rent is paid into it. '
+            detail: 'The UPI ID an owner gives and the name on it, so that rent we receive for them '
+                'can be sent on; or the reference of the owner\'s account at Cashfree, so that rent '
+                'is paid into it. '
                 'The PAN, KYC papers and bank details Cashfree asks for to open that account go to '
                 'Cashfree and are not stored in $kLegalProductName.',
+          ),
+          (
+            term: 'Rent sent on to an owner',
+            detail: 'For each transfer: the owner and the property, the payments it covers, the '
+                'amount, the date, the bank reference, who recorded it, and when the owner '
+                'confirmed it.',
           ),
           (
             term: 'Things you raise',
@@ -581,10 +594,11 @@ const kPrivacyPolicy = LegalDocument(
               'or the owner\'s contact details. A PG appears while it '
               'is listed and its plan or free month is running. The owner can read reviews but '
               'not change or remove them.',
-          'You see your own online payments. The owner sees those for their properties and any '
-              'refund; a warden sees the month as paid, with its receipt. Platform administrators '
-              'see who paid, for what, the amounts and the references, to trace a missing payment '
-              'or return one.',
+          'You see your own online payments. The owner sees those for their properties, any '
+              'refund, and each transfer of rent to them; a warden sees the month as paid, with its '
+              'receipt. Platform administrators see who paid, for what, the amounts and the '
+              'references, with the owner\'s UPI ID, to send rent on to the owner, trace a missing '
+              'payment or return one.',
           'A demo you book is seen by you and by the platform\'s own staff, who call you to '
               'arrange it.',
           'A manager sees rooms, money and operations, and is cut off from resident personal '
@@ -623,8 +637,9 @@ const kPrivacyPolicy = LegalDocument(
                 'payment details you enter or approve with it; and what its payment page or its '
                 'software in the app reads while you pay: the kind of phone or browser, its system '
                 'version and network, the steps of the payment and errors in the payment screen. It '
-                'pays rent into the owner\'s account and tells $kLegalProductName whether each payment went '
-                'through, with its references. For an owner whose rent is paid into their own '
+                'pays rent into the owner\'s account or, until that is set up, to $kOperatorName for '
+                'the owner, and tells $kLegalProductName whether each payment went through, with its '
+                'references. For an owner whose rent is paid into their own '
                 'account, it also holds their name, contact, PAN, KYC and bank details, under its '
                 'own terms.',
           ),
@@ -768,7 +783,8 @@ const kPrivacyPolicy = LegalDocument(
                 'operating history of the hostel itself.',
           ),
           (
-            term: 'Fee, expense, revenue, online payment and plan payment records',
+            term: 'Fee, expense, revenue, online payment and plan payment records, and transfers of '
+                'rent to an owner',
             detail: 'Kept indefinitely. This is the one exception and it is not ours to waive: '
                 'a business has a statutory duty to keep records of money received. Where that '
                 'collides with erasure the person is removed rather than the record — name, '
@@ -1047,16 +1063,33 @@ const kTermsOfUse = LegalDocument(
           'while the money is on its way to the owner. We add no charge to the rent.',
         ),
         Para(
-          'The full rent goes to the property owner; we take nothing out of it. Cashfree pays it '
-          'into the owner\'s own account through its Easy Split service or, where the property is '
-          'run by the holder of our Cashfree account, into that account. The owner can follow each '
-          'payment in the app.',
+          'The full rent goes to the property owner; we take nothing out of it. Once Cashfree\'s '
+          'Easy Split service is active for a property, Cashfree pays the rent straight into the '
+          'owner\'s own account. Until then Cashfree pays it to $kOperatorName, which receives it on '
+          'the owner\'s behalf and sends all of it on to the owner\'s UPI ID or bank account, normally '
+          'within 2 working days after Cashfree has paid it out. Where the property is run by the '
+          'holder of our Cashfree account, the rent stays in that account.',
+        ),
+        Para(
+          'If you are a tenant: a month you paid online is paid as soon as Cashfree confirms it. If '
+          'the money reaches the owner late, that is for us to put right with the owner. You do not '
+          'pay again.',
+        ),
+        Para(
+          'If you are an owner: while online rent is on for your property and Easy Split is not, you '
+          'ask us to receive that rent for you. You can ask us to switch online rent off at any time. '
+          'Give the UPI ID your rent should go to in the app and keep it right: we cannot send rent '
+          'on without it, and we send it to the UPI ID you gave. The app shows each payment, and each '
+          'transfer with its bank reference. Confirm a transfer only once you see it in your bank '
+          'account, and write to us if one does not arrive.',
         ),
         Para(
           'If money left your account but the month still shows as due, do not pay again. Open the '
           'payment in the app, which asks Cashfree what happened, or write to us. A payment made '
           'twice, or for a month that was already settled, is returned through Cashfree to where it '
-          'came from. Other refunds, deposits and disputes about rent are between you and the hostel.',
+          'came from. Rent that is returned is not sent on to the owner; if it had been sent '
+          'already, we settle that with the owner, not with the tenant. Other refunds, deposits and '
+          'disputes about rent are between you and the hostel.',
         ),
         Para(
           'A receipt records what the hostel entered or what Cashfree confirmed; it is not '

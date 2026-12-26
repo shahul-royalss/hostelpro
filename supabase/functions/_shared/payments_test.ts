@@ -3,7 +3,7 @@
 // database. No network, no secrets, no real key.
 import { assert, assertEquals, assertRejects, assertStringIncludes } from "jsr:@std/assert@1";
 import { createHmac } from "node:crypto";
-import { accountDigest, cashfreeAccount, createOrder, lookUp, payerOf, readOrder, readRefunds, signedByCashfree, toPaise } from "./cashfree.ts";
+import { accountDigest, cashfreeAccount, createOrder, lookUp, payerOf, readOrder, readRefunds, readSettlement, signedByCashfree, toPaise } from "./cashfree.ts";
 
 const TEST = { appId: "TESTAPP", secret: "TESTSECRET", live: false };
 const TXN = "AP0123456789abcdef012345";
@@ -277,6 +277,11 @@ Deno.test("checkout: rent for an owner carries the full amount for the owner's v
   assertEquals([called("POST orders")[0].order_amount, called("POST orders")[0].order_splits], [1234.5, [{ vendor_id: "vendor_1", amount: 1234.5 }]]);
 });
 
+Deno.test("checkout: rent collected for an owner is an order without a split", async () => {
+  const r = await checkout(OPEN, { rpc: { online_payer: PAYER, online_open_rent: row({ state: "ready", route: "platform" }) }, cf: newOrder });
+  assertEquals([r.data.state, called("POST orders")[0].order_amount, "order_splits" in called("POST orders")[0]], ["ready", 5000, false]);
+});
+
 Deno.test("checkout: asks for an e-mail before an order exists", async () => {
   assertEquals((await checkout(OPEN, { rpc: { online_payer: { ...PAYER, email: null } } })).data.state, "need_email");
   assertEquals((await checkout(OPEN, { rpc: { online_payer: { ...PAYER, phone: null } } })).data.state, "need_phone");
@@ -406,6 +411,26 @@ Deno.test("checkout: a refused payment says why and what is owed now", async () 
   assertEquals((await status(cf(), attempt("NOT_ATTEMPTED", { payment_time: mins(0.1) }))).data.state, "waiting", "the payment app was opened just now");
 });
 
+Deno.test("checkout: what Cashfree's page told the app is logged without personal data, and changes nothing", async () => {
+  const said: string[] = [], warn = console.warn;
+  console.warn = (...a: unknown[]) => said.push(a.join(" "));
+  try {
+    const status = (seen: unknown) => checkout({ action: "status", seen }, { rpc: { online_open_rent: row({ state: "none" }) } });
+    assertEquals((await status("installer_package_not_approved: com.google.android.packageinstaller is not a trusted source.")).data.state, "none");
+    await status("x: a.b@okaxis 98765 43210 9876543210\n[fake] <line>");
+    await status("y".repeat(500));
+    for (const odd of [undefined, null, 7, {}, "", "@"]) assertEquals((await status(odd)).data.state, "none");
+  } finally {
+    console.warn = warn;
+  }
+  const head = "[pay-checkout] Cashfree's page said: ";
+  assertEquals(said, [
+    head + "installer_package_not_approved: com.google.android.packageinstaller is not a trusted source.",
+    head + "x: fake line",
+    head + "y".repeat(160),
+  ]);
+});
+
 Deno.test("checkout: when Cashfree does not answer nothing is recorded and the payer is warned", async () => {
   for (const answer of [undefined, no(401, "request_failed"), no(404, ""), {}, cf({ order_id: TXN2 })]) {
     const r = await checkout({ action: "status" }, { rpc: { online_open_rent: row() }, cf: { "GET order": answer } });
@@ -525,7 +550,7 @@ Deno.test("worker: checks many payments, and one bad row does not stop the rest"
       "GET payments": ({ id }: { id: string }) => id === TXN ? [attempt("SUCCESS")] : [],
     },
   });
-  assertEquals((await res.json()).data, { checked: 2, failed: 1 });
+  assertEquals((await res.json()).data, { checked: 2, settled: 0, failed: 1 });
   assertEquals(called("online_review").map((c) => c.p_txn_id), [other], "one from an older account goes to a person");
   assertEquals(called("GET order").map((c) => c.id).sort(), [TXN, TXN2]);
   assertEquals(called("online_closed").map((c) => c.p_txn_id), [TXN2]);
@@ -567,6 +592,38 @@ Deno.test("worker: split and refund checks", async () => {
   assertEquals([called("online_refund_result")[0].p_state, called("online_refund_result")[0].p_refunded_paise], ["done", 500000]);
   await worker(rest, answer("CANCELLED"));
   assertEquals(called("online_refund_result")[0].p_state, "failed");
+});
+
+const paidOut = (o: Record<string, unknown> = {}) => ({
+  cf_payment_id: "4039937155", order_id: TXN, entity: "settlement", order_amount: 5000, service_charge: 100, service_tax: 18.0045, settlement_amount: 4881.99,
+  transfer_time: "2026-12-27T01:30:00+05:30", transfer_utr: "N87912312", ...o,
+});
+
+Deno.test("settlement: only when the money of this payment has left Cashfree", () => {
+  const read = (o: Record<string, unknown>) => readSettlement(paidOut(o), "4039937155");
+  assertEquals(read({}), { netPaise: 488199, feePaise: 11800, ref: "N87912312", on: "2026-12-27" });
+  assertEquals(read({ transfer_time: "2026-12-26T20:00:00Z", cf_payment_id: 4039937155 })?.on, "2026-12-27", "the day in India");
+  assertEquals(read({ service_charge: undefined })?.feePaise, null);
+  assertEquals(read({ service_charge: 0, service_tax: null, settlement_amount: 5000 }), { netPaise: 500000, feePaise: 0, ref: "N87912312", on: "2026-12-27" });
+  for (const o of [{ transfer_utr: "" }, { transfer_utr: null }, { transfer_time: null }, { settlement_amount: null }, { settlement_amount: -5 }, { cf_payment_id: "1" }]) assertEquals(read(o), null);
+  for (const o of [null, [], "x", {}]) assertEquals(readSettlement(o, "4039937155"), null);
+});
+
+Deno.test("worker: asks a few payments whether Cashfree has paid them into the bank", async () => {
+  const held = (o: Record<string, unknown> = {}) => row({ state: "captured", route: "platform", cf_payment_id: "4039937155", ...o });
+  const worker = async (rows: unknown, answer: unknown) => {
+    const res = await run("worker", post({}), { rpc: { online_claim_due: [], online_claim_unsettled: rows, online_settled: true }, cf: { "GET settlements": answer } });
+    return (await res.json()).data;
+  };
+  assertEquals(await worker([held(), held({ txn_id: TXN2, merchant_digest: "other" })], paidOut()), { checked: 0, settled: 1, failed: 0 });
+  assertEquals(called("online_claim_unsettled"), [{ p_limit: 5 }]);
+  assertEquals(called("online_settled"), [{ p_cf_payment_id: "4039937155", p_net_paise: 488199, p_fee_paise: 11800, p_ref: "N87912312", p_on: "2026-12-27" }]);
+  assertEquals(called("GET settlements").length, 1, "one from another account is left alone");
+  assertEquals(await worker([held()], NOT_FOUND), { checked: 0, settled: 0, failed: 0 });
+  assertEquals(await worker([held()], paidOut({ transfer_utr: "" })), { checked: 0, settled: 0, failed: 0 });
+  assertEquals(await worker([held()], undefined), { checked: 0, settled: 0, failed: 1 });
+  assertEquals(called("online_settled"), []);
+  assertEquals(await worker(() => Response.json({ message: "boom", code: "XX000" }, { status: 500 }), undefined), { checked: 0, settled: 0, failed: 1 });
 });
 
 Deno.test("worker: does nothing without Cashfree's keys", async () => {
@@ -621,6 +678,14 @@ Deno.test("admin: check reads the split and the refunds of a paid order", async 
   const paid = row({ state: "captured", route: "owner", vendor_id: "vendor_1", split_state: "pending", cf_payment_id: "4039937155", captured_at: mins(5) });
   await admin({ action: "check", txn_id: TXN }, { rows: [paid], cf: { "GET recon": { vendors: [{ vendor_id: "vendor_1" }] }, "GET refunds": [refund("dashboard", 5000, "SUCCESS")] } });
   assertEquals([called("online_split_result")[0].p_ok, called("online_refund_result")[0].p_state], [true, "done"]);
+});
+
+Deno.test("admin: check also asks whether collected rent is in the bank", async () => {
+  const held = row({ state: "captured", route: "platform", cf_payment_id: "4039937155" });
+  const ask = async (o: Record<string, unknown>) => (await admin({ action: "check", txn_id: TXN }, { rows: [{ ...held, ...o }], rpc: { online_settled: true }, cf: { "GET settlements": paidOut() } })).status;
+  assertEquals([await ask({}), called("online_settled").length], [200, 1]);
+  assertEquals([await ask({ settled_on: "2026-12-27" }), called("GET settlements").length], [200, 0]);
+  assertEquals([await ask({ route: "owner" }), called("GET settlements").length], [200, 0]);
 });
 
 Deno.test("admin: rent that goes back to the tenant is not sent to the owner as well", async () => {

@@ -538,8 +538,8 @@ Username: `demo.manager@nivora.app`
 it if it is ever lost or deactivated. They need the owner's authenticator, because the owner has to
 get past two-step verification to reach the staff screen:
 
-1. Sign in as `demo.owner@nivora.app`. On the owner's More screen, tap **Staff accounts**
-   (`apnivaas_app/lib/features/owner/more/owner_more_screen.dart:71`), then **Add manager**.
+1. Sign in as `demo.owner@nivora.app`. In the owner's **People** tab, tap **Staff accounts**
+   (`apnivaas_app/lib/features/owner/owner_students_screen.dart`), then **Add manager**.
 2. Check that the sheet shows **Demo PG (Play review)** — the demo owner's only property, which the
    sheet displays rather than asks for — and the Manager role. Type any full name and the email
    `demo.manager@nivora.app` exactly, then tap **Create manager account**. The app calls

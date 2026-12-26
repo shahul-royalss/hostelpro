@@ -120,8 +120,7 @@ class _RaiseButton extends StatelessWidget {
 
 /// Opens the raise sheet and confirms what happened.
 ///
-/// Shared with the home screen's quick action, so the confirmation a resident sees is the same
-/// wherever they started from. The sheet itself invalidates the cached list on success — that
+/// The sheet itself invalidates the cached list on success — that
 /// belongs next to the write, not next to each button that triggers it.
 Future<void> raiseComplaint(BuildContext context, Student me) async {
   final messenger = ScaffoldMessenger.of(context);

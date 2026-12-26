@@ -152,7 +152,7 @@ void main() {
     testWidgets('a session that has ended is said out loud, not swallowed', (tester) async {
       await _pumpAlertCard(tester, session: null);
 
-      await tester.tap(find.text('Acknowledge'));
+      await tester.tap(find.text('Mark as seen'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -170,7 +170,7 @@ void main() {
             const AccessDeniedFailure('You do not have access to that.'),
       );
 
-      await tester.tap(find.text('Acknowledge'));
+      await tester.tap(find.text('Mark as seen'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -192,7 +192,7 @@ void main() {
           .acknowledge(1, 'u1');
 
       expect(failure, isNotNull);
-      expect(failure!.message, contains('nothing was acknowledged'));
+      expect(failure!.message, contains('nothing was marked'));
     });
   });
 }

@@ -20,7 +20,6 @@ import 'package:mobile/data/models/workspace_category.dart';
 import 'package:mobile/data/people_providers.dart' show pendingJoinCountProvider;
 import 'package:mobile/data/providers.dart';
 import 'package:mobile/features/owner/owner_dashboard_screen.dart';
-import 'package:mobile/features/owner/owner_insights.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
 import 'package:mobile/features/shell/role_shell.dart';
 import 'package:mobile/shared/clay/clay.dart';
@@ -111,7 +110,6 @@ Future<void> _pumpDashboard(
   Object? statsError,
   bool statsPending = false,
   List<Hostel> owned = const [],
-  AsyncValue<List<ActivityItem>>? activity,
   bool throughShell = false,
   int joinRequests = 0,
   WorkspaceCategory category = WorkspaceCategory.pgHostel,
@@ -142,7 +140,6 @@ Future<void> _pumpDashboard(
           return stats ?? _stats();
         }),
         dailyFinanceProvider.overrideWith((ref, query) => _series()),
-        ownerActivityProvider.overrideWith((ref, hostelId) => activity ?? AsyncData(_activity())),
       ],
       child: MaterialApp(
         // The stock theme: the layout under test does not depend on the typeface or the
@@ -165,57 +162,16 @@ Future<void> _beat(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-List<ActivityItem> _activity() => [
-  ActivityItem(
-    kind: ActivityKind.complaint,
-    id: 'c1',
-    title: 'Geyser not heating',
-    detail: 'Maintenance',
-    at: DateTime.now().toUtc().subtract(const Duration(hours: 2)),
-    complaintStatus: ComplaintStatus.open,
-  ),
-  ActivityItem(
-    kind: ActivityKind.notice,
-    id: 'n1',
-    title: 'Water tanker on Sunday',
-    detail: 'Notice to everyone',
-    at: DateTime.now().toUtc().subtract(const Duration(days: 1)),
-  ),
-];
-
 void main() {
-  testWidgets('the money tiles say what came in and what has not', (tester) async {
+  testWidgets('home greets the owner and leaves the money to the Money tab', (tester) async {
     await _pumpDashboard(tester, throughShell: true);
 
     // Not asserted against a fixed greeting: "Good morning" depends on the clock the test
-    // happens to run under, and a test that fails at 5pm is worse than no test. The greeting
-    // and the PG are the forest header's, which the shell draws above Home.
+    // happens to run under. The greeting and the PG are the forest header's.
     expect(find.textContaining('Ananya'), findsOneWidget);
     expect(find.text('Sunrise Residency'), findsOneWidget);
-
-    // The hero tile: what is IN, against what was billed, with the share in words as well as
-    // on the gold bar — a bar is never the only carrier of a number.
-    expect(find.text('Collected in August'), findsOneWidget);
-    expect(find.text('₹50,200'), findsOneWidget);
-    expect(find.text('of ₹84,000 billed · 60%'), findsOneWidget);
-
-    // What is OWED, on a tile of its own.
-    expect(find.text('Pending fees'), findsOneWidget);
-    expect(find.text('₹33,800'), findsOneWidget);
-    expect(find.text('6 outstanding bills'), findsOneWidget);
-  });
-
-  testWidgets('outstanding rent is the one gold banner, with the way to the payments',
-      (tester) async {
-    await _pumpDashboard(tester, throughShell: true);
-
-    expect(find.text('Rent still to collect'), findsOneWidget);
-    expect(find.text('₹33,800 still to collect from 6 residents.'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'See payments'));
-    await _beat(tester);
-    // The Money tab's header. The bar's own label is "Money", so this can only be the header.
-    expect(find.text('Payments'), findsOneWidget);
+    expect(find.textContaining('₹'), findsNothing);
+    expect(find.text('Beds filled'), findsNothing);
   });
 
   testWidgets('a first load is a skeleton of the real layout, not a spinner', (tester) async {
@@ -226,35 +182,22 @@ void main() {
     expect(find.byType(SkeletonPulse), findsWidgets);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     // The greeting is not behind the query, so it is readable immediately — and so are the
-    // quick actions, which open screens that load their own data.
+    // rows, which open screens that load their own data.
     expect(find.textContaining('Ananya'), findsOneWidget);
-    expect(find.text('Post a notice'), findsOneWidget);
+    expect(find.text('Complaints'), findsOneWidget);
   });
 
-  testWidgets('beds lead with the count and state the rate under it', (tester) async {
+  testWidgets('complaints, tasks and notices are one row each, with where they stand', (tester) async {
     await _pumpDashboard(tester);
 
-    expect(find.text('Beds filled'), findsOneWidget);
-    expect(find.text('12/36'), findsOneWidget);
-    expect(find.text('33% occupancy'), findsOneWidget);
-  });
-
-  testWidgets('NEEDS YOUR ATTENTION lists only what the tiles do not already carry',
-      (tester) async {
-    await _pumpDashboard(tester);
-
-    // Unpaid fees and open complaints have a tile each above, so repeating them as rows here
-    // would be the same fact twice, a thumb's width apart.
+    expect(find.text('Every day'), findsOneWidget);
     expect(find.text('Complaints'), findsOneWidget);
     expect(find.text('3 open'), findsOneWidget);
-    expect(find.text('6 residents have not paid'), findsNothing);
-    expect(find.text('3 complaints still open'), findsNothing);
-
-    // What the tiles have no place for still gets a row, under its heading.
-    expect(find.text('Needs your attention'), findsOneWidget);
-    expect(find.text('1 task not done'), findsOneWidget);
+    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('1 not done'), findsOneWidget);
+    expect(find.text('Notices'), findsOneWidget);
     // pending_leaves is zero for this hostel, so it is absent rather than shown as "0".
-    expect(find.textContaining('leave request'), findsNothing);
+    expect(find.text('Leave requests'), findsNothing);
   });
 
   testWidgets('a clear morning gets a real empty state, not a row of zeroes', (tester) async {
@@ -273,62 +216,17 @@ void main() {
     );
 
     expect(find.text('Nothing is waiting on you'), findsOneWidget);
-    expect(find.text('Every resident has paid this month.'), findsOneWidget);
-    // Nothing outstanding, so there is no deadline to draw a gold banner for.
-    expect(find.text('Rent still to collect'), findsNothing);
+    expect(find.text('None open'), findsOneWidget);
+    expect(find.text('Everything is done'), findsOneWidget);
   });
 
-  testWidgets('the month totals are labelled apart from the 30-day chart', (tester) async {
-    await _pumpDashboard(tester);
-
-    expect(find.text('August so far'), findsOneWidget);
-    expect(find.text('₹45,200'), findsOneWidget);
-    expect(find.text('₹50,400'), findsOneWidget);
-    // The month is running at a loss, and the net figure says so rather than hiding the sign.
-    expect(find.text('-₹5,200'), findsOneWidget);
-    expect(find.textContaining('Fee collections are counted separately'), findsOneWidget);
-  });
-
-  // RECENT ACTIVITY IS NOT A SECTION OF HOME, at the product owner's request: complaints have
-  // their own screen behind the Complaints tile (with the author, the photo and the timeline,
-  // which a feed never carried), and the latest notice has its own section. The timeline lives
-  // behind the header's bell instead, asserted further down.
-  testWidgets('the complaints tile is the way into the complaints screen', (tester) async {
-    await _pumpDashboard(tester);
-
-    // Present even when nothing is open: "None open" is a claim an owner may want to check.
-    expect(find.text('Complaints'), findsOneWidget);
-    expect(find.text('Tap to read them'), findsOneWidget);
-    expect(find.textContaining('Nothing has happened yet'), findsNothing);
-  });
-
-  testWidgets('four quick actions, and none that a tab or a tile above already opens',
-      (tester) async {
-    await _pumpDashboard(tester);
-
-    for (final label in ['Post a notice', 'Assign a task', 'Manage staff', 'Track expenses']) {
-      expect(find.text(label), findsOneWidget, reason: '$label is missing from Home');
-    }
-    for (final label in [
-      'Read complaints',
-      'See who paid',
-      'View rooms',
-      'Edit layout',
-      'Expense trends',
-    ]) {
-      expect(find.text(label), findsNothing, reason: '$label is already a tab or a tile');
-    }
-  });
-
-  testWidgets('somebody waiting for an answer comes before every figure', (tester) async {
+  testWidgets('somebody waiting for an answer comes first', (tester) async {
     await _pumpDashboard(tester, joinRequests: 2);
 
     expect(find.text('2 people are waiting for your answer'), findsOneWidget);
+    expect(find.text('Nothing is waiting on you'), findsNothing);
     expect(tester.getTopLeft(find.text('Join requests')).dy,
-        lessThan(tester.getTopLeft(find.text('Overview')).dy));
-    // And what needs the owner comes before what the owner may want to do.
-    expect(tester.getTopLeft(find.text('Needs your attention')).dy,
-        lessThan(tester.getTopLeft(find.text('Quick actions')).dy));
+        lessThan(tester.getTopLeft(find.text('Every day')).dy));
   });
 
   testWidgets('a new place is shown how its first person gets in, until somebody has',
@@ -350,8 +248,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await _pumpDashboard(tester, stats: empty, category: WorkspaceCategory.shops);
     expect(find.textContaining('choose Shops & Offices, then Shopkeeper'), findsOneWidget);
-    expect(find.text('Shops rented'), findsOneWidget);
-    expect(find.text('Beds filled'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await _pumpDashboard(tester);
@@ -371,11 +267,9 @@ void main() {
     // Renewal is a Super Admin write. A "Renew" button here would be a dead end.
     expect(find.widgetWithText(FilledButton, 'Renew'), findsNothing);
     expect(find.text('See your plan'), findsOneWidget);
-    // It stops everything else on the page from working, so it comes before the figures.
+    // It stops everything else on the page from working, so it comes first.
     expect(tester.getTopLeft(find.text('Subscription expired 3 days ago')).dy,
-        lessThan(tester.getTopLeft(find.text('Overview')).dy));
-    // And it is the ONE banner: the rent still owing waits behind it.
-    expect(find.text('Rent still to collect'), findsNothing);
+        lessThan(tester.getTopLeft(find.text('Needs you')).dy));
   });
 
   testWidgets('being offline says so, and offers the retry that could actually work', (
@@ -424,33 +318,12 @@ void main() {
     expect(find.text('Moonlight Stay'), findsOneWidget);
   });
 
-  testWidgets('the bell opens what happened lately, with no invented unread count',
-      (tester) async {
-    await _pumpDashboard(tester, throughShell: true);
-
-    await tester.tap(find.byTooltip('Recent activity'));
-    await _beat(tester);
-
-    expect(find.text('Geyser not heating'), findsOneWidget);
-    expect(find.text('Water tanker on Sunday'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('unread')), findsNothing);
-  });
-
-  testWidgets('the search pill takes the owner to the residents', (tester) async {
-    await _pumpDashboard(tester, throughShell: true);
-
-    await tester.tap(find.text('Search residents by name or phone'));
-    await _beat(tester);
-    // The People tab's header.
-    expect(find.text('Residents'), findsOneWidget);
-  });
-
   testWidgets("the shell puts the dashboard behind the owner's first tab", (tester) async {
     // The one line features/shell/role_shell.dart needs from this feature. Without it the
     // screens below are unreachable, which no analyzer would ever mention.
     await _pumpDashboard(tester, throughShell: true);
 
-    expect(find.text('Collected in August'), findsOneWidget);
+    expect(find.text('Needs you'), findsOneWidget);
     expect(find.text('This screen is not built yet.'), findsNothing);
     // The bar is the clay one, Home first.
     expect(find.byType(ClayNavBar), findsOneWidget);

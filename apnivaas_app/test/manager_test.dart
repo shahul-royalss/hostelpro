@@ -27,7 +27,7 @@ import 'package:mobile/features/manager/expenses/manager_expenses_screen.dart';
 import 'package:mobile/features/manager/home/manager_home_screen.dart';
 import 'package:mobile/features/manager/manager_shell.dart';
 import 'package:mobile/features/manager/menu/manager_menu_screen.dart';
-import 'package:mobile/features/manager/tasks/manager_tasks_screen.dart';
+import 'package:mobile/features/manager/expenses/manager_cashflow_screen.dart';
 import 'package:mobile/features/manager/tasks/task_sheet.dart';
 import 'package:mobile/features/manager/widgets/manager_ui.dart';
 import 'package:mobile/features/shell/role_shell.dart';
@@ -327,7 +327,7 @@ void main() {
       expect(find.textContaining('not built yet'), findsNothing);
     });
 
-    testWidgets('the four destinations match role_shell.dart, in order', (tester) async {
+    testWidgets('the three destinations match role_shell.dart, in order', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -342,59 +342,56 @@ void main() {
       final bar = tester.widget<ClayNavBar>(find.byType(ClayNavBar));
       expect(
         bar.destinations.map((d) => d.label).toList(growable: false),
-        const ['Home', 'Expenses', 'Tasks', 'Menu'],
+        const ['Home', 'Money', 'Menu'],
       );
       // A manager is not a small owner: no portfolio, no residents, no rent collection.
-      expect(find.text('Students'), findsNothing);
+      expect(find.text('Residents'), findsNothing);
       expect(find.text('Payments'), findsNothing);
       expect(find.text('PGs'), findsNothing);
     });
   });
 
   // ───────────────────────────────────────────────────────────────────────────
-  group('the home screen leads with work and money, and invents neither', () {
-    testWidgets('the job count is the SERVER count, and the caption says how many are late',
-        (tester) async {
-      await _pumpHome(tester, load: const TaskLoad(open: 4, overdue: 2));
+  group('home is the work, the Money tab is the money, and neither invents anything', () {
+    testWidgets('home leaves the money to the Money tab', (tester) async {
+      await _pumpHome(tester);
 
-      expect(find.text('4'), findsOneWidget);
-      expect(find.text('2 past their date'), findsOneWidget);
-    });
-
-    testWidgets('a clear list says so rather than showing a red count', (tester) async {
-      await _pumpHome(tester, load: const TaskLoad(open: 0, overdue: 0), tasks: const []);
-
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('None late'), findsOneWidget);
-      expect(find.text('Nothing waiting on you'), findsWidgets);
+      expect(find.textContaining('₹'), findsNothing);
+      expect(find.text('Notices'), findsOneWidget);
+      expect(find.text('Your tasks'), findsOneWidget);
     });
 
     testWidgets('the month figures are the sum of the days the RPC returned', (tester) async {
       // 5 x 1000 in and 5 x 400 out, plus a tail of July that must NOT be counted.
-      await _pumpHome(tester);
+      await _pumpExpenses(tester);
 
-      expect(find.text('₹5,000'), findsOneWidget); // recorded in
       expect(find.text('₹2,000'), findsOneWidget); // spent
-      expect(find.text('₹3,000'), findsOneWidget); // difference
-      expect(find.text('₹400'), findsOneWidget); // spent today
+      expect(find.text('₹400 today'), findsOneWidget);
+
+      await tester.tap(find.text('Money in'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('₹5,000'), findsOneWidget); // recorded in
     });
 
-    testWidgets('the difference is never called profit, and rent is named as missing',
-        (tester) async {
-      await _pumpHome(tester);
+    testWidgets('the total opens every day of it, with the difference', (tester) async {
+      await _pumpExpenses(tester);
+      await tester.tap(find.text('Spent this month'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.textContaining('Profit'), findsNothing);
-      expect(find.textContaining('profit'), findsNothing);
+      expect(find.byType(ManagerCashflowScreen), findsOneWidget);
+      expect(find.text('₹3,000'), findsOneWidget);
+    });
+
+    testWidgets('money in is never called profit, and rent is named as missing', (tester) async {
       // public.fee_payments is unreadable to this role, so the difference between money in and
       // money out is NOT the hostel's profit and must never be labelled as though it were.
-      //
-      // THE SENTENCE THIS USED TO LOOK FOR IS GONE. "September 2026 so far. Rent is collected
-      // separately by the warden and is not counted here." came off the dashboard on
-      // 2026-09-12 at the product owner's request. The claim it protected is unchanged, and
-      // the tile that carries it now is asserted instead — one statement in the place the
-      // figure is, rather than the same disclaimer twice on one screen.
-      expect(find.textContaining('Rent is collected separately'), findsNothing);
-      expect(find.text('Mess and deposits, not rent'), findsOneWidget);
+      await _pumpExpenses(tester);
+      await tester.tap(find.text('Money in'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.textContaining('rofit'), findsNothing);
+      expect(find.textContaining('not rent'), findsOneWidget);
     });
 
     testWidgets('nothing on the screen claims a figure this role cannot read', (tester) async {
@@ -593,45 +590,19 @@ void main() {
     });
 
     // ── the two figures on the home screen ──────────────────────────────────
-    testWidgets('a job count that FAILED is not drawn as a dash', (tester) async {
-      await _pumpHome(tester, loadError: offline);
+    testWidgets('a failed finance read says so and prints no figure', (tester) async {
+      await _pumpExpenses(tester, financeError: offline);
 
-      // The old tile printed '—' and captioned it 'Counting' forever.
-      expect(find.text('Not available'), findsOneWidget);
-      expect(find.text('—'), findsNothing);
-      expect(find.text('Counting'), findsNothing);
-      // And it must not have quietly claimed the good news either.
-      expect(find.text('None late'), findsNothing);
-    });
-
-    testWidgets('a job count still COUNTING shows a dash and claims nothing', (tester) async {
-      await _pumpHome(tester, loadPending: true);
-
-      expect(find.text('—'), findsOneWidget);
-      expect(find.text('Counting'), findsOneWidget);
-      // The bug in the old tone expression: while counting, `overdue > 0` was false, so the
-      // tile said "None late" in success green on the strength of no data at all.
-      expect(find.text('None late'), findsNothing);
-      expect(find.text('Not available'), findsNothing);
-    });
-
-    testWidgets("a failed finance read does not print a dash for today's spend",
-        (tester) async {
-      await _pumpHome(tester, financeError: offline);
-
-      expect(find.text('—'), findsNothing);
-      expect(find.text('₹400'), findsNothing);
-      expect(find.text('Not available'), findsOneWidget);
-      // The month block underneath is an AsyncSection and already failed loudly; the point
-      // here is that the tile above it stopped disagreeing with it.
-      expect(find.textContaining('Cannot reach Apnivaas'), findsWidgets);
+      expect(find.text('Could not load'), findsOneWidget);
+      expect(find.textContaining('today'), findsNothing);
+      expect(find.text('₹0'), findsNothing);
     });
 
     testWidgets('a day the server genuinely had nothing for is its own fourth state',
         (tester) async {
       // The read SUCCEEDED and still has no row for today. That is not loading, not a
       // failure, and — because rpc_daily_finance zero-fills — not a spend of zero either.
-      await _pumpHome(
+      await _pumpExpenses(
         tester,
         window: FinanceWindow(
           days: [FinanceDay(day: DateTime(2026, 8, 4), revenue: 1000, expense: 400)],
@@ -642,12 +613,11 @@ void main() {
       );
 
       expect(find.text('No figure for today'), findsOneWidget);
-      expect(find.text('Not available'), findsNothing);
-      expect(find.text('Booked against today'), findsNothing);
+      expect(find.text('Could not load'), findsNothing);
     });
 
     testWidgets('a real zero is still printed as a figure, never as a dash', (tester) async {
-      await _pumpHome(
+      await _pumpExpenses(
         tester,
         window: FinanceWindow(
           days: [FinanceDay(day: DateTime(2026, 8, 5), revenue: 0, expense: 0)],
@@ -690,7 +660,7 @@ void main() {
 
       // The bar's plain red dot — not a number, so it cannot be read as one — and words for a
       // screen reader that say the count is missing rather than zero.
-      final tab = _tasksTab(tester);
+      final tab = _homeTab(tester);
       expect(tab.hasBadge, isTrue);
       expect(tab.badgeCount, isNull);
       expect(tab.badgeLabel, 'overdue count unavailable');
@@ -700,7 +670,7 @@ void main() {
     testWidgets('a real zero draws no badge at all', (tester) async {
       await _pumpShell(tester, load: const TaskLoad(open: 3, overdue: 0));
 
-      final tab = _tasksTab(tester);
+      final tab = _homeTab(tester);
       expect(tab.hasBadge, isFalse);
       expect(tab.badgeCount, isNull);
       expect(find.byType(CountBadge), findsNothing);
@@ -711,7 +681,7 @@ void main() {
 
       expect(find.descendant(of: find.byType(CountBadge), matching: find.text('3')),
           findsOneWidget);
-      final tab = _tasksTab(tester);
+      final tab = _homeTab(tester);
       expect(tab.hasBadge, isFalse, reason: 'a count, not the unknown-count dot');
       expect(tab.badgeLabel, '3 overdue');
     });
@@ -719,7 +689,7 @@ void main() {
     testWidgets('a count still in flight draws no badge and no mark', (tester) async {
       await _pumpShell(tester, loadPending: true);
 
-      final tab = _tasksTab(tester);
+      final tab = _homeTab(tester);
       expect(tab.hasBadge, isFalse);
       expect(tab.badgeCount, isNull);
       expect(find.byType(CountBadge), findsNothing);
@@ -765,35 +735,21 @@ void main() {
         (tester) async {
       await _pumpHome(tester);
 
-      // Outfit, sentence case, a semantics header — the kit's SectionHeader. The 11px caps
-      // eyebrow these replaced read as a caption that had lost its picture.
-      expect(find.widgetWithText(SectionHeader, "Today's tasks"), findsOneWidget);
-      expect(find.widgetWithText(SectionHeader, 'Money in and out'), findsOneWidget);
-      expect(find.text("TODAY'S TASKS"), findsNothing);
-      // 'DO IT NOW' and the noticeboard came off on 2026-09-12 and stay off. The quick actions
-      // that are here now are a different thing — see the test below.
-      expect(find.text('DO IT NOW'), findsNothing);
+      // Outfit, sentence case, a semantics header — the kit's SectionHeader.
+      expect(find.widgetWithText(SectionHeader, 'Your tasks'), findsOneWidget);
+      expect(find.text('YOUR TASKS'), findsNothing);
       expect(find.text('NOTICES'), findsNothing);
-
-      // The Stitch headings before those — sentence case, inside a card, behind a glyph.
-      expect(find.text('Task board'), findsNothing);
-      expect(find.text('Money this month'), findsNothing);
     });
 
-    testWidgets('the quick actions open the recording sheets, not tabs the bar already has',
-        (tester) async {
-      // The "Do it now" grid came off because each of its buttons led to a destination the tab
-      // bar carries. These must not: a quick action that switched tabs would be that grid back.
-      await _pumpHome(tester);
-      final container =
-          ProviderScope.containerOf(tester.element(find.byType(ManagerHomeScreen)));
+    testWidgets('one button records, for the side of the money being read', (tester) async {
+      await _pumpExpenses(tester);
 
-      await tester.tap(find.text('Add expense'));
+      await tester.tap(find.text('Record an expense'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Day-to-day expense'), findsOneWidget, reason: 'the sheet opened');
-      expect(container.read(managerTabProvider), 0, reason: 'and the tab did not change');
+      expect(find.text('Day-to-day expense'), findsOneWidget);
+      expect(find.text('Monthly expense'), findsOneWidget);
     });
 
     testWidgets('the dashboard body has NO pane on it — only the header has a fill',
@@ -808,33 +764,6 @@ void main() {
           reason: 'the body is flat, and the header paints its own backdrop');
       expect(find.byType(AppHeader), findsOneWidget);
       expect(find.byType(GlassHeader), findsNothing);
-    });
-
-    testWidgets('the overview is four tiles, and only one of them is the forest hero',
-        (tester) async {
-      await _pumpHome(tester);
-      expect(find.byType(StatCard), findsNWidgets(4));
-      // The hero is the month's spending. One per screen: a strip of forest tiles has no
-      // emphasis left to spend.
-      final heroes = tester
-          .widgetList<StatTile>(find.byType(StatTile))
-          .where((tile) => tile.style == StatTileStyle.hero);
-      expect(heroes.length, 1);
-      expect(heroes.single.label, 'Spent this month');
-    });
-
-    testWidgets('three tiles fed by one read report one failure, not three', (tester) async {
-      // Spent today, spent this month and recorded in all come out of managerFinanceProvider.
-      // That is one request with one outcome, so a failure collapses them to a single tile
-      // beside the job tile — which still keeps its own face, because it is a different read.
-      await _pumpHome(
-        tester,
-        financeError: const OfflineFailure('Cannot reach Apnivaas.'),
-      );
-
-      expect(find.byType(FailedStat), findsOneWidget);
-      expect(find.byType(StatCard), findsOneWidget, reason: 'the job tile is unaffected');
-      expect(find.text('4'), findsOneWidget);
     });
 
     testWidgets('the selected day is the forest fill; the rest are the card', (tester) async {
@@ -912,7 +841,7 @@ void main() {
       );
     });
 
-    testWidgets('home with the money read failed', (tester) async {
+    testWidgets('money with the read failed', (tester) async {
       await pumpNarrow(
         tester,
         const ManagerHomeScreen(),
@@ -925,7 +854,7 @@ void main() {
     testWidgets('expenses', (tester) async =>
         pumpNarrow(tester, const ManagerExpensesScreen()));
 
-    testWidgets('tasks', (tester) async => pumpNarrow(tester, const ManagerTasksScreen()));
+    testWidgets('tasks', (tester) async => pumpNarrow(tester, const ManagerHomeScreen()));
 
     testWidgets('menu', (tester) async => pumpNarrow(tester, const ManagerMenuScreen()));
   });
@@ -1164,7 +1093,16 @@ bool _statsWereRead = false;
 /// A top-level `final` rather than a function, because Riverpod 3 does not export the
 /// `Override` type — the element type can be inferred from a literal but cannot be written
 /// down as a return type.
+class _FakeNotices extends NoticesNotifier {
+  _FakeNotices(super.hostelId);
+
+  @override
+  Future<PagedResult<Notice>> fetchPage(int page) async => _one(const []);
+}
+
 final _baseOverrides = [
+  noticesProvider.overrideWith2(_FakeNotices.new),
+  myStaffHostelsProvider.overrideWith((ref) async => const <StaffHostel>[]),
   sessionProvider.overrideWithValue(_session),
   currentHostelIdProvider.overrideWithValue(_hostelId),
   hostelStatsProvider.overrideWith((ref, query) {
@@ -1299,8 +1237,8 @@ Future<void> _openTaskSheet(
 }
 
 /// The Tasks destination on the shell's clay bar — where the overdue badge lives.
-ClayNavDestination _tasksTab(WidgetTester tester) =>
-    tester.widget<ClayNavBar>(find.byType(ClayNavBar)).destinations[2];
+ClayNavDestination _homeTab(WidgetTester tester) =>
+    tester.widget<ClayNavBar>(find.byType(ClayNavBar)).destinations[0];
 
 /// The whole shell, because the Tasks badge is the one thing on it that reports a number and
 /// the IndexedStack keeps every tab alive. Every read the four tabs make is stubbed, so this
@@ -1394,12 +1332,22 @@ Future<void> _pumpHome(
           'this role. See the note at the top of manager_providers.dart.');
 }
 
-Future<void> _pumpExpenses(WidgetTester tester, {List<Expense>? expenses}) async {
+Future<void> _pumpExpenses(
+  WidgetTester tester, {
+  List<Expense>? expenses,
+  FinanceWindow? window,
+  Object? financeError,
+}) async {
   _tallView(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ..._baseOverrides,
+        managerFinanceProvider.overrideWith((ref, id) {
+          if (financeError != null) return Future<FinanceWindow>.error(financeError);
+          return window ?? _window();
+        }),
+        managerRevenuesProvider.overrideWith2((_) => _FakeRevenues(_hostelId, const [])),
         managerExpensesProvider.overrideWith2(
           (_) => _FakeExpenses(
             const ExpenseQuery(hostelId: _hostelId),
@@ -1453,7 +1401,7 @@ Future<void> _pumpTasks(
           (_) => _FakeTasks(const TaskQuery(hostelId: _hostelId), tasks ?? _tasks()),
         ),
       ],
-      child: const MaterialApp(home: Scaffold(body: ManagerTasksScreen())),
+      child: const MaterialApp(home: Scaffold(body: ManagerHomeScreen())),
     ),
   );
   await tester.pump();

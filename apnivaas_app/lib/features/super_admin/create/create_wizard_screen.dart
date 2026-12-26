@@ -62,7 +62,7 @@ class CreateWizardScreen extends ConsumerWidget {
 
     return SaPage(
       eyebrow: 'SUPER ADMIN',
-      title: state.isDone ? 'Created' : 'Create owner & hostel',
+      title: state.isDone ? 'Created' : 'Add owner or property',
       scrollable: false,
       child: state.isDone
           ? _SuccessPanel(state: state)
@@ -269,10 +269,10 @@ class _OwnerStep extends ConsumerWidget {
     return _StepShell(
       title: 'Owner details',
       description: mode == OwnerMode.create
-          ? 'The person who owns this hostel. They receive a login and set their own password '
+          ? 'The person who owns this property. They receive a login and set their own password '
               'the first time they sign in.'
-          : 'Adds a second hostel, with its own subscription, under an owner account that '
-              'already exists. No new login is created — the owner switches hostels from their '
+          : 'Adds a second property, with its own plan, under an owner account that '
+              'already exists. No new login is created — the owner switches properties from their '
               'own dashboard.',
       children: [
         SegmentedButton<OwnerMode>(
@@ -440,7 +440,7 @@ class _OwnerRow extends StatelessWidget {
             width: selected ? Strokes.focus : 0,
           ),
         ),
-        child: SaTapCard(
+        child: SaCard(
           onTap: onTap,
           padding: const EdgeInsets.all(Space.sm),
           child: Row(
@@ -474,8 +474,8 @@ class _OwnerRow extends StatelessWidget {
               else
                 SaPill(
                   label: owner.hostelCount == 0
-                      ? 'No hostels'
-                      : plural(owner.hostelCount, 'hostel'),
+                      ? 'No properties'
+                      : plural(owner.hostelCount, 'property', many: 'properties'),
                   tone: context.tones.muted,
                 ),
             ],
@@ -501,12 +501,12 @@ class _HostelStep extends ConsumerWidget {
     final draft = state.draft;
 
     return _StepShell(
-      title: 'Hostel details',
+      title: 'Property details',
       description: 'The physical layout. Only a Super Admin can change floor and room counts '
           'afterwards, and only upwards.',
       children: [
         _Field(
-          label: 'Hostel name',
+          label: 'Property name',
           initial: draft.hostelName,
           error: state.errorFor('hostel.name'),
           onChanged: controller.setHostelName,
@@ -606,8 +606,8 @@ class _SubscriptionStep extends ConsumerWidget {
     final draft = state.draft;
 
     return _StepShell(
-      title: 'Subscription',
-      description: 'One subscription per hostel. The hostel becomes read-only after the end '
+      title: 'Plan',
+      description: 'One plan per property. The property becomes read-only after the end '
           'date until it is renewed — its staff can read everything and record nothing.',
       children: [
         Row(
@@ -702,10 +702,10 @@ class _ReviewStep extends ConsumerWidget {
     return _StepShell(
       title: 'Review & create',
       description: newOwner
-          ? 'On submit Apnivaas creates the owner login, the hostel, its floors, rooms and beds, '
-              'and the subscription.'
-          : 'On submit Apnivaas creates the hostel, its floors, rooms and beds, and the '
-              'subscription, under the selected owner.',
+          ? 'On submit Apnivaas creates the owner login, the property, its floors, rooms and beds, '
+              'and the plan.'
+          : 'On submit Apnivaas creates the property, its floors, rooms and beds, and the '
+              'plan, under the selected owner.',
       children: [
         _ReviewSection(
           title: 'Owner',
@@ -731,7 +731,7 @@ class _ReviewStep extends ConsumerWidget {
                 ],
         ),
         _ReviewSection(
-          title: 'Hostel',
+          title: 'Property',
           domain: ApnivaasDomain.rooms,
           onEdit: () => controller.jumpTo(WizardStep.hostel.index),
           rows: [
@@ -746,7 +746,7 @@ class _ReviewStep extends ConsumerWidget {
           ],
         ),
         _ReviewSection(
-          title: 'Subscription',
+          title: 'Plan',
           domain: ApnivaasDomain.money,
           onEdit: () => controller.jumpTo(WizardStep.subscription.index),
           rows: [
@@ -780,7 +780,7 @@ class _ReviewStep extends ConsumerWidget {
                       ? 'A temporary password is generated and shown ONCE after creation. It is '
                           'stored nowhere — copy it before closing the dialog.'
                       : 'No new login is created. The owner keeps their existing password and '
-                          'will see a hostel switcher in their dashboard.',
+                          'will see a property switcher in their dashboard.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -877,12 +877,12 @@ class _SuccessPanel extends ConsumerWidget {
             tone: ApnivaasColors.success,
             title: '${state.draft.hostelName} is live',
             message: result.issuedLogin
-                ? 'The owner login, the hostel, ${plural(state.draft.rooms, 'room')} and '
+                ? 'The owner login, the property, ${plural(state.draft.rooms, 'room')} and '
                     '${plural(state.draft.totalBeds, 'bed')} were created, along with the '
-                    'first subscription.'
-                : 'The hostel, ${plural(state.draft.rooms, 'room')} and '
+                    'first plan.'
+                : 'The property, ${plural(state.draft.rooms, 'room')} and '
                     '${plural(state.draft.totalBeds, 'bed')} were created under the '
-                    'existing owner, along with its own subscription. No new login was issued.',
+                    'existing owner, along with its own plan. No new login was issued.',
           ),
         ),
         const SizedBox(height: Space.md),
@@ -919,7 +919,7 @@ class _SuccessPanel extends ConsumerWidget {
             SaHostelDetailScreen.route(result.hostelId),
           ),
           icon: const Icon(Icons.apartment_rounded, size: IconSize.sm),
-          label: const Text('Open the hostel'),
+          label: const Text('Open the property'),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
         ),
         const SizedBox(height: Space.xs),
@@ -1259,7 +1259,7 @@ class _Footer extends ConsumerWidget {
                       child: CircularProgressIndicator(strokeWidth: Strokes.glyph),
                     )
                   : const Icon(Icons.check_rounded, size: IconSize.sm),
-              label: Text(newOwner ? 'Create owner & hostel' : 'Create hostel'),
+              label: Text(newOwner ? 'Create owner & property' : 'Create property'),
               style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
             )
           else

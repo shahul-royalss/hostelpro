@@ -26,7 +26,6 @@ import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/data/models/models.dart';
 import 'package:mobile/data/providers.dart';
 import 'package:mobile/features/owner/owner_dashboard_screen.dart';
-import 'package:mobile/features/owner/owner_insights.dart';
 import 'package:mobile/features/owner/owner_pg_list_screen.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
 import 'package:mobile/features/owner/staff/owner_staff_screen.dart';
@@ -104,24 +103,6 @@ List<FinanceDay> _series() => [
         ),
     ];
 
-List<ActivityItem> _activity() => [
-      ActivityItem(
-        kind: ActivityKind.complaint,
-        id: 'c1',
-        title: 'Geyser in the second floor bathroom is not heating at all',
-        detail: 'Maintenance',
-        at: DateTime.now().toUtc().subtract(const Duration(hours: 2)),
-        complaintStatus: ComplaintStatus.inProgress,
-      ),
-      ActivityItem(
-        kind: ActivityKind.notice,
-        id: 'n1',
-        title: 'Water tanker on Sunday morning, please store what you need',
-        detail: 'Notice to everyone',
-        at: DateTime.now().toUtc().subtract(const Duration(days: 1)),
-      ),
-    ];
-
 List<StaffMember> _staff() => [
       StaffMember(
         id: 'u-1',
@@ -167,7 +148,6 @@ Future<void> _pump(
           return _stats;
         }),
         dailyFinanceProvider.overrideWith((ref, q) => _series()),
-        ownerActivityProvider.overrideWith((ref, id) => AsyncData(_activity())),
         ownerStaffProvider.overrideWith((ref, id) => staff ?? _staff()),
       ],
       child: MaterialApp(

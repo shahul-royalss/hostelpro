@@ -3,7 +3,6 @@ package com.nivorasr.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,12 +14,6 @@ import java.util.Locale
 class MainActivity : FlutterFragmentActivity() {
     private var restoreAuthenticatorIme = false
     private val truecaller = TruecallerSignIn(this)
-    private val cashfreeScreen = CashfreeScreenGuard()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        application.registerActivityLifecycleCallbacks(cashfreeScreen)
-        super.onCreate(savedInstanceState)
-    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -48,9 +41,22 @@ class MainActivity : FlutterFragmentActivity() {
                     "openMap" -> result.success(
                         openMap(call.argument<Double>("lat"), call.argument<Double>("lng"), call.argument<String>("label"))
                     )
+                    "dial" -> result.success(dial(call.argument<String>("phone")))
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Opens the dialler with the number typed in. ACTION_DIAL needs no permission: the person presses Call. */
+    private fun dial(phone: String?): Boolean {
+        val number = (phone ?: "").filter { it.isDigit() || it == '+' }
+        if (number.length < 5) return false
+        return try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
     }
 
     /** Asks Google Play whether a newer build of this app is published. Never throws to Dart. */
@@ -131,7 +137,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         truecaller.cancel()
-        application.unregisterActivityLifecycleCallbacks(cashfreeScreen)
         super.onDestroy()
     }
 }

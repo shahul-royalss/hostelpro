@@ -338,6 +338,7 @@ Future<void> _showOwnerPayments(WidgetTester tester, List<RecentPayment> rows,
     ProviderScope(
       overrides: [
         activeHostelIdProvider.overrideWithValue(_hostelId),
+        hostelStatsProvider.overrideWith((ref, query) => null),
         // Watched by the screen for its no-PG triage even when a hostel is already resolved;
         // left un-overridden it would reach for a Supabase client that does not exist.
         myHostelsProvider.overrideWith((ref) async => const []),

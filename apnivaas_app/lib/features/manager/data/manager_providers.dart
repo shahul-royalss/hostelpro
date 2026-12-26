@@ -48,8 +48,7 @@ final managerRepositoryProvider = Provider<ManagerRepository>(
 
 /// Which of the four tabs is showing.
 ///
-/// Lifted out of the shell so the home screen can act on a number rather than only print it:
-/// "3 jobs overdue" is a fact, "3 jobs overdue — tap to work through them" is a tool.
+/// A provider, so the tab survives the shell being rebuilt for another PG.
 class ManagerTab extends Notifier<int> {
   @override
   int build() => 0;

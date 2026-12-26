@@ -506,17 +506,10 @@ void main() {
       expect(find.text('Working in'), findsNothing, reason: 'the sheet closed first');
     });
 
-    testWidgets('names the PG and offers Switch PG to a warden with two', (tester) async {
+    testWidgets('names the PG; switching it is on Home, not here', (tester) async {
       await openProfile(tester, const [_sunriseId, _lakeviewId]);
 
       expect(find.text('Working in'), findsOneWidget);
-      expect(find.text('Sunrise Residency'), findsOneWidget);
-      expect(find.text('Switch PG'), findsOneWidget);
-    });
-
-    testWidgets('names the PG but offers no switch to a warden with one', (tester) async {
-      await openProfile(tester, const [_sunriseId]);
-
       expect(find.text('Sunrise Residency'), findsOneWidget);
       expect(find.text('Switch PG'), findsNothing);
     });

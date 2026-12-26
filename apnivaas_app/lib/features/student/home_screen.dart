@@ -7,16 +7,12 @@ import '../../core/theme/tokens.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../../shared/clay/clay.dart';
-import 'complaint_detail_sheet.dart';
-import 'complaints_screen.dart';
 import 'menu_screen.dart';
-import 'notices_screen.dart';
-import 'profile_screen.dart';
 import '../auth/verify_email_screen.dart';
+import 'room_screen.dart';
 import 'student_providers.dart';
 import 'widgets/common.dart';
-import 'widgets/complaint.dart';
-import 'widgets/format.dart';
+import 'widgets/format.dart' show monthLabel;
 import 'widgets/rent.dart';
 
 /// Home answers one question: what do I need to know or do today?
@@ -24,8 +20,6 @@ import 'widgets/rent.dart';
 /// READS
 ///   public.students             — own row (`myStudentProvider`), for the hostel id.
 ///   public.rpc_fee_ledger       — this month's rent, room and bed (`myRentThisMonthProvider`).
-///   public.complaints           — the resident's own, still open.
-///   public.announcements        — the notices they are allowed to see.
 ///   public.menus                — today's four meals, out of the week the manager writes. Only in
 ///                                 a PG: nobody cooks for a shop or a rented flat.
 ///
@@ -39,13 +33,9 @@ import 'widgets/rent.dart';
 ///
 /// ── THE SHAPE, TOP TO BOTTOM ─────────────────────────────────────────────────────────────
 ///
-/// The rent card, then an overview of the facts a resident checks, then the one thing they DO
-/// from here, then what has changed — the order the owner's home uses, so the two halves of the
-/// product read as one. The greeting and the building's name are the shell's: the forest header
-/// above this body already says both.
-///
-/// NOTHING HERE REPEATS A TAB (round 7). The fee history and the noticeboard are tabs, one tap
-/// below, and used to be on this screen twice more each.
+/// The rent while it is owed, then today's food and the room: the two things a resident checks
+/// that have no tab. Complaints, notices and the record of every month are tabs, so they are not
+/// here. The greeting and the building's name are the shell's.
 ///
 /// Every section is a read this screen already made. Nothing below asks the database for
 /// anything new; it draws more of what was already in hand.
@@ -62,8 +52,6 @@ class _Home extends ConsumerWidget {
   const _Home({required this.me});
   final Student me;
 
-  /// The page gutter. The overview carousel bleeds past it on purpose, so the next tile peeks
-  /// in; everything else sits inside it.
   static const _gutter = EdgeInsets.symmetric(horizontal: Space.md);
 
   @override
@@ -88,204 +76,83 @@ class _Home extends ConsumerWidget {
           // The rent card first, always. It is the reason this app gets opened, it carries the
           // screen's one filled button, and nothing may push "still to pay" off the first view.
           //
-          // ONE READ, ONE SECTION. The rent and the room both come out of the same
-          // `rpc_fee_ledger` row, so one failure is one fact and gets one panel — the room tile
-          // below simply carries no figure while this card says what went wrong.
+          // Once it is paid it steps back to one line; the figures and the receipt are in Fees.
           Padding(
             padding: _gutter,
             child: AsyncSection<FeeLedgerRow?>(
               value: rent,
               onRetry: () => ref.invalidate(myRentThisMonthProvider),
               loading: const SkeletonCard(lines: 4),
-              builder: (row) => RentCard(periodMonth: month, row: row),
+              builder: (row) => row != null && row.balance <= 0
+                  ? ListRowCard(
+                      icon: ClayIcons.success,
+                      // About this month only: an earlier one can still be open, in Fees.
+                      title: row.amountDue > 0 ? 'Rent paid' : 'Nothing to pay',
+                      subtitle: row.amountDue > 0
+                          ? 'Your rent for ${monthLabel(month)} is paid.'
+                          : 'No rent is due for ${monthLabel(month)}.',
+                    )
+                  : RentCard(periodMonth: month, row: row, brief: true),
             ),
           ),
 
           const SizedBox(height: Space.xl),
-          const Padding(padding: _gutter, child: SectionHeader(title: 'Overview')),
-          const SizedBox(height: Space.sm),
-          _Overview(me: me, rent: rent),
-
-          const SizedBox(height: Space.xl),
-          Padding(
-            padding: _gutter,
-            child: ListRowCard(
-              icon: ClayIcons.complaint,
-              title: 'Report a problem',
-              subtitle: 'Tell the people who run it, then follow it here',
-              onTap: () => raiseComplaint(context, me),
-            ),
-          ),
-
-          _Updates(me: me),
+          Padding(padding: _gutter, child: _Today(me: me, room: rent.value)),
         ],
       ),
     );
   }
 }
 
-/// Opens a tab body as a pushed page. See [StudentPushPage] for why a tile pushes rather than
-/// switching tabs.
-void _open(BuildContext context, String title, Widget child) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => StudentPushPage(title: title, child: child),
-    ),
-  );
-}
-
-/// The facts a resident opens the app for, after the rent — as the kit's stat tiles.
-///
-/// Each carries at most one figure and is the entrance to the screen that holds the detail.
-/// The reads are the same providers those screens use, so nothing new is fetched — a count is
-/// drawn instead of a list.
-///
-/// A TILE NEVER INVENTS A NUMBER IT DOES NOT HAVE. Every value below is null while its read is
-/// in flight and null if the read failed, and a null value draws the TONAL tile — the art, the
-/// destination's name and where it leads, with no figure at all. A dash or a zero standing in
-/// for "we do not know yet" is the kind of small lie a resident makes a decision on.
-class _Overview extends ConsumerWidget {
-  const _Overview({required this.me, required this.rent});
+/// Today's food and the room, as two rows. A row whose read is out or failed still opens its page,
+/// and says what is there instead of a figure it does not have.
+class _Today extends ConsumerWidget {
+  const _Today({required this.me, required this.room});
 
   final Student me;
-  final AsyncValue<FeeLedgerRow?> rent;
+
+  /// The rent row, which is also where the room and bed come from.
+  final FeeLedgerRow? room;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final row = rent.value;
-    final openQuery = ComplaintQuery(hostelId: me.hostelId, openOnly: true);
-    final open = ref.watch(complaintsProvider(openQuery)).value;
     final category = ref.watch(workspaceProvider);
-    final menu = category.isPg ? ref.watch(weeklyMenuProvider(me.hostelId)).value : null;
+    final number = room?.roomNumber;
+    final bed = room?.bedNumber;
+    void open(String title, Widget child) => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => StudentPushPage(title: title, child: child),
+        ));
+
+    if (!category.isPg) {
+      // A flat or a shop has nobody to share it with, so there is no page behind the row.
+      return number == null
+          ? const SizedBox.shrink()
+          : ListRowCard(icon: category.unitIcon, title: number, subtitle: category.myUnit);
+    }
+
+    // ONE MEAL, NOT FOUR: the one the clock says is next. The week is one tap away.
     final now = DateTime.now();
     final next = _nextMeal(now);
+    final menu = ref.watch(weeklyMenuProvider(me.hostelId)).value;
+    final dishes = menu?.entryFor(MenuDay.of(now), next)?.items.trim() ?? '';
 
-    final room = row?.roomNumber;
-    final bed = row?.bedNumber;
-
-    void openProfile() => _open(context, 'Profile', const StudentProfileScreen());
-    void openComplaints() => _open(context, 'Complaints', const StudentComplaintsScreen());
-    void openMenu() => _open(context, 'Mess menu', const StudentMenuScreen());
-
-    // ONE MEAL, NOT FOUR. A day is breakfast, lunch, snacks and dinner, and none of that fits
-    // in a tile — so the tile shows the meal the clock says is next, which is the one a
-    // resident checking at 6pm actually wants. The full week is one tap away.
-    final dishes = menu?.entryFor(MenuDay.of(now), next)?.items.trim();
-
-    return StatCarousel(
+    return ListGroup(
       children: [
-        room == null
-            ? StatTile(
-                style: StatTileStyle.tonal,
-                icon: category.unitIcon,
-                value: category.myUnit,
-                label: category.isPg ? 'Your room and roommates' : 'Your details',
-                onTap: openProfile,
-              )
-            : StatTile(
-                icon: category.unitIcon,
-                value: category.isPg ? 'Room $room' : room,
-                label: category.myUnit,
-                caption: bed == null || !category.isPg ? null : 'Bed $bed',
-                onTap: openProfile,
-              ),
-        open == null
-            ? StatTile(
-                style: StatTileStyle.tonal,
-                icon: ClayIcons.complaint,
-                value: 'Complaints',
-                label: 'Raise one or follow it',
-                onTap: openComplaints,
-              )
-            : StatTile(
-                icon: ClayIcons.complaint,
-                value: '${open.items.length}${open.hasMore ? '+' : ''}',
-                label: 'Open complaints',
-                // An open complaint is waiting on the people who run the place, not on the
-                // resident — said so, rather than tinted as if something were wrong with them.
-                caption: open.items.isEmpty
-                    ? 'Nothing waiting'
-                    : category.isPg
-                        ? 'Waiting on the hostel'
-                        : 'Waiting for an answer',
-                onTap: openComplaints,
-              ),
-        if (category.isPg)
-          menu == null
-            ? StatTile(
-                style: StatTileStyle.tonal,
-                icon: ClayIcons.food,
-                value: "Today's food",
-                label: "The week's menu",
-                onTap: openMenu,
-              )
-            : StatTile(
-                icon: ClayIcons.food,
-                value: next.label,
-                label: "Today's food",
-                // "Not set yet" is a sentence about who fills the menu in, not a failure: a
-                // hostel that has not written this meal has not written it.
-                caption: dishes == null || dishes.isEmpty ? 'Not set yet' : dishes,
-                onTap: openMenu,
-              ),
+        ListRow(
+          icon: ClayIcons.food,
+          title: menu == null ? "Today's food" : next.label,
+          subtitle: menu == null ? "The week's menu" : (dishes.isEmpty ? 'Not set yet' : dishes),
+          onTap: () => open('Mess menu', const StudentMenuScreen()),
+        ),
+        ListRow(
+          icon: category.unitIcon,
+          title: number == null
+              ? category.myUnit
+              : 'Room $number${bed == null ? '' : ' · Bed $bed'}',
+          subtitle: 'Your room and roommates',
+          onTap: () => open(category.myUnit, const StudentRoomScreen()),
+        ),
       ],
-    );
-  }
-}
-
-/// What has moved since the resident last looked: their complaints still open, and the newest
-/// notice.
-///
-/// A complaint by its title with its status as the first words under it, a notice by its title —
-/// and capped short on purpose. This is a glance, not the list; each row opens the thing itself,
-/// and the full lists, with their status chips, are the tabs. A chip here would take the width
-/// the complaint's own words need.
-///
-/// NOTHING TO SAY IS SAID BY ABSENCE. A section headed "Recent updates" over an empty card
-/// would be furniture; while a read is out, failed, or empty, the section is simply not drawn.
-class _Updates extends ConsumerWidget {
-  const _Updates({required this.me});
-
-  final Student me;
-
-  /// A glance, not a list.
-  static const _maxComplaints = 2;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final openQuery = ComplaintQuery(hostelId: me.hostelId, openOnly: true);
-    final open = ref.watch(complaintsProvider(openQuery)).value?.items ?? const <Complaint>[];
-    final notices = ref.watch(noticesProvider(me.hostelId)).value?.items ?? const <Notice>[];
-    if (open.isEmpty && notices.isEmpty) return const SizedBox.shrink();
-
-    final latest = notices.isEmpty ? null : notices.first;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.md, Space.xl, Space.md, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SectionHeader(title: 'Recent updates'),
-          const SizedBox(height: Space.sm),
-          ListGroup(
-            children: [
-              for (final c in open.take(_maxComplaints))
-                ListRow(
-                  icon: complaintClay(c.category),
-                  title: c.title,
-                  subtitle: '${c.status.label} · raised ${relativeTime(c.createdAt)}',
-                  onTap: () => showComplaintDetailSheet(context, complaint: c),
-                ),
-              if (latest != null)
-                ListRow(
-                  icon: ClayIcons.announcement,
-                  title: latest.title,
-                  subtitle: 'Notice · ${relativeTime(latest.createdAt)}',
-                  onTap: () => _open(context, 'Notices', const StudentNoticesScreen()),
-                ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

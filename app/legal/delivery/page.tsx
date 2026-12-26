@@ -16,7 +16,7 @@ export default function DeliveryPage() {
       <DocHeader
         title="Shipping and delivery policy"
         summary={`${LEGAL.operatorName} provides ${LEGAL.productName} online through this website and the Android app. The service is entirely digital. There are no physical goods, shipping charges or delivery addresses.`}
-        updated="2026-12-25"
+        updated="2026-12-27"
       />
       <DocBody>
         <Section id="access" title="Getting access">
@@ -49,9 +49,12 @@ export default function DeliveryPage() {
             within seconds. The receipt is then in the app.
           </p>
           <p>
-            The full rent goes on to the property owner: Cashfree pays it into the owner&rsquo;s own
-            account or, where the property is run by the holder of our Cashfree account, into that
-            account. The owner sees each payment in the app.
+            The full rent goes on to the property owner. Where Cashfree&rsquo;s Easy Split service is
+            active for the property, Cashfree pays it into the owner&rsquo;s own account. Until then{" "}
+            {LEGAL.operatorName} receives it for the owner and sends all of it on to the owner&rsquo;s UPI ID
+            or bank account, normally within 2 working days after Cashfree has paid it out. Where the
+            property is run by the holder of our Cashfree account, it stays in that account. The owner
+            sees each payment and each transfer in the app.
           </p>
           <p>
             Staff can also record payments received at the property. If a receipt is missing or

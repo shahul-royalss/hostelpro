@@ -296,7 +296,12 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Where an Owner's rent is sent",
-                "The reference of the Owner's account at Cashfree, so that rent is paid into it. The PAN, KYC papers and bank details Cashfree asks for to open that account go to Cashfree and are not stored here",
+                "The UPI ID the Owner gives and the name on it, so that rent we receive for them can be sent on; or the reference of the Owner's account at Cashfree, so that rent is paid into it. The PAN, KYC papers and bank details Cashfree asks for to open that account go to Cashfree and are not stored here",
+                "The Owner",
+              ],
+              [
+                "Rent sent on to an Owner",
+                "For each transfer: the Owner and the property, the payments it covers, the amount, the date, the bank reference, who recorded it, and when the Owner confirmed it",
                 "The Owner",
               ],
               [
@@ -555,7 +560,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Wardens and Owner of your PG",
-                "Your check-out request, and your rent record. The Owner also sees each online payment of rent and any refund of it",
+                "Your check-out request, and your rent record. The Owner also sees each online payment of rent, any refund of it, and each transfer of rent to them",
               ],
               [
                 "Tenants of a PG",
@@ -567,7 +572,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Platform administrator",
-                "Platform-wide access for support and tenant administration, including demo requests, which platform staff use to call the Owner, and online payments — who paid, for what, the amounts and the references — to send rent on to the Owner, trace a missing payment or return one. Every action is written to the security log",
+                "Platform-wide access for support and tenant administration, including demo requests, which platform staff use to call the Owner, and online payments — who paid, for what, the amounts and the references — with the Owner's UPI ID, to send rent on to the Owner, trace a missing payment or return one. Every action is written to the security log",
               ],
             ]}
           />
@@ -600,7 +605,7 @@ export default function PrivacyPolicyPage() {
               ],
               [
                 "Cashfree Payments India Private Limited",
-                "The only payment provider. It takes the payments made online: rent, and an Owner's plan. It pays rent into the Owner's account and tells us whether each payment went through, with its references",
+                `The only payment provider. It takes the payments made online: rent, and an Owner's plan. It pays rent into the Owner's account or, until that is set up, to ${LEGAL.operatorName} for the Owner, and tells us whether each payment went through, with its references`,
                 "Your name, mobile number and email address, the amount and an order reference, so that the payment can be made, checked and refunded; the payment details you enter or approve with it; and what its payment page or its software in the app reads while you pay: the kind of phone or browser, its system version and network, the steps of the payment and errors in the payment screen. For an Owner whose rent is paid into their own account: their name, contact, PAN, KYC and bank details, under Cashfree's own terms",
               ],
               [
@@ -748,7 +753,7 @@ export default function PrivacyPolicyPage() {
                 "Kept for as long as the hostel's workspace exists, and removed with it. The nightly job does not age these: a task names the staff member it was assigned to, and deleting it while that person still works there would erase the hostel's own operating history",
               ],
               [
-                "Fee, expense, revenue, online payment, subscription and plan payment records",
+                "Fee, expense, revenue, online payment, subscription and plan payment records, and transfers of rent to an Owner",
                 "Kept indefinitely. This is the one exception, and it is not the hostel's to waive: a business has a statutory duty to keep records of money received, and those duties run for years. Technical records of ways to pay that are no longer offered are deleted; the rent and plan records they led to stay",
               ],
               [

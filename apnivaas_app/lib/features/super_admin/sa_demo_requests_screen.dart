@@ -1,8 +1,5 @@
-/// DEMO REQUESTS, for the Super Admin (docs/self-signup-api.md §4): owners who booked a
-/// walkthrough from sign-up or from More, and the status the platform team keeps on each.
-///
-/// `sa_demo_requests` and `sa_update_demo_request` refuse anyone but the Super Admin ("Not
-/// allowed."), so this screen holds no authority of its own.
+/// Requests, Demos: owners who booked a walkthrough, and the status the team keeps on each.
+/// `sa_demo_requests` and `sa_update_demo_request` refuse anyone but the Super Admin.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,138 +8,187 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../data/models/people.dart';
+import '../../data/repositories/payments_repository.dart' show saHomeProvider;
 import '../../data/repositories/people_repository.dart';
 import '../../data/repositories/signup_repository.dart' show SignupFailure;
 import '../../shared/clay/clay.dart';
+import 'data/sa_round3.dart';
+import 'widgets/sa_ui.dart';
 
-Duration? _noRetry(int _, Object _) => null;
+final saSlotLabel = DateFormat('EEE d MMM, h a');
 
-final saDemoRequestsProvider = FutureProvider.autoDispose<List<DemoRequestRow>>(
-  (ref) => ref.watch(peopleApiProvider).demoRequests(),
-  retry: _noRetry,
-);
+StatusTone saDemoTone(String? status) => switch (status) {
+  'confirmed' => StatusTone.info,
+  'done' => StatusTone.success,
+  'requested' => StatusTone.warning,
+  _ => StatusTone.neutral,
+};
 
-final _slot = DateFormat('EEE d MMM, h a');
-
-String _sentence(Object e) =>
-    e is SignupFailure ? e.message : 'Something went wrong. Please try again.';
-
-StatusTone _tone(String status) => switch (status) {
-      'confirmed' => StatusTone.info,
-      'done' => StatusTone.success,
-      'no_show' || 'cancelled' => StatusTone.neutral,
-      _ => StatusTone.warning,
-    };
-
-/// The Overview's way in.
-class SaDemoRequestsEntry extends StatelessWidget {
-  const SaDemoRequestsEntry({super.key});
-
+class SaDemosTab extends ConsumerStatefulWidget {
+  const SaDemosTab({super.key});
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
-        child: ListRowCard(
-          icon: ClayIcons.calendar,
-          title: 'Demo requests',
-          subtitle: 'Owners who booked a walkthrough',
-          onTap: () => Navigator.of(context).push(SaDemoRequestsScreen.route()),
-        ),
-      );
+  ConsumerState<SaDemosTab> createState() => _SaDemosTabState();
 }
 
-class SaDemoRequestsScreen extends ConsumerWidget {
-  const SaDemoRequestsScreen({super.key});
+class _SaDemosTabState extends ConsumerState<SaDemosTab> {
+  /// Null: every status.
+  String? _status = 'requested';
 
-  static Route<void> route() =>
-      MaterialPageRoute<void>(builder: (_) => const SaDemoRequestsScreen());
+  @override
+  Widget build(BuildContext context) => SaListOf<DemoRequestRow>(
+    value: ref.watch(saDemoRequestsProvider(_status)).whenData(
+      (rows) => [...rows]..sort((a, b) => (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0))),
+    ),
+    onRefresh: () async {
+      ref.invalidate(saHomeProvider);
+      ref.invalidate(saDemoRequestsProvider);
+      try {
+        await ref.read(saDemoRequestsProvider(_status).future).timeout(const Duration(seconds: 20));
+      } catch (_) {
+        // The list says what went wrong.
+      }
+    },
+    empty: EmptyState(
+      icon: ClayIcons.calendar,
+      title: _status == 'requested' ? 'Nobody is waiting' : 'No demo requests here',
+      body: 'Owners who book a demo show here.',
+    ),
+    top: [
+      SaChips<String?>(
+        options: [
+          ('requested', 'Waiting'),
+          for (final e in demoStatuses.entries)
+            if (e.key != 'requested') (e.key, e.value),
+          (null, 'All'),
+        ],
+        selected: _status,
+        onSelected: (s) => setState(() => _status = s),
+      ),
+      const SizedBox(height: Space.sm),
+    ],
+    row: (r) => _DemoCard(request: r),
+  );
+}
+
+class _DemoCard extends ConsumerWidget {
+  const _DemoCard({required this.request});
+  final DemoRequestRow request;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rows = ref.watch(saDemoRequestsProvider);
-    return Scaffold(
-      body: Column(
+    final t = Theme.of(context);
+    final r = request;
+    final who = r.name ?? r.ownerName ?? 'Owner';
+    return SaCard(
+      padding: const EdgeInsets.all(Space.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppHeader(
-            title: 'Demo requests',
-            subtitle: 'Newest first',
-            leading: HeaderBackButton(),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async {
-                ref.invalidate(saDemoRequestsProvider);
-                try {
-                  await ref.read(saDemoRequestsProvider.future).timeout(const Duration(seconds: 20));
-                } catch (_) {}
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(Space.md, Space.lg, Space.md, Space.huge),
-                children: [
-                  switch (rows) {
-                    AsyncData(:final value) when value.isEmpty => const EmptyState(
-                        icon: ClayIcons.calendar,
-                        title: 'No demo requests',
-                        body: 'Owners who book a walkthrough appear here.',
-                      ),
-                    AsyncData(:final value) => ListGroup(
-                        children: [
-                          for (final r in value)
-                            ListRow(
-                              icon: ClayIcons.calendar,
-                              title: '${r.pgName ?? 'PG'} · ${r.city ?? ''}',
-                              subtitle: [
-                                if (r.slotStart != null) _slot.format(r.slotStart!),
-                                ?r.name,
-                                ?r.phone,
-                                if (r.bedBand != null) '${r.bedBand} beds',
-                              ].join(' · '),
-                              trailing: StatusChip(
-                                label: demoStatuses[r.status] ?? r.status,
-                                tone: _tone(r.status),
-                              ),
-                              onTap: () => _edit(context, ref, r),
-                            ),
-                        ],
-                      ),
-                    AsyncError(:final error) => EmptyState.error(
-                        message: _sentence(error),
-                        onRetry: () => ref.invalidate(saDemoRequestsProvider),
-                      ),
-                    _ => const ListSkeleton(rows: 4, semanticLabel: 'Loading demo requests'),
-                  },
-                ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(who, style: t.textTheme.titleMedium),
+                    const SizedBox(height: Space.hair),
+                    Text(
+                      [r.pgName ?? 'No property yet', ?r.city, if (r.bedBand != null) '${r.bedBand} beds'].join(' · '),
+                      style: t.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
+              StatusChip(label: demoStatuses[r.status] ?? r.status, tone: saDemoTone(r.status)),
+            ],
+          ),
+          if (r.slotStart != null) ...[
+            const SizedBox(height: Space.xs),
+            Text(saSlotLabel.format(r.slotStart!.toLocal()), style: t.textTheme.titleSmall),
+          ],
+          if (r.note != null) ...[const SizedBox(height: Space.xxs), Text(r.note!, style: t.textTheme.bodySmall)],
+          SaPersonActions(
+            name: who,
+            phone: r.phone,
+            action: 'Set status',
+            onAction: () => editDemo(
+              context,
+              ref,
+              id: r.id,
+              title: r.pgName ?? 'Demo request',
+              who: [?r.ownerName, ?r.ownerEmail].join(' · '),
+              status: r.status,
+              note: r.note,
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Future<void> _edit(BuildContext context, WidgetRef ref, DemoRequestRow r) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await showApnivaasSheet<({String status, String note})>(
-      context: context,
-      title: r.pgName ?? 'Demo request',
-      subtitle: [
-        if (r.ownerName != null) r.ownerName!,
-        if (r.ownerEmail != null) r.ownerEmail!,
-      ].join(' · '),
-      builder: (_) => DemoStatusForm(status: r.status, note: r.note),
+/// The bottom line of a request card: the phone with call and copy, and what can be done.
+class SaPersonActions extends StatelessWidget {
+  const SaPersonActions({super.key, required this.name, this.phone, this.action, this.onAction});
+  final String name;
+  final String? phone, action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    if (phone == null && action == null) return const SizedBox.shrink();
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (phone != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(phone!, style: t.textTheme.bodyMedium)),
+              SaCallButton(name: name, phone: phone!),
+              SaCopyButton(text: phone!, label: 'phone number'),
+            ],
+          ),
+        if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
+      ],
     );
-    if (result == null) return;
-    try {
-      await ref.read(peopleApiProvider).updateDemoRequest(r.id, status: result.status, note: result.note);
-      ref.invalidate(saDemoRequestsProvider);
-      messenger.showSnackBar(const SnackBar(content: Text('Saved'), behavior: SnackBarBehavior.floating));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(_sentence(e)), behavior: SnackBarBehavior.floating));
-    }
   }
 }
 
-/// The demo's status chips and a note; pops `(status, note)`. Shared with the sign-ups list.
+/// Asks for a demo's new status and saves it. Used on the demo list and on the sign-ups.
+Future<void> editDemo(
+  BuildContext context,
+  WidgetRef ref, {
+  required String id,
+  required String title,
+  required String who,
+  required String status,
+  String? note,
+}) async {
+  final result = await showApnivaasSheet<({String status, String note})>(
+    context: context,
+    title: title,
+    subtitle: who.isEmpty ? null : who,
+    builder: (_) => DemoStatusForm(status: status, note: note),
+  );
+  if (result == null || !context.mounted) return;
+  try {
+    await ref.read(peopleApiProvider).updateDemoRequest(id, status: result.status, note: result.note);
+    if (!context.mounted) return;
+    ref
+      ..invalidate(saDemoRequestsProvider)
+      ..invalidate(saSignupsProvider)
+      ..invalidate(saHomeProvider);
+    saSay(context, 'Saved');
+  } catch (e) {
+    if (context.mounted) saSay(context, SignupFailure.from(e).message);
+  }
+}
+
+/// The demo's status chips and a note; pops `(status, note)`.
 class DemoStatusForm extends StatefulWidget {
   const DemoStatusForm({super.key, required this.status, this.note});
   final String status;

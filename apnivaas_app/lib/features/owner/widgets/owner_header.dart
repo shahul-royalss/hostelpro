@@ -10,13 +10,9 @@ import '../../../data/providers.dart';
 import '../../../shared/clay/clay.dart';
 import '../../../shared/person_avatar.dart';
 import '../../shell/staff_profile_sheet.dart';
-import '../notices/owner_notices_screen.dart';
-import '../owner_complaints_screen.dart';
 import '../owner_format.dart';
-import '../owner_insights.dart';
 import '../owner_providers.dart';
 import '../owner_tabs.dart';
-import 'states.dart' show ErrorNote, whenAsync;
 
 /// The name of the PG every owner screen is reading, or null while the owned list is in flight.
 ///
@@ -40,10 +36,9 @@ String? watchActiveHostelName(WidgetRef ref) {
 /// body under it is held to [maxContentWidth], and so a tab switch changes the words in it rather
 /// than sliding a second header in with the page.
 ///
-/// Every tab leads with the owner's own initials, which open the account sheet — profile,
-/// two-factor, password, deletion and sign out — exactly as the old masthead's avatar did, so
-/// none of those moved further away. Home adds the greeting, the PG switcher, the activity bell
-/// and the resident search; the other tabs name themselves and the PG they are reading.
+/// Every tab leads with the owner's own photo, the one door to the account: language, two-factor,
+/// password, deletion and sign out. Home adds the greeting and the PG switcher; the other tabs
+/// name themselves and the PG they are reading.
 class OwnerHeader extends ConsumerWidget {
   const OwnerHeader({super.key, required this.tab});
 
@@ -57,9 +52,9 @@ class OwnerHeader extends ConsumerWidget {
 
     final pg = watchActiveHostelName(ref);
     return switch (tab) {
-      OwnerTab.money => AppHeader(title: 'Payments', subtitle: pg, leading: avatar),
-      OwnerTab.people => AppHeader(title: 'Residents', subtitle: pg, leading: avatar),
-      OwnerTab.property => AppHeader(
+      OwnerTab.money => AppHeader(title: 'Money', subtitle: pg, leading: avatar),
+      OwnerTab.people => AppHeader(title: 'People', subtitle: pg, leading: avatar),
+      _ => AppHeader(
           title: 'Your PGs',
           subtitle: switch (ref.watch(myHostelsProvider).value?.length) {
             null || 0 => null,
@@ -67,13 +62,11 @@ class OwnerHeader extends ConsumerWidget {
           },
           leading: avatar,
         ),
-      _ => AppHeader(title: 'More', subtitle: 'Team, money and your account', leading: avatar),
     };
   }
 }
 
-/// Home's header: who is reading, which PG the figures below belong to, and the two ways out
-/// of the page that are not a section of it — the activity bell and the resident search.
+/// Home's: the greeting over the PG's name, which is also the PG switcher.
 class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({required this.avatar});
 
@@ -94,23 +87,6 @@ class _HomeHeader extends ConsumerWidget {
       leading: avatar,
       onTitleTap: several ? () => pickOwnerHostel(context, ref, list, activeId) : null,
       titleSemanticLabel: 'Current property: $pg. Tap to switch.',
-      actions: [
-        // NO BADGE, deliberately. The bell opens what happened lately; nothing in the schema
-        // records what this owner has already looked at, so a count of "unread" would be a
-        // number this app made up.
-        HeaderIconButton(
-          icon: Icons.notifications_none_rounded,
-          label: 'Recent activity',
-          onPressed: activeId == null ? null : () => showOwnerActivity(context, activeId),
-        ),
-      ],
-      bottom: HeaderSearchPill(
-        hint: 'Search residents by name or phone',
-        onTap: () {
-          ref.read(ownerSearchRequestProvider.notifier).request();
-          ref.read(ownerTabProvider.notifier).go(OwnerTab.people);
-        },
-      ),
     );
   }
 }
@@ -166,83 +142,6 @@ Future<void> pickOwnerHostel(
   );
   if (chosen != null) {
     ref.read(selectedHostelIdProvider.notifier).select(chosen);
-  }
-}
-
-/// What happened lately in this PG: complaints raised and notices posted, newest first.
-///
-/// Read from [ownerActivityProvider], which composes the two lists the complaints screen and the
-/// noticeboard already read — so the bell cannot disagree with either of them, and opening it
-/// costs nothing the dashboard's pull-to-refresh has not already accounted for.
-Future<void> showOwnerActivity(BuildContext context, String hostelId) => showApnivaasSheet<void>(
-      context: context,
-      title: 'Recent activity',
-      subtitle: 'Complaints and notices in this PG, newest first.',
-      builder: (_) => _ActivitySheet(hostelId: hostelId),
-    );
-
-class _ActivitySheet extends ConsumerWidget {
-  const _ActivitySheet({required this.hostelId});
-
-  final String hostelId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final activity = ref.watch(ownerActivityProvider(hostelId));
-    return SingleChildScrollView(
-      child: whenAsync(
-        activity,
-        loading: () => const ListSkeleton(rows: 3, semanticLabel: 'Loading recent activity'),
-        error: (error) => ErrorNote(error: error, compact: true),
-        data: (items) => items.isEmpty
-            ? const EmptyState(
-                compact: true,
-                icon: ClayIcons.bell,
-                title: 'Nothing has happened yet',
-                body: 'Complaints residents raise and notices you post will show up here.',
-              )
-            : ListGroup(
-                children: [
-                  for (final item in items) _ActivityRow(item: item, hostelId: hostelId),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.item, required this.hostelId});
-
-  final ActivityItem item;
-  final String hostelId;
-
-  @override
-  Widget build(BuildContext context) {
-    final complaint = item.kind == ActivityKind.complaint;
-    final status = item.complaintStatus;
-    return ListRow(
-      icon: complaint ? ClayIcons.complaint : ClayIcons.announcement,
-      title: item.title,
-      subtitle: [?item.detail, relativeTime(item.at)].join(' · '),
-      trailing: status == null
-          ? null
-          : StatusChip(
-              label: status.label,
-              tone: switch (status) {
-                ComplaintStatus.open => StatusTone.warning,
-                ComplaintStatus.inProgress => StatusTone.info,
-                ComplaintStatus.resolved => StatusTone.success,
-              },
-            ),
-      onTap: () {
-        final navigator = Navigator.of(context);
-        navigator.pop();
-        navigator.push(
-          complaint ? OwnerComplaintsScreen.route() : OwnerNoticesScreen.route(hostelId),
-        );
-      },
-    );
   }
 }
 

@@ -1,650 +1,445 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/shared/clay/clay.dart';
-import 'package:mobile/core/auth/auth_controller.dart';
-import 'package:mobile/core/auth/session.dart';
+import 'package:mobile/core/notify/opened_link.dart';
 import 'package:mobile/core/theme/theme.dart';
-import 'package:mobile/core/theme/tokens.dart';
 import 'package:mobile/data/models/models.dart';
-import 'package:mobile/data/providers.dart';
-import 'package:mobile/features/super_admin/data/sa_models.dart';
+import 'package:mobile/data/models/payments.dart';
+import 'package:mobile/data/repositories/signup_repository.dart' show SignupFailure;
+import 'package:mobile/features/super_admin/create/create_wizard_screen.dart';
 import 'package:mobile/features/super_admin/data/sa_providers.dart';
+import 'package:mobile/features/super_admin/data/sa_round3.dart' show SaDeletedAccount;
+import 'package:mobile/features/super_admin/sa_deletions_screen.dart';
+import 'package:mobile/features/super_admin/sa_hostel_detail_screen.dart';
 import 'package:mobile/features/super_admin/sa_hostels_screen.dart';
-import 'package:mobile/features/super_admin/sa_overview_screen.dart';
+import 'package:mobile/features/super_admin/sa_more_screen.dart';
 import 'package:mobile/features/super_admin/sa_security_screen.dart';
 import 'package:mobile/features/super_admin/sa_shell.dart';
-import 'package:mobile/features/super_admin/sa_subscriptions_screen.dart';
 import 'package:mobile/features/super_admin/widgets/sa_ui.dart';
+import 'package:mobile/shared/clay/clay.dart';
 
-/// The super admin console had NO tests when it landed — the agent that built it died before
-/// writing any. It is also the one console the product owner asked about by name, because it is
-/// where an owner account gets created, so shipping it unverified was not an option.
-///
-/// No network: every provider the screens read is overridden with a fixed value. That is
-/// deliberate rather than convenient — the machine this is developed on has its TLS intercepted
-/// by antivirus, so an emulator cannot reach Supabase at all. Tests that need a live database
-/// would simply never run here.
-const _stats = SaStats(
-  totalHostels: 12,
-  totalOwners: 9,
-  totalStudents: 418,
-  activeSubs: 9,
-  expiringSubs: 2,
-  expiredSubs: 1,
-  monthlySubscriptionRevenue: 184000,
-);
+import 'support/sa_fakes.dart';
 
-final _session = ApnivaasSession(
-  userId: '00000000-0000-0000-0000-0000000000aa',
-  role: UserRole.superAdmin,
-  fullName: 'Platform Admin',
-  status: 'active',
-  mustChangePassword: false,
-  email: 'admin@example.com',
-);
-
-/// Typed as List<Object> and cast at the call site because Riverpod 3 does not export
-/// `Override` from its public barrel, so the real element type cannot be named here.
-List<Object> _overrides({SaStats? stats, Object? statsError}) => [
-      sessionProvider.overrideWithValue(_session),
-      if (statsError != null)
-        saStatsProvider.overrideWith((ref) => Future<SaStats>.error(statsError))
-      else
-        saStatsProvider.overrideWith((ref) => stats ?? _stats),
-    ];
-
-Future<void> _pump(WidgetTester tester, List<Object> overrides) async {
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: overrides.cast(),
-      child: MaterialApp(
-        theme: ApnivaasTheme.light(),
-        debugShowCheckedModeBanner: false,
-        home: const SaShell(),
-      ),
-    ),
-  );
-  // Not pumpAndSettle: a loading spinner never stops animating, so settling would hang.
-  for (var i = 0; i < 12; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
+Future<void> _frames(WidgetTester t, [int n = 14]) async {
+  // Not pumpAndSettle: a skeleton never stops moving.
+  for (var i = 0; i < n; i++) {
+    await t.pump(const Duration(milliseconds: 100));
   }
 }
 
+Future<void> _open(
+  WidgetTester t,
+  SaFake f, {
+  Widget home = const SaShell(),
+  Size size = const Size(390, 2200),
+  double text = 1,
+}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  t.platformDispatcher.textScaleFactorTestValue = text;
+  addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearAllTestValues);
+  await t.pumpWidget(f.app(MaterialApp(theme: ApnivaasTheme.light(), home: home)));
+  await _frames(t);
+}
+
+Future<void> _tap(WidgetTester t, Finder f) async {
+  await t.tap(f);
+  await _frames(t);
+}
+
+Finder _place(String label) => find.descendant(of: find.byType(ClayNavBar), matching: find.text(label));
+
+ProviderContainer _box(WidgetTester t) => ProviderScope.containerOf(t.element(find.byType(SaShell)));
+
 void main() {
-  testWidgets('the console renders instead of the "not built yet" placeholder', (tester) async {
-    await _pump(tester, _overrides());
-
-    // The exact string every super-admin tab used to show.
-    expect(find.text('This screen is not built yet.'), findsNothing);
-    expect(find.byType(SaShell), findsOneWidget);
-  });
-
-  testWidgets('R4.5: the clay console lays out at 1.4x on 360dp', (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: _overrides().cast(),
-        child: MaterialApp(
-          theme: ApnivaasTheme.light(),
-          debugShowCheckedModeBanner: false,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.4)),
-            child: child!,
-          ),
-          home: const SaShell(),
-        ),
-      ),
-    );
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(tester.takeException(), isNull, reason: 'no overflow on the overview');
-    expect(find.byType(ClayNavBar), findsOneWidget);
-    expect(find.byType(SaKpiTile), findsWidgets);
-    for (final tab in ['Hostels', 'Subscriptions', 'Security']) {
-      await tester.tap(find.descendant(of: find.byType(ClayNavBar), matching: find.text(tab)));
-      for (var i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+  group('Home', () {
+    testWidgets('lists what needs the Super Admin, most urgent first, then the figures', (t) async {
+      await _open(t, SaFake());
+      const order = [
+        'Needs you', 'Payments to decide', 'Rent to send to owners', 'Plans that ended', 'Plans ending soon',
+        'New sign-ups', 'Account deletions', 'Demo requests', 'Security alerts', 'This month', 'Rent collected',
+        'Plan income', 'Owners', 'Tenants',
+      ];
+      final tops = [for (final s in order) t.getTopLeft(find.text(s)).dy];
+      expect(tops, [...tops]..sort());
+      for (final figure in ['₹24,500 for 2 owners', '₹1,86,500', '₹14,997', '12', '9', '418']) {
+        expect(find.text(figure), findsOneWidget, reason: figure);
       }
-      expect(tester.takeException(), isNull, reason: 'no overflow on $tab');
-    }
-  });
-
-  testWidgets('platform figures come from the stats row, not from literals', (tester) async {
-    await _pump(tester, _overrides());
-
-    // If any of these were hardcoded, changing the stub below would not change the screen.
-    expect(find.textContaining('12'), findsWidgets, reason: 'total hostels');
-    expect(find.textContaining('418'), findsWidgets, reason: 'total students');
-  });
-
-  testWidgets('a different stats row produces different figures', (tester) async {
-    await _pump(
-      tester,
-      _overrides(
-        stats: const SaStats(
-          totalHostels: 3,
-          totalOwners: 2,
-          totalStudents: 57,
-          activeSubs: 3,
-          expiringSubs: 0,
-          expiredSubs: 0,
-          monthlySubscriptionRevenue: 21000,
-        ),
-      ),
-    );
-
-    expect(find.textContaining('57'), findsWidgets);
-    // The first stub's numbers must be gone — this is what catches a fabricated figure.
-    expect(find.textContaining('418'), findsNothing);
-  });
-
-  testWidgets('a failed load says so rather than showing zeroes', (tester) async {
-    await _pump(tester, _overrides(statsError: Exception('offline')));
-
-    // Zero hostels and a broken connection are different facts. Reporting the second as the
-    // first is how a platform admin concludes their business disappeared overnight.
-    expect(find.byType(SaShell), findsOneWidget);
-    expect(find.textContaining('418'), findsNothing);
-  });
-
-  // ═══════════════════════════════════════════════════════════════════════════════════════
-  // AN EMPTY LIST IS FOUR DIFFERENT FACTS
-  //
-  // Every read on this console can come back with nothing in it for four unrelated reasons, and
-  // three of them are not "there is nothing there":
-  //
-  //   pending     the corroborating read has not answered yet
-  //   unverified  it FAILED, so refused and empty cannot be told apart
-  //   refused     it came back empty too — this account is not the Super Admin
-  //   confirmed   it returned figures, so the emptiness in front of us is real
-  //
-  // These four used to collapse into two. `stats.value == null && !stats.isLoading` was the
-  // whole test, and it is equally true of a dashboard that failed, so an admin whose connection
-  // dropped for one request was told they were not permitted to see their own platform. The
-  // analyzer cannot see a wrong sentence on a screen; these tests are the only thing that can.
-  // ═══════════════════════════════════════════════════════════════════════════════════════
-
-  test('the verdict tells a failed corroborating read from a refused one', () {
-    expect(saEmptyVerdict(const AsyncValue<SaStats?>.loading()), SaEmptyVerdict.pending);
-    expect(
-      saEmptyVerdict(AsyncValue<SaStats?>.error(Exception('offline'), StackTrace.empty)),
-      SaEmptyVerdict.unverified,
-      reason: 'a dashboard that could not be read says nothing about who this account is',
-    );
-    expect(saEmptyVerdict(const AsyncValue<SaStats?>.data(null)), SaEmptyVerdict.refused);
-    expect(saEmptyVerdict(AsyncValue<SaStats?>.data(_stats)), SaEmptyVerdict.confirmed);
-  });
-
-  group('Hostels — an empty page', () {
-    testWidgets('with a FAILED dashboard blames neither the platform nor the account',
-        (tester) async {
-      await _pumpTab(tester, const SaHostelsScreen(), dashboard: _Dashboard.failed);
-
-      expect(find.byType(SaUnverified), findsOneWidget);
-      expect(find.byType(SaNotPermitted), findsNothing,
-          reason: 'a dashboard that timed out is not the server refusing this account');
-      expect(find.text('No hostels yet'), findsNothing,
-          reason: 'and it is not a platform with no hostels on it either');
-
-      // The way out has to be a real one: this state exists only because it can be re-read.
-      final retry = find.widgetWithText(OutlinedButton, 'Check again');
-      expect(retry, findsOneWidget);
-      await tester.tap(retry);
-      await tester.pump();
     });
 
-    testWidgets('with a REFUSED dashboard says so, and says nothing about the platform',
-        (tester) async {
-      await _pumpTab(tester, const SaHostelsScreen(), dashboard: _Dashboard.refused);
-
-      expect(find.byType(SaNotPermitted), findsOneWidget);
-      expect(find.text('No hostels yet'), findsNothing);
-      expect(find.byType(SaUnverified), findsNothing);
-    });
-
-    testWidgets('with a dashboard STILL LOADING claims nothing at all yet', (tester) async {
-      await _pumpTab(tester, const SaHostelsScreen(), dashboard: _Dashboard.pending);
-
-      expect(find.byType(SaSkeletonCard), findsWidgets);
-      expect(find.byType(SaNotPermitted), findsNothing);
-      expect(find.byType(SaUnverified), findsNothing);
-      expect(find.text('No hostels yet'), findsNothing,
-          reason: 'the platform has not been asked yet, so it cannot be reported as empty');
-    });
-
-    testWidgets('with a dashboard that ANSWERED is finally allowed to be empty', (tester) async {
-      await _pumpTab(tester, const SaHostelsScreen(), dashboard: _Dashboard.ok);
-
-      expect(find.text('No hostels yet'), findsOneWidget);
-      expect(find.byType(SaNotPermitted), findsNothing);
-      expect(find.byType(SaUnverified), findsNothing);
-    });
-
-    testWidgets('a search that matches nothing is still a search that matches nothing',
-        (tester) async {
-      await _pumpTab(
-        tester,
-        const SaHostelsScreen(),
-        dashboard: _Dashboard.ok,
-        query: const SaHostelQuery(search: 'koramangala'),
-      );
-
-      expect(find.text('No hostel matches that'), findsOneWidget);
-      expect(find.text('No hostels yet'), findsNothing);
-    });
-  });
-
-  group('Subscriptions — an empty page', () {
-    testWidgets('with a REFUSED dashboard stops claiming nothing has lapsed', (tester) async {
-      await _pumpTab(tester, const SaSubscriptionsScreen(), dashboard: _Dashboard.refused);
-
-      // "Every hostel on the platform can still be written to" is a statement about every
-      // hostel on the platform. An account that cannot see one hostel cannot make it.
-      expect(find.byType(SaNotPermitted), findsOneWidget);
-      expect(find.text('No subscriptions yet'), findsNothing);
-    });
-
-    testWidgets('with a FAILED dashboard says it cannot tell', (tester) async {
-      await _pumpTab(tester, const SaSubscriptionsScreen(), dashboard: _Dashboard.failed);
-
-      expect(find.byType(SaUnverified), findsOneWidget);
-      expect(find.text('No subscriptions yet'), findsNothing);
-      expect(find.byType(SaNotPermitted), findsNothing);
-    });
-
-    testWidgets('with a dashboard that ANSWERED is allowed to be empty', (tester) async {
-      await _pumpTab(tester, const SaSubscriptionsScreen(), dashboard: _Dashboard.ok);
-
-      expect(find.text('No subscriptions yet'), findsOneWidget);
-      expect(find.byType(SaUnverified), findsNothing);
-    });
-  });
-
-  group('Security — an empty alert log', () {
-    testWidgets('with a REFUSED dashboard is not "nothing outstanding"', (tester) async {
-      await _pumpTab(tester, const SaSecurityScreen(), dashboard: _Dashboard.refused);
-
-      expect(find.byType(SaNotPermitted), findsOneWidget);
-      expect(find.text('Nothing outstanding'), findsNothing,
-          reason: 'the quietest possible good news and a log this account cannot read are '
-              'opposite facts');
-    });
-
-    testWidgets('with a FAILED dashboard says the log could not be vouched for',
-        (tester) async {
-      await _pumpTab(tester, const SaSecurityScreen(), dashboard: _Dashboard.failed);
-
-      expect(find.byType(SaUnverified), findsOneWidget);
-      expect(find.text('Nothing outstanding'), findsNothing);
-    });
-
-    testWidgets('with a dashboard that ANSWERED reports the quiet week', (tester) async {
-      await _pumpTab(tester, const SaSecurityScreen(), dashboard: _Dashboard.ok);
-
-      expect(find.text('Nothing outstanding'), findsOneWidget);
-      expect(find.byType(SaUnverified), findsNothing);
-      expect(find.byType(SaNotPermitted), findsNothing);
-    });
-  });
-
-  testWidgets('a real row fits a 360dp phone with the status chip at its token size',
-      (tester) async {
-    // The chip used to be padded to 3dp with a 12dp glyph — two numbers off the 4dp rhythm and
-    // off the icon scale. Moving them onto Space.xxs and IconSize.xs makes the chip a little
-    // bigger, and the narrowest phone the app supports is where that would show up as an
-    // overflow stripe across a hostel row.
-    tester.view.physicalSize = const Size(Breakpoints.compact, 760);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final overrides = <Object>[
-      sessionProvider.overrideWithValue(_session),
-      saStatsProvider.overrideWith((ref) => _stats),
-      saHostelListProvider.overrideWith2(
-        (_) => _FakeHostels(const SaHostelQuery(), [_row]),
-      ),
-    ];
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: overrides.cast(),
-        child: MaterialApp(
-          theme: ApnivaasTheme.light(),
-          debugShowCheckedModeBanner: false,
-          home: const Scaffold(body: SaHostelsScreen()),
-        ),
-      ),
-    );
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-
-    expect(find.text('Koramangala Residency for Working Professionals'), findsOneWidget);
-    expect(find.text('12d left'), findsOneWidget, reason: 'the subscription chip');
-    // A RenderFlex overflow is thrown during paint, so this is the assertion that catches it.
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('an empty onboarding series is a refusal, never a platform with no history',
-      (tester) async {
-    // rpc_sa_onboarding_series zero-fills twelve months server-side and ends in
-    // `where app.is_super_admin()`. Twelve rows or none: there is no such thing as a partial
-    // history, so "this appears once the first hostel is created" described a state the
-    // function cannot produce, on a screen where the real answer is "you are not allowed".
-    tester.view.physicalSize = const Size(1000, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final overrides = <Object>[
-      sessionProvider.overrideWithValue(_session),
-      saStatsProvider.overrideWith((ref) => null),
-      saOnboardingProvider.overrideWith((ref) => const <OnboardingPoint>[]),
-      saOpenAlertCountProvider.overrideWith((ref) => 0),
-    ];
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: overrides.cast(),
-        child: MaterialApp(
-          theme: ApnivaasTheme.light(),
-          debugShowCheckedModeBanner: false,
-          home: const Scaffold(body: SaOverviewScreen()),
-        ),
-      ),
-    );
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-
-    expect(find.text('No onboarding history'), findsNothing);
-    expect(find.text('Onboarding history withheld'), findsOneWidget);
-    // And the hero says the loud version once, not twice.
-    expect(find.byType(SaNotPermitted), findsOneWidget);
-  });
-
-  group('the Security tab badge', () {
-    testWidgets('counts open alerts on the clay tab bar', (tester) async {
-      await _pump(tester, [
-        ..._overrides(),
-        saOpenAlertCountProvider.overrideWith((ref) => 3),
-      ]);
-
-      final tab = tester.widget<ClayNavBar>(find.byType(ClayNavBar)).destinations[3];
-      expect(tab.badgeCount, 3);
-      expect(find.byType(CountBadge), findsOneWidget);
-    });
-
-    testWidgets('draws nothing when there is nothing outstanding', (tester) async {
-      await _pump(tester, [
-        ..._overrides(),
-        saOpenAlertCountProvider.overrideWith((ref) => 0),
-      ]);
-
-      final tab = tester.widget<ClayNavBar>(find.byType(ClayNavBar)).destinations[3];
-      expect(tab.label, 'Security');
-      expect(tab.badgeCount, isNull, reason: 'a badge reading 0 trains people to ignore badges');
-      expect(tab.hasBadge, isFalse, reason: 'a badge reading 0 trains people to ignore badges');
+    testWidgets('one calm line when nothing waits, and no number in the bar', (t) async {
+      await _open(t, SaFake()..quiet());
+      expect(find.text('All done'), findsOneWidget);
+      expect(find.text('Payments to decide'), findsNothing);
       expect(find.byType(CountBadge), findsNothing);
     });
 
-    testWidgets('marks a count it could not read rather than looking like zero',
-        (tester) async {
-      await _pump(tester, [
-        ..._overrides(),
-        saOpenAlertCountProvider
-            .overrideWith((ref) => Future<int>.error(Exception('offline'))),
-      ]);
+    testWidgets('each row opens exactly its list', (t) async {
+      final f = SaFake();
+      for (final (row, tab, seen) in [
+        ('Payments to decide', SaTabs.money, 'Refund this'),
+        ('Rent to send to owners', SaTabs.money, 'I sent ₹18,000'),
+        ('Plans that ended', SaTabs.money, 'Sunrise Residency for Working Women'),
+        ('Plans ending soon', SaTabs.money, 'Lake Side Boys Hostel'),
+        ('New sign-ups', SaTabs.requests, 'Arjun Singh'),
+        ('Account deletions', SaTabs.requests, 'Mohan Lal'),
+        ('Demo requests', SaTabs.requests, 'Palm Grove · Kochi · 21-50 beds'),
+        ('Properties', SaTabs.properties, 'City Nest'),
+      ]) {
+        await t.pumpWidget(const SizedBox());
+        await _open(t, f);
+        await _tap(t, find.text(row).first);
+        expect(_box(t).read(saTabProvider), tab, reason: row);
+        expect(find.text(seen), findsOneWidget, reason: row);
+      }
+      expect(f.calls, containsAll(['payments attention', 'list ended', 'list ending']));
+      await t.pumpWidget(const SizedBox());
+      await _open(t, f);
+      await _tap(t, find.text('Security alerts'));
+      expect(find.byType(SaSecurityScreen), findsOneWidget);
+    });
 
-      // Silently dropping the badge shows exactly what the best possible day looks like at the
-      // moment the console cannot tell whether it is one.
-      final tab = tester.widget<ClayNavBar>(find.byType(ClayNavBar)).destinations[3];
-      expect(tab.hasBadge, isTrue);
-      expect(tab.badgeLabel, 'open alert count unavailable');
+    testWidgets('a failed read is not a platform without properties', (t) async {
+      final f = SaFake()..broken = Exception('offline');
+      await _open(t, f);
+      expect(find.text("This didn't load"), findsOneWidget);
+      expect(find.text('0'), findsNothing);
+      f.broken = null;
+      await _tap(t, find.text('Try again'));
+      expect(find.text('Rent collected'), findsOneWidget);
+    });
+
+    testWidgets('shows that it is loading', (t) async {
+      await _open(t, SaFake()..silent = true);
+      expect(find.byType(ListSkeleton), findsWidgets);
+      expect(find.text('All done'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(days: 2));
+    });
+
+  });
+
+  group('The bottom bar', () {
+    test('has five places in this order, with what waits in each', () {
+      final bar = saDestinations(SaHome.fromJson(SaFake().homeRow));
+      expect([for (final d in bar) d.label], ['Home', 'Properties', 'Money', 'Requests', 'More']);
+      expect([for (final d in bar) d.badgeCount], [null, null, 3, 5, 1]);
+      expect([for (final d in saDestinations(null)) d.badgeCount], everyElement(isNull));
+    });
+
+    testWidgets('a list keeps its filter while another place is open', (t) async {
+      await _open(t, SaFake());
+      await _tap(t, _place('Properties'));
+      await t.ensureVisible(find.text('Suspended 1'));
+      await _tap(t, find.text('Suspended 1'));
+      await _tap(t, _place('More'));
+      await _tap(t, _place('Properties'));
+      expect(find.text('City Nest'), findsOneWidget);
+      expect(find.text('Green View PG'), findsNothing);
+    });
+
+    testWidgets('Properties is read in the background, so it opens without waiting', (t) async {
+      final f = SaFake();
+      await _open(t, f);
+      await _frames(t, 40);
+      expect(f.calls, contains('list all'));
+      await t.tap(_place('Properties'));
+      await t.pump();
+      expect(find.text('Green View PG'), findsOneWidget);
     });
   });
 
-  test('the four tab indices agree across every file that uses them', () {
-    // role_shell.dart owns the labels, SaShell owns the IndexedStack, and the Overview's
-    // tappable figures jump between them. A reordered bar in one file is a mis-routed tap.
-    expect(SaTabs.overview, 0);
-    expect(SaTabs.hostels, 1);
-    expect(SaTabs.subscriptions, 2);
-    expect(SaTabs.security, 3);
-    expect(SaTabs.count, 4);
-  });
+  group('A notification', () {
+    for (final (link, tab, seen) in [
+      ('/super-admin/payments', SaTabs.money, 'Collect rent for all properties'),
+      ('/super-admin/hostels', SaTabs.properties, 'Green View PG'),
+      ('/super-admin/subscriptions', SaTabs.money, 'All types of property'),
+      ('/super-admin/demo-requests', SaTabs.requests, 'Palm Grove · Kochi · 21-50 beds'),
+      ('/super-admin/something-new', SaTabs.home, 'Needs you'),
+    ]) {
+      testWidgets('$link opens its place, also from another page', (t) async {
+        await _open(t, SaFake());
+        await _tap(t, _place('More'));
+        await _tap(t, find.text('Cashfree'));
+        expect(find.byType(SaCashfreeScreen), findsOneWidget);
+        final box = ProviderScope.containerOf(t.element(find.byType(SaCashfreeScreen)));
+        box.read(openedLinkProvider.notifier).open(link);
+        await _frames(t, 20);
+        expect(find.byType(SaCashfreeScreen), findsNothing);
+        expect(_box(t).read(saTabProvider), tab);
+        expect(find.text(seen), findsOneWidget);
+        expect(_box(t).read(openedLinkProvider), isNull);
+      });
+    }
 
-  // ═══════════════════════════════════════════════════════════════════════════════════════
-  // THE FIGMA DASHBOARD, node 4:125 — and the parts of it that may not be reproduced
-  //
-  // The mockup is drawn full of invented numbers: `₹14.8L`, `412 Active PGs`, `↑ 12%`,
-  // `+14% MoM`, `Active (380)`. The figures are replaced by real ones and the TRENDS are not
-  // reproduced at all, because no trend exists in this schema. These tests hold that line: a
-  // future agent restoring the mockup's third KPI line, or filling the growth section's accent
-  // slot unconditionally, breaks them.
-  // ═══════════════════════════════════════════════════════════════════════════════════════
-
-  group('the platform dashboard', () {
-    testWidgets('draws four KPI tiles from the stats row and no trend beside them',
-        (tester) async {
-      await _pumpOverview(tester);
-
-      expect(find.byType(SaKpiTile), findsNWidgets(4), reason: '4:141 + 4:150, two rows of two');
-
-      // Every figure is the stub's, formatted the Indian way. If one were hardcoded, changing
-      // the stub would not change the screen.
-      expect(find.text('12'), findsWidgets, reason: 'hostels');
-      expect(find.text('9'), findsWidgets, reason: 'owners');
-      expect(find.text('418'), findsWidgets, reason: 'residents');
-      expect(find.text('₹1,84,000'), findsOneWidget, reason: 'subscription revenue');
-
-      // 4:145 and its three siblings carry `↑ 12%` / `— 0%`. rpc_sa_dashboard returns seven
-      // scalars for right now and no history of itself, so any delta here would be invented.
-      expect(
-        find.descendant(of: find.byType(SaKpiTile), matching: find.textContaining('%')),
-        findsNothing,
-        reason: 'the mockup\'s trend line has no source in the schema and is not drawn',
-      );
+    testWidgets('/super-admin/security opens the alerts', (t) async {
+      await _open(t, SaFake());
+      _box(t).read(openedLinkProvider.notifier).open('/super-admin/security');
+      await _frames(t, 20);
+      expect(find.byType(SaSecurityScreen), findsOneWidget);
     });
 
-    testWidgets('the health bar counts the hostels the server classified, not the platform',
-        (tester) async {
-      // 20 hostels, 12 of them with a subscription state. `app.subscription_state()` classifies
-      // only hostels that HAVE a subscription, so eight here were never sold one and belong in
-      // none of the three bands. Dividing by 20 would draw a bar that never reaches its own end.
-      await _pumpOverview(
-        tester,
-        stats: const SaStats(
-          totalHostels: 20,
-          totalOwners: 9,
-          totalStudents: 418,
-          activeSubs: 9,
-          expiringSubs: 2,
-          expiredSubs: 1,
-          monthlySubscriptionRevenue: 184000,
-        ),
-      );
-
-      expect(find.byType(SaSegmentBar), findsOneWidget);
-      expect(find.text('Active (9)'), findsOneWidget);
-      expect(find.text('Expiring (2)'), findsOneWidget);
-      expect(find.text('Expired (1)'), findsOneWidget);
-    });
-
-    testWidgets('the growth accent is arithmetic on the returned series, named to the month',
-        (tester) async {
-      await _pumpOverview(
-        tester,
-        series: const [
-          OnboardingPoint(month: '2026-07', hostels: 4),
-          OnboardingPoint(month: '2026-08', hostels: 5),
-        ],
-      );
-
-      // 4:180 reads `+14% MoM`. Ours is the real change between the last two points the server
-      // returned, and it names the month it is measuring against rather than leaving the reader
-      // to guess which two.
-      expect(find.text('+25% vs Jul'), findsOneWidget);
-    });
-
-    testWidgets('and is omitted entirely when the previous month was zero', (tester) async {
-      await _pumpOverview(
-        tester,
-        series: const [
-          OnboardingPoint(month: '2026-07', hostels: 0),
-          OnboardingPoint(month: '2026-08', hostels: 5),
-        ],
-      );
-
-      // From nothing to five hostels is not "+100% growth" and is not "+infinity" either. The
-      // accent slot is simply not drawn, which is what an accent slot is for.
-      expect(find.textContaining('%'), findsNothing);
-      expect(find.textContaining('vs Jul'), findsNothing);
+    testWidgets('a link of another role is ignored', (t) async {
+      await _open(t, SaFake());
+      _box(t).read(openedLinkProvider.notifier).open('/owner/fees');
+      _box(t).read(openedLinkProvider.notifier).open('/super-administrator');
+      expect(_box(t).read(openedLinkProvider), isNull);
     });
   });
-}
 
-/// The Overview alone, on a viewport tall enough that nothing it draws is off-screen.
-///
-/// Every provider it reads is overridden, so no test here depends on a network this machine
-/// cannot reach (see the file header). The onboarding series defaults to two real months
-/// because the growth section needs at least two points to have anything to compare.
-Future<void> _pumpOverview(
-  WidgetTester tester, {
-  SaStats stats = _stats,
-  List<OnboardingPoint> series = const [
-    OnboardingPoint(month: '2026-07', hostels: 4),
-    OnboardingPoint(month: '2026-08', hostels: 5),
-  ],
-  int openAlerts = 0,
-}) async {
-  tester.view.physicalSize = const Size(1000, 2400);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  group('Properties', () {
+    test('every property is in exactly one of active, read-only and suspended', () {
+      for (final status in HostelStatus.values) {
+        for (final days in [null, -1, 0, 14, 15, 200]) {
+          final inLists = [SaPropertyFilter.active, SaPropertyFilter.readOnly, SaPropertyFilter.suspended]
+              .where((f) => f.matches(status, days));
+          expect(inLists, hasLength(1), reason: '$status $days');
+        }
+      }
+      expect(SaPropertyFilter.ending.matches(HostelStatus.active, 14), isTrue);
+      expect(SaPropertyFilter.ending.matches(HostelStatus.active, 15), isFalse);
+      expect(SaPropertyFilter.ended.matches(HostelStatus.suspended, -1), isFalse);
+    });
 
-  final overrides = <Object>[
-    sessionProvider.overrideWithValue(_session),
-    saStatsProvider.overrideWith((ref) => stats),
-    saOnboardingProvider.overrideWith((ref) => series),
-    saOpenAlertCountProvider.overrideWith((ref) => openAlerts),
-  ];
+    testWidgets('a card says owner, tenants, state, plan and where the rent goes', (t) async {
+      await _open(t, SaFake(), home: const SaHostelsScreen());
+      expect(find.text('Ramesh Kumar · 41 tenants'), findsOneWidget);
+      expect(find.text('9 days left'), findsOneWidget);
+      expect(find.text('Read-only'), findsOneWidget);
+      expect(find.text('Suspended'), findsOneWidget);
+      expect(find.text('Online rent: through Apnivaas'), findsNWidgets(2));
+      expect(find.text('Online rent: to the owner\'s Cashfree'), findsOneWidget);
+      for (final chip in ['All 4', 'Active 2', 'Plan ending 1', 'Read-only 1', 'Suspended 1']) {
+        expect(find.text(chip), findsOneWidget, reason: chip);
+      }
+    });
 
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: overrides.cast(),
-      child: MaterialApp(
-        theme: ApnivaasTheme.light(),
-        debugShowCheckedModeBanner: false,
-        home: const Scaffold(body: SaOverviewScreen()),
-      ),
-    ),
-  );
-  // Not pumpAndSettle: a skeleton never stops animating, so settling would hang.
-  for (var i = 0; i < 8; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
+    testWidgets('searches once for a word, and clears again', (t) async {
+      final f = SaFake();
+      await _open(t, f, home: const SaHostelsScreen());
+      f.calls.clear();
+      await t.enterText(find.byType(TextField), 'm');
+      await t.enterText(find.byType(TextField), 'meena');
+      await _frames(t);
+      expect(f.calls, ['list all meena']);
+      expect(find.text('Lake Side Boys Hostel'), findsOneWidget);
+      expect(find.text('Green View PG'), findsNothing);
+      await t.enterText(find.byType(TextField), 'nobody');
+      await _frames(t);
+      expect(find.text('No property found'), findsOneWidget);
+      await _tap(t, find.text('Show all'));
+      expect(find.text('Green View PG'), findsOneWidget);
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    });
 
+    testWidgets('the main button adds an owner or property', (t) async {
+      await _open(t, SaFake(), home: const SaHostelsScreen());
+      await _tap(t, find.byType(FloatingActionButton));
+      expect(find.byType(CreateWizardScreen), findsOneWidget);
+    });
 
-// ═════════════════════════════════════════════════════════════════════════════════════════
-// FAKES
-// ═════════════════════════════════════════════════════════════════════════════════════════
+    testWidgets('an empty list is believed only when the platform answered', (t) async {
+      await _open(t, SaFake()..places = [], home: const SaHostelsScreen());
+      expect(find.text('No properties yet'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _open(t, SaFake()..places = []..stats = null, home: const SaHostelsScreen());
+      expect(find.byType(SaNotPermitted), findsOneWidget);
+      expect(find.text('No properties yet'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await _open(t, SaFake()..broken = Exception('offline'), home: const SaHostelsScreen());
+      expect(find.byType(SaError), findsOneWidget);
+    });
 
-/// A hostel row with the longest realistic name and every chip lit: the layout's worst case.
-final _row = SaHostelRow(
-  hostelId: '00000000-0000-0000-0000-0000000000b1',
-  hostelName: 'Koramangala Residency for Working Professionals',
-  hostelStatus: HostelStatus.active,
-  ownerId: '00000000-0000-0000-0000-0000000000c1',
-  ownerName: 'Ramesh Krishnamurthy',
-  subState: SubscriptionState.expiring,
-  daysLeft: 12,
-  totalBeds: 48,
-  occupiedBeds: 41,
-  activeStudents: 41,
-  openComplaints: 3,
-  createdAt: DateTime.utc(2026, 1, 14),
-);
+    test('the verdict tells a failed read from a refused one', () {
+      expect(saEmptyVerdict(const AsyncValue<SaStats?>.loading()), SaEmptyVerdict.pending);
+      expect(saEmptyVerdict(AsyncValue<SaStats?>.error(Exception('x'), StackTrace.empty)), SaEmptyVerdict.unverified);
+      expect(saEmptyVerdict(const AsyncValue<SaStats?>.data(null)), SaEmptyVerdict.refused);
+    });
+  });
 
-/// The four states rpc_sa_dashboard can be in when a list asks it what its own emptiness means.
-enum _Dashboard { ok, refused, failed, pending }
+  group('One property', () {
+    testWidgets('keeps the order: summary, plan, online rent, people, and danger at the end', (t) async {
+      await _open(t, SaFake(), home: const SaHostelDetailScreen(hostelId: 'h1'), size: const Size(390, 3000));
+      final order = ['Ramesh Kumar', 'Plan', 'Online rent', 'People', 'This month', 'Danger', 'Suspend property'];
+      final tops = [for (final s in order) t.getTopLeft(find.text(s)).dy];
+      expect(tops, [...tops]..sort());
+      expect(find.text('Suresh Babu'), findsOneWidget);
+      expect(find.text('₹2,84,000 by 36 tenants'), findsOneWidget);
+    });
 
-/// A family override replaces every instance at once and is handed no argument, so the fakes
-/// carry a stand-in key. Nothing reads it — the fetch is overridden.
-class _FakeHostels extends SaHostelListNotifier {
-  _FakeHostels(super.query, this.items);
-  final List<SaHostelRow> items;
+    testWidgets('calls the owner', (t) async {
+      final f = SaFake();
+      await _open(t, f, home: const SaHostelDetailScreen(hostelId: 'h1'));
+      await _tap(t, find.byTooltip('Call Ramesh Kumar'));
+      expect(f.calls, contains('dial +91 90000 00001'));
+      expect(find.byTooltip('Copy phone number'), findsOneWidget);
+    });
 
-  @override
-  Future<PagedResult<SaHostelRow>> fetchPage(int page) async =>
-      PagedResult<SaHostelRow>(items: items, page: 0, pageSize: 20, hasMore: false);
-}
+    testWidgets('one that is gone, and one that did not load', (t) async {
+      await _open(t, SaFake(), home: const SaHostelDetailScreen(hostelId: 'none'));
+      expect(find.text('Property not found'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _open(t, SaFake()..broken = Exception('offline'), home: const SaHostelDetailScreen(hostelId: 'h1'));
+      expect(find.byType(SaError), findsOneWidget);
+    });
+  });
 
-class _FakeAlerts extends SaAlertsNotifier {
-  _FakeAlerts(super.openOnly, this.rows);
-  final List<SecurityAlert> rows;
+  group('Requests', () {
+    Future<void> requests(WidgetTester t, SaFake f, int tab) async {
+      await _open(t, f);
+      _box(t).read(saRequestTabProvider.notifier).go(tab);
+      _box(t).read(saTabProvider.notifier).go(SaTabs.requests);
+      await _frames(t);
+    }
 
-  @override
-  Future<List<SecurityAlert>> build() async => rows;
-}
+    testWidgets('sign-ups: the one who waited longest comes first', (t) async {
+      await requests(t, SaFake(), SaRequestTabs.signups);
+      expect(t.getTopLeft(find.text('Arjun Singh')).dy, lessThan(t.getTopLeft(find.text('Priya Menon')).dy));
+      await _tap(t, find.text('Paid'));
+      expect(find.text('No sign-ups here'), findsOneWidget);
+    });
 
-/// Pins a filter, so a screen can be pumped already searching without driving its text field.
-class _PinnedFilter extends SaHostelFilter {
-  _PinnedFilter(this.pinned);
-  final SaHostelQuery pinned;
+    testWidgets('sign-ups: says when the server has more', (t) async {
+      await requests(t, SaFake()..signupsTotal = 230, SaRequestTabs.signups);
+      expect(find.textContaining('the newest 200'), findsOneWidget);
+    });
 
-  @override
-  SaHostelQuery build() => pinned;
-}
+    testWidgets('demos: a status is saved, a refusal is said', (t) async {
+      final f = SaFake();
+      await requests(t, f, SaRequestTabs.demos);
+      await _tap(t, find.text('Set status'));
+      await _tap(t, find.widgetWithText(ChoiceChip, 'Confirmed').last);
+      await _tap(t, find.text('Save'));
+      expect(f.calls, contains('demo d1 confirmed'));
+      f.refuse = const SignupFailure('Not allowed.');
+      await _tap(t, find.text('Set status'));
+      await _tap(t, find.text('Save'));
+      expect(find.text('Not allowed.'), findsOneWidget);
+    });
 
-/// Pumps ONE console tab with the lists empty and the dashboard in a chosen state.
-///
-/// One screen rather than the whole shell: SaShell is an IndexedStack, which keeps every tab
-/// built, and "the Overview also drew a refusal panel" would satisfy a finder meant for the
-/// Hostels tab.
-Future<void> _pumpTab(
-  WidgetTester tester,
-  Widget screen, {
-  required _Dashboard dashboard,
-  SaHostelQuery query = const SaHostelQuery(),
-}) async {
-  tester.view.physicalSize = const Size(1000, 2000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+    testWidgets('deletions: only those who asked wait, and erasing needs the word', (t) async {
+      final f = SaFake();
+      f.deletions.add({'id': 'x2', 'user_id': 'u8', 'full_name': 'Old Warden', 'kind': 'owner_deleted_staff', 'can_purge': true});
+      await requests(t, f, SaRequestTabs.deletions);
+      expect(find.text('Old Warden'), findsNothing);
+      await _tap(t, find.text('Permanently delete'));
+      await t.enterText(find.byType(TextField).first, 'They asked for it');
+      await _frames(t, 2);
+      await _tap(t, find.text('Delete permanently'));
+      expect(f.calls.where((c) => c.startsWith('purge')), isEmpty);
+      await t.enterText(find.byType(TextField).last, purgeConfirmWord);
+      await _frames(t, 2);
+      await _tap(t, find.text('Delete permanently'));
+      expect(f.calls, contains('purge u9 They asked for it'));
+    });
 
-  final overrides = <Object>[
-    sessionProvider.overrideWithValue(_session),
-    switch (dashboard) {
-      _Dashboard.ok => saStatsProvider.overrideWith((ref) => _stats),
-      _Dashboard.refused => saStatsProvider.overrideWith((ref) => null),
-      _Dashboard.failed => saStatsProvider
-          .overrideWith((ref) => Future<SaStats?>.error(Exception('offline'))),
-      // Never completes: the one state a Future cannot reach by itself.
-      _Dashboard.pending =>
-        saStatsProvider.overrideWith((ref) => Completer<SaStats?>().future),
-    },
-    saHostelFilterProvider.overrideWith(() => _PinnedFilter(query)),
-    saHostelListProvider.overrideWith2((_) => _FakeHostels(query, const [])),
-    saAlertsProvider.overrideWith2((_) => _FakeAlerts(true, const [])),
-  ];
+    testWidgets('deletions: a long refusal is shown in full, also on a small phone', (t) async {
+      const said = 'Rent of this owner is still to be sent. Send it first, under Money, To send. '
+          'Then you can delete the account.';
+      final f = SaFake();
+      f.refuse = const SignupFailure(said);
+      final account = SaDeletedAccount.tryParse(f.deletions.first)!;
+      await _open(t, f, size: const Size(320, 640), text: 1.3, home: PurgeAccountDialog(account: account));
+      await t.enterText(find.byType(TextField).first, 'They asked for it');
+      await t.enterText(find.byType(TextField).last, purgeConfirmWord);
+      await _frames(t, 2);
+      await _tap(t, find.text('Delete permanently'));
+      final box = t.getRect(find.text(said));
+      expect(box.bottom, lessThanOrEqualTo(t.getRect(find.byType(SingleChildScrollView).first).bottom));
+      expect(box.top, greaterThanOrEqualTo(t.getRect(find.byType(SingleChildScrollView).first).top));
+      expect(find.text('Delete permanently').hitTestable(), findsOneWidget);
+    });
 
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: overrides.cast(),
-      child: MaterialApp(
-        theme: ApnivaasTheme.light(),
-        debugShowCheckedModeBanner: false,
-        home: Scaffold(body: screen),
-      ),
-    ),
-  );
-  // Not pumpAndSettle: the skeleton and the spinner never stop animating.
-  for (var i = 0; i < 8; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
+    testWidgets('nobody waits, and lists that did not load', (t) async {
+      for (final tab in [0, 1, 2]) {
+        await t.pumpWidget(const SizedBox());
+        await requests(t, SaFake()..quiet(), tab);
+        expect(find.text('Nobody is waiting'), findsOneWidget, reason: '$tab');
+        await t.pumpWidget(const SizedBox());
+        await requests(t, SaFake()..broken = Exception('offline'), tab);
+        expect(find.text('Nobody is waiting'), findsNothing, reason: '$tab');
+        expect(find.text('Try again'), findsOneWidget, reason: '$tab');
+      }
+    });
+  });
+
+  group('More', () {
+    testWidgets('has everything else, and the account only behind the photo', (t) async {
+      await _open(t, SaFake());
+      await _tap(t, _place('More'));
+      for (final s in ['Security alerts', 'Connected', '1.12.0 (build 37)']) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      expect(find.text('Sign out'), findsNothing);
+      await _tap(t, find.bySemanticsLabel('Your account').first);
+      for (final s in ['Change password', 'Two-factor authentication', 'Language', 'Sign out']) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      Navigator.of(t.element(find.text('Sign out'))).pop();
+      await _frames(t);
+      await _tap(t, find.text('Cashfree'));
+      expect(find.textContaining('pay-webhook'), findsOneWidget);
+      expect(find.text('Copy webhook address'), findsOneWidget);
+    });
+
+    testWidgets('an alert is marked as seen and stays on the screen', (t) async {
+      final f = SaFake();
+      await _open(t, f, home: const SaSecurityScreen());
+      await _tap(t, find.text('Mark as seen'));
+      expect(f.calls, contains('seen 7'));
+      expect(find.textContaining('Nine wrong passwords'), findsOneWidget);
+      expect(find.text('Mark as seen'), findsNothing);
+    });
+
+    testWidgets('no alerts, no permission, and no answer are three things', (t) async {
+      await _open(t, SaFake()..alerts = [], home: const SaSecurityScreen());
+      expect(find.text('Nothing to check'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _open(t, SaFake()..alerts = []..stats = null, home: const SaSecurityScreen());
+      expect(find.byType(SaNotPermitted), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _open(t, SaFake()..broken = Exception('offline'), home: const SaSecurityScreen());
+      expect(find.byType(SaError), findsOneWidget);
+    });
+  });
+
+  group('fits a 320dp phone with 2x text', () {
+    for (final (name, tab, section, inner) in [
+      ('Home', SaTabs.home, null, 0),
+      ('Properties', SaTabs.properties, null, 0),
+      for (var i = 0; i < 4; i++) ('Money $i', SaTabs.money, saMoneyTabProvider, i),
+      for (var i = 0; i < 3; i++) ('Requests $i', SaTabs.requests, saRequestTabProvider, i),
+      ('More', SaTabs.more, null, 0),
+    ]) {
+      testWidgets(name, (t) async {
+        await _open(t, SaFake(), size: const Size(320, 640), text: 2);
+        if (section != null) _box(t).read(section.notifier).go(inner);
+        _box(t).read(saTabProvider.notifier).go(tab);
+        await _frames(t);
+        expect(t.takeException(), isNull);
+        for (var i = 0; i < 12; i++) {
+          final lists = find.byType(Scrollable).hitTestable().evaluate().where(
+            (e) => (e.widget as Scrollable).axisDirection == AxisDirection.down && (e.widget as Scrollable).controller is! TrackingScrollController,
+          );
+          if (lists.isEmpty) break;
+          await t.dragFrom(const Offset(160, 480), const Offset(0, -300));
+          await _frames(t, 3);
+          expect(t.takeException(), isNull);
+        }
+      });
+    }
+
+    for (final (name, home) in <(String, Widget)>[
+      ('One property', const SaHostelDetailScreen(hostelId: 'h3')),
+      ('Cashfree', const SaCashfreeScreen()),
+      ('Security', const SaSecurityScreen()),
+    ]) {
+      testWidgets(name, (t) async {
+        // Tall: every part is laid out at once.
+        await _open(t, SaFake(), home: home, size: const Size(320, 6000), text: 2);
+        expect(t.takeException(), isNull);
+      });
+    }
+  });
 }

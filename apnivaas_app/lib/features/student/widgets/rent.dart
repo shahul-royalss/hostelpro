@@ -72,6 +72,7 @@ class RentCard extends StatelessWidget {
     this.payment,
     this.payerName,
     this.refunds = const [],
+    this.brief = false,
   });
 
   /// 'YYYY-MM'. Shown as a month name, never as a due date: `fee_payments` has a period and a
@@ -79,6 +80,9 @@ class RentCard extends StatelessWidget {
   /// 5th" would be putting a rule on screen that the database does not hold.
   final String periodMonth;
   final FeeLedgerRow? row;
+
+  /// Home's version: what is owed and the way to pay it. The month's figures are in Fees.
+  final bool brief;
 
   /// THE `fee_payments` ROW BEHIND THIS MONTH, when the resident's own history has it — and the
   /// only thing on this card that can produce a receipt.
@@ -214,11 +218,13 @@ class RentCard extends StatelessWidget {
               // the ledger never stated, so none is given.
               Meter(fraction: _collected(rent), tone: tone),
             ],
-            const SizedBox(height: Space.md),
-            Divider(height: Strokes.hairline, color: t.colorScheme.outlineVariant),
-            const SizedBox(height: Space.xs),
-            _Line(label: 'Rent for the month', value: rupees(rent.amountDue)),
-            _Line(label: 'Received so far', value: rupees(rent.amountPaid)),
+            if (!brief) ...[
+              const SizedBox(height: Space.md),
+              Divider(height: Strokes.hairline, color: t.colorScheme.outlineVariant),
+              const SizedBox(height: Space.xs),
+              _Line(label: 'Rent for the month', value: rupees(rent.amountDue)),
+              _Line(label: 'Received so far', value: rupees(rent.amountPaid)),
+            ],
             // BOTH NUMBERS, NEVER THEIR SUM. A partial refund is only legible with two figures
             // on screen — what is credited to the month, and what came back — and this app is
             // not allowed to add them together (see the no-arithmetic rule at the top of this
@@ -231,7 +237,7 @@ class RentCard extends StatelessWidget {
             // because there is no money to line up yet.
             for (final r in refunds.where((r) => r.isSettled))
               _Line(label: 'Refunded to you', value: rupees(r.amount)),
-            if (rent.paidOn != null)
+            if (!brief && rent.paidOn != null)
               _Line(
                 label: 'Last payment',
                 value:

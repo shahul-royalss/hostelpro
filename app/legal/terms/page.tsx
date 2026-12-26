@@ -104,7 +104,8 @@ export default function TermsOfUsePage() {
             </li>
             <li>
               Rent can be recorded at the desk or, where it is switched on, paid online through
-              Cashfree Payments. The full rent goes to the property owner.
+              Cashfree Payments. The full rent goes to the property owner. Where Cashfree cannot pay
+              the owner directly yet, {OPERATOR.legalName} receives it for the owner and sends it on.
             </li>
             <li>
               How personal data is handled is set out separately in the{" "}
@@ -316,15 +317,33 @@ export default function TermsOfUsePage() {
           </p>
           <p>
             <strong>Where the rent goes.</strong> The full rent goes to the property owner; we take
-            nothing out of it. Cashfree pays it into the owner&rsquo;s own account through its Easy
-            Split service or, where the property is run by the holder of our Cashfree account, into
-            that account. The owner can follow each payment in the app.
+            nothing out of it. Once Cashfree&rsquo;s Easy Split service is active for a property,
+            Cashfree pays the rent straight into the owner&rsquo;s own account. Until then Cashfree
+            pays it to {OPERATOR.legalName}, which receives it on the owner&rsquo;s behalf and sends
+            all of it on to the owner&rsquo;s UPI ID or bank account, normally within 2 working days
+            after Cashfree has paid it out. Where the property is run by the holder of our Cashfree
+            account, the rent stays in that account.
+          </p>
+          <p>
+            <strong>If you are a tenant.</strong> A month you paid online is paid as soon as Cashfree
+            confirms it. If the money reaches the owner late, that is for us to put right with the
+            owner. You do not pay again.
+          </p>
+          <p>
+            <strong>If you are an Owner.</strong> While online rent is on for your property and Easy
+            Split is not, you ask us to receive that rent for you. You can ask us to switch online rent
+            off at any time. Give the UPI ID your rent should go to in the app and keep it right: we
+            cannot send rent on without it, and we send it to the UPI ID you gave. The app shows each
+            payment, and each transfer with its bank reference. Confirm a transfer only once you see it
+            in your bank account, and write to us if one does not arrive.
           </p>
           <p>
             <strong>When something goes wrong.</strong> If money left your account but the month still
             shows as due, do not pay again. Open the payment in the app, which asks Cashfree what
             happened, or write to us. A payment made twice, or for a month that was already settled,
-            is returned through Cashfree to where it came from. Other refunds, deposits and disputes
+            is returned through Cashfree to where it came from. Rent that is returned is not sent on
+            to the owner; if it had been sent already, we settle that with the owner, not with the
+            tenant. Other refunds, deposits and disputes
             about rent are between the resident and the hostel. See the{" "}
             <Link href="/legal/refunds">cancellation and refund policy</Link>.
           </p>

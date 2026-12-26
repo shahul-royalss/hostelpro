@@ -12,9 +12,6 @@ import '../../shared/clay/clay.dart';
 import '../../shared/glass/glass.dart';
 import 'owner_format.dart';
 import 'owner_providers.dart';
-import 'owner_tabs.dart';
-import '../shell/join_requests.dart';
-import 'requests/staff_requests.dart';
 import '../../shared/person_avatar.dart';
 import 'staff/owner_staff_screen.dart';
 import 'widgets/owner_header.dart';
@@ -60,8 +57,6 @@ class _OwnerStudentsScreenState extends ConsumerState<OwnerStudentsScreen> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
 
-  /// The search field's focus, so the home header's search pill can land the owner in it.
-  final _searchFocus = FocusNode(debugLabel: 'Resident search');
   Timer? _debounce;
 
   /// The term actually sent to Postgres. Distinct from the field's text because each value is
@@ -74,11 +69,6 @@ class _OwnerStudentsScreenState extends ConsumerState<OwnerStudentsScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
-    // The search pill on Home may have asked before this tab existed — an IndexedStack builds a
-    // tab the first time it is shown — so the request is read once here as well as listened for.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(ownerSearchRequestProvider)) _focusSearch();
-    });
   }
 
   @override
@@ -88,15 +78,7 @@ class _OwnerStudentsScreenState extends ConsumerState<OwnerStudentsScreen> {
       ..removeListener(_onScroll)
       ..dispose();
     _search.dispose();
-    _searchFocus.dispose();
     super.dispose();
-  }
-
-  /// Puts the cursor in the search field and clears the request. A field that has not been
-  /// built yet — the roster still loading — takes the focus the moment it attaches.
-  void _focusSearch() {
-    ref.read(ownerSearchRequestProvider.notifier).consume();
-    _searchFocus.requestFocus();
   }
 
   void _onScroll() {
@@ -126,14 +108,6 @@ class _OwnerStudentsScreenState extends ConsumerState<OwnerStudentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // After the frame, not inside the notification: by then the shell has switched to this tab,
-    // and a tab that is not selected cannot take focus (IndexedStack excludes it).
-    ref.listen<bool>(ownerSearchRequestProvider, (_, asked) {
-      if (!asked) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusSearch();
-      });
-    });
     final hostelId = ref.watch(activeHostelIdProvider);
     final owned = ref.watch(myHostelsProvider);
 
@@ -183,7 +157,6 @@ class _OwnerStudentsScreenState extends ConsumerState<OwnerStudentsScreen> {
         data: (page) => _Roster(
           controller: _scroll,
           search: _search,
-          searchFocus: _searchFocus,
           onSearchChanged: _onSearchChanged,
           term: _term,
           page: page,
@@ -207,8 +180,6 @@ class _Page extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: OwnerRhythm.pagePadding,
         children: [
-          const JoinRequestsEntry(padding: EdgeInsets.only(bottom: Space.sm)),
-          const StaffRequestsEntry(padding: EdgeInsets.only(bottom: Space.sm)),
           const _StaffEntry(),
           const SizedBox(height: OwnerRhythm.sectionGap),
           child,
@@ -235,7 +206,6 @@ class _Roster extends StatelessWidget {
   const _Roster({
     required this.controller,
     required this.search,
-    required this.searchFocus,
     required this.onSearchChanged,
     required this.term,
     required this.page,
@@ -243,7 +213,6 @@ class _Roster extends StatelessWidget {
 
   final ScrollController controller;
   final TextEditingController search;
-  final FocusNode searchFocus;
   final ValueChanged<String> onSearchChanged;
   final String term;
   final PagedResult<Student> page;
@@ -258,13 +227,10 @@ class _Roster extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: OwnerRhythm.pagePadding,
       children: [
-        const JoinRequestsEntry(padding: EdgeInsets.only(bottom: Space.sm)),
-        const StaffRequestsEntry(padding: EdgeInsets.only(bottom: Space.sm)),
         const _StaffEntry(),
         const SizedBox(height: OwnerRhythm.sectionGap),
         TextField(
           controller: search,
-          focusNode: searchFocus,
           onChanged: onSearchChanged,
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(

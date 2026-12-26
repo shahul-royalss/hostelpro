@@ -193,7 +193,7 @@ final class PeopleRepository implements PeopleApi {
 
   @override
   Future<List<DemoRequestRow>> demoRequests({String? status}) async {
-    final data = await _rpc('sa_demo_requests', {'p_status': status, 'p_limit': 50});
+    final data = await _rpc('sa_demo_requests', {'p_status': status, 'p_limit': 200});
     return [for (final r in rowsOf(data)) DemoRequestRow.fromJson(r)];
   }
 

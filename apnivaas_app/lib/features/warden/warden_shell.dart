@@ -37,9 +37,6 @@ import '../../shared/motion/tab_swap.dart';
 /// The result is the contract in core/perf/tab_warmer.dart: after the shell has been up for a
 /// moment, tapping a tab never shows a skeleton.
 ///
-/// THE SELECTED TAB IS A PROVIDER, not local state, so the home screen's counts can open the
-/// list they counted. See wardenTabProvider.
-///
 /// The tab labels and their ORDER match features/shell/role_shell.dart exactly. That file is
 /// the place a reader looks to learn what a role's navigation is, and two files disagreeing
 /// about which tab is third is a bug that only shows up as a mis-routed tap.
@@ -125,13 +122,11 @@ class _WardenShellState extends ConsumerState<WardenShell> {
               )
               .value;
 
-    // Join requests waiting on this warden, on the Students tab where they are answered.
-    // Plus check-out requests (round 3), answered from the same tab.
-    final joinCount = ref.watch(pendingJoinCountProvider).value;
-    final checkouts = ref.watch(pendingCheckoutCountProvider);
-    final joins = joinCount == null && checkouts == null
-        ? null
-        : (joinCount ?? 0) + (checkouts ?? 0);
+    // The people waiting for this warden's answer, on Home where they are answered.
+    final joins = ref.watch(pendingJoinCountProvider).value ?? 0;
+    final checkouts = ref.watch(pendingCheckoutCountProvider) ?? 0;
+    final leaves = stats?.pendingLeaves ?? 0;
+    final requests = joins + checkouts + leaves;
 
     return Scaffold(
       // The bar animated its own indicator and the page it commands did not, which reads as
@@ -159,13 +154,13 @@ class _WardenShellState extends ConsumerState<WardenShell> {
         selectedIndex: index,
         onDestinationSelected: (i) => ref.read(wardenTabProvider.notifier).go(i),
         destinations: [
-          ClayNavDestination(icon: _art[0], label: 'Home'),
           ClayNavDestination(
-            icon: _art[1],
-            label: 'Students',
-            badgeCount: _shown(joins),
-            badgeLabel: _said(joins, 'requests'),
+            icon: _art[0],
+            label: 'Home',
+            badgeCount: _shown(requests),
+            badgeLabel: _said(requests, 'requests'),
           ),
+          ClayNavDestination(icon: _art[1], label: 'Residents'),
           ClayNavDestination(icon: _art[2], label: 'Rooms'),
           ClayNavDestination(
             icon: _art[3],

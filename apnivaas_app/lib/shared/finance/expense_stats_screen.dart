@@ -11,14 +11,14 @@ import 'expense_stats_view.dart';
 
 /// THE EXPENSE CHARTS, ON THEIR OWN SCREEN, FOR BOTH ROLES THAT MAY SEE THEM.
 ///
-/// The owner reaches it from More; the manager from the Expenses tab. It is the same screen for
+/// The owner and the manager both reach it from their Money tab. It is the same screen for
 /// both because it is the same question over the same figures — `expenses_select` admits the
 /// hostel's owner and its manager and nobody else — so two screens would only be two places for
 /// the same numbers to drift apart.
 ///
 /// ── WHY A SCREEN AND NOT A PANEL ON THE LIST ─────────────────────────────────────────────
 ///
-/// The manager's Expenses tab is a working ledger: a filter strip and a paginated list, opened
+/// The manager's Money tab is a working ledger: a filter strip and a paginated list, opened
 /// to find one entry or to add one. A twelve-month chart above that would push the first row
 /// below the fold on every visit, for the sake of something read once a week. The owner has no
 /// expense list at all, so a panel there would have nothing to sit on.

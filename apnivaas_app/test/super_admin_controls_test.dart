@@ -160,7 +160,10 @@ class _FakeControls implements SaHostelControls {
   }
 
   @override
-  Future<String> grantAccess(String hostelId, DateTime end) async => 'granted';
+  Future<String> grantAccess(String hostelId, DateTime end) async {
+    calls.add('grant:$hostelId:${end.toIso8601String().substring(0, 10)}');
+    return 'granted';
+  }
 
   @override
   Future<int> cancelSubscription(String hostelId, String reason) async {
@@ -372,7 +375,7 @@ void main() {
 
       // Every other control on the hostel is off too.
       expect(_button(tester, 'Change email').onPressed, isNull);
-      expect(_button(tester, 'Suspend hostel').onPressed, isNull);
+      expect(_button(tester, 'Suspend property').onPressed, isNull);
       expect(_button(tester, 'Edit name').onPressed, isNull);
 
       // And the guard holds below the buttons as well.
@@ -453,12 +456,12 @@ void main() {
         (tester) async {
       final h = await _pumpDetail(tester);
 
-      expect(find.text('Reactivate hostel'), findsNothing);
-      await tester.tap(find.text('Suspend hostel'));
+      expect(find.text('Reactivate property'), findsNothing);
+      await tester.tap(find.text('Suspend property'));
       await _frames(tester);
 
       expect(
-        find.textContaining('every write in this PG is blocked until you reactivate it'),
+        find.textContaining('Nothing can be recorded there until you reactivate it'),
         findsOneWidget,
       );
       expect(h.controls.calls, isEmpty);
@@ -476,18 +479,32 @@ void main() {
       final h = await _pumpDetail(tester, row: _row(status: HostelStatus.suspended));
       h.controls.statusResult = HostelStatus.readonly;
 
-      expect(find.text('Suspend hostel'), findsNothing);
-      await tester.tap(find.text('Reactivate hostel'));
+      expect(find.text('Suspend property'), findsNothing);
+      await tester.tap(find.text('Reactivate property'));
       await _frames(tester);
-      expect(find.textContaining('stays read-only until it is renewed'), findsOneWidget);
+      expect(find.textContaining('stays read-only until you extend it'), findsOneWidget);
       expect(h.controls.calls, isEmpty);
 
       await tester.tap(find.text('Reactivate'));
       await _frames(tester);
 
       expect(h.controls.calls, ['status:$_hostelId:active']);
-      expect(find.textContaining('stays read-only until renewed'), findsOneWidget);
+      expect(find.textContaining('stays read-only until you extend it'), findsOneWidget);
     });
+  });
+
+  testWidgets('Extend plan asks for the last day, then grants until that day', (tester) async {
+    final h = await _pumpDetail(tester);
+    await tester.tap(find.text('Extend plan'));
+    await _frames(tester);
+    final picked = tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).initialDate!;
+    await tester.tap(find.text('OK'));
+    await _frames(tester);
+    expect(h.controls.calls, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Extend plan'));
+    await _frames(tester);
+    expect(h.controls.calls, ['grant:$_hostelId:${picked.toIso8601String().substring(0, 10)}']);
+    expect(find.text('The plan runs until ${dateLabel(picked)}.'), findsOneWidget);
   });
 
   group('Cancel plan', () {
@@ -499,8 +516,8 @@ void main() {
       await tester.tap(find.text('Cancel plan'));
       await _frames(tester);
 
-      expect(find.textContaining('becomes read-only immediately'), findsOneWidget);
-      expect(find.textContaining('A renewal starts a new period'), findsOneWidget);
+      expect(find.textContaining('becomes read-only at once'), findsOneWidget);
+      expect(find.textContaining('is told, with your reason'), findsOneWidget);
 
       await tester.tap(find.text('Cancel the plan'));
       await _frames(tester);
@@ -564,7 +581,7 @@ void main() {
     testWidgets('is not offered when there is no current plan', (tester) async {
       await _pumpDetail(tester, row: _row(daysLeft: -3));
       expect(find.text('Cancel plan'), findsNothing);
-      expect(find.text('Suspend hostel'), findsOneWidget);
+      expect(find.text('Suspend property'), findsOneWidget);
     });
 
     testWidgets('a cancelled period in the history says so, with its date and reason',
@@ -585,9 +602,8 @@ void main() {
         ),
       ]);
 
-      expect(find.text('Cancelled'), findsOneWidget);
       expect(
-        find.text('On ${dateLabel(cancelledAt.toLocal())}: Owner closed the PG'),
+        find.text('Cancelled ${dateLabel(cancelledAt.toLocal())}: Owner closed the PG'),
         findsOneWidget,
       );
     });
@@ -604,19 +620,9 @@ void main() {
       );
 
       final on = dateLabel(cancelledAt.toLocal());
-      expect(
-        find.text('The plan was cancelled on $on. Staff can read but cannot record anything '
-            'until a new period is recorded.'),
-        findsOneWidget,
-        reason: 'the band at the top',
-      );
-      expect(
-        find.text('The plan was cancelled on $on, so every write is refused until a new period '
-            'is recorded.'),
-        findsOneWidget,
-        reason: 'the subscription card',
-      );
-      expect(find.textContaining('No subscription has ever been recorded'), findsNothing);
+      expect(find.textContaining('The plan was cancelled on $on.'), findsOneWidget, reason: 'the band at the top');
+      expect(find.textContaining('Cancelled $on'), findsNWidgets(2), reason: 'the plan, and its history');
+      expect(find.text('No plan was ever recorded.'), findsNothing);
       expect(find.textContaining('Marked read-only'), findsNothing);
       expect(find.textContaining('web console'), findsNothing);
     });
@@ -632,8 +638,8 @@ void main() {
         ],
       );
 
-      expect(find.text('CURRENT PERIOD'), findsNothing);
-      expect(find.textContaining('The plan was cancelled on'), findsNWidgets(2));
+      expect(find.textContaining('Plan ended'), findsNothing);
+      expect(find.textContaining('The plan was cancelled on'), findsOneWidget);
     });
 
     testWidgets('straight after a cancel, the old history does not make it "never recorded"',
@@ -651,16 +657,13 @@ void main() {
       await _frames(tester);
 
       expect(find.textContaining('Plan cancelled'), findsOneWidget);
-      expect(
-        find.text('There is no current plan, so every write is refused until one is recorded.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('No subscription has ever been recorded'), findsNothing);
+      expect(find.text('No plan'), findsOneWidget);
+      expect(find.text('No plan was ever recorded.'), findsNothing);
       expect(find.textContaining('web console'), findsNothing);
 
       historyGate.complete([_period(cancelledAt: DateTime.utc(2026, 9, 16, 6))]);
       await _frames(tester);
-      expect(find.textContaining('The plan was cancelled on'), findsNWidgets(2));
+      expect(find.textContaining('The plan was cancelled on'), findsOneWidget);
     });
 
     testWidgets('"never recorded" waits for a settled history to agree', (tester) async {
@@ -669,20 +672,13 @@ void main() {
 
       // Straight after a cancel the history is reloading, and until it lands a cancelled plan and
       // one that never existed look the same.
-      expect(
-        find.text('There is no current plan. Staff can read but cannot record anything until '
-            'one is recorded.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('There is no current plan, so every write is refused until one is recorded.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('No subscription has ever been recorded'), findsNothing);
+      expect(find.textContaining('There is no plan.'), findsOneWidget);
+      expect(find.text('No plan'), findsOneWidget);
+      expect(find.text('No plan was ever recorded.'), findsNothing);
 
       historyGate.complete(const []);
       await _frames(tester);
-      expect(find.textContaining('No subscription has ever been recorded'), findsNWidgets(2));
+      expect(find.text('No plan was ever recorded.'), findsOneWidget);
       expect(find.textContaining('web console'), findsNothing);
     });
   });
@@ -705,7 +701,7 @@ void main() {
       await tester.enterText(field, ' A ');
       await tester.tap(find.text('Save name'));
       await _frames(tester);
-      expect(find.text('A hostel name needs at least 2 characters.'), findsOneWidget);
+      expect(find.text('A property name needs at least 2 characters.'), findsOneWidget);
       expect(h.controls.calls, isEmpty);
 
       await tester.enterText(field, '  Sunrise Heights  ');
@@ -715,7 +711,7 @@ void main() {
       expect(h.controls.calls, ['rename:$_hostelId:Sunrise Heights']);
       expect(find.text('Save name'), findsNothing);
       // The page header and the hostel card both carry it now.
-      expect(find.text('Sunrise Heights'), findsNWidgets(2));
+      expect(find.text('Sunrise Heights'), findsOneWidget);
       expect(find.text('Sunrise Residency'), findsNothing);
     });
   });
@@ -795,16 +791,16 @@ void main() {
       await _frames(tester, count: 2);
 
       // A short, fast flick: the sheet is on its way out, and not yet gone, when the answer lands.
-      await tester.fling(find.text('Edit hostel name'), const Offset(0, 60), 3000);
+      await tester.fling(find.text('Edit property name'), const Offset(0, 60), 3000);
       await tester.pump(const Duration(milliseconds: 16));
-      expect(find.text('Edit hostel name'), findsOneWidget, reason: 'still leaving');
+      expect(find.text('Edit property name'), findsOneWidget, reason: 'still leaving');
 
       gate.complete();
       await _frames(tester);
 
       expect(find.byType(SaHostelDetailScreen), findsOneWidget, reason: 'the page is still open');
       expect(find.text('Renamed to Sunrise Heights.'), findsOneWidget);
-      expect(find.text('Edit hostel name'), findsNothing);
+      expect(find.text('Edit property name'), findsNothing);
     });
   });
 

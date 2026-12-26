@@ -368,7 +368,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Center(
                 child: TextButton(
                   onPressed: busy ? null : _forgotPassword,
-                  child: Text(context.tr('Forgot your password?')),
+                  child: Text(context.tr('Forgot your password?'), textAlign: TextAlign.center),
                 ),
               ),
             ],
@@ -387,7 +387,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         Center(
           child: TextButton(
             onPressed: busy ? null : () => GoRouter.of(context).go(startRoute),
-            child: Text(context.tr('New here? Create an account')),
+            child: Text(context.tr('New here? Create an account'), textAlign: TextAlign.center),
           ),
         ),
       ],

@@ -40,29 +40,42 @@ class PaymentsRepository {
   Future<List<OnlinePayment>> myPayments() => _rows('st_online_payments', OnlinePayment.fromJson);
 
   /// Asks about [month]'s rent. With [open] it also starts a payment of exactly [paise]; the server
-  /// refuses when the amount owed has changed.
-  Future<PayReply> rent(String month, {bool open = false, int? paise, String? email}) async =>
+  /// refuses when the amount owed has changed. [seen] is what Cashfree's page said, for the server's log.
+  Future<PayReply> rent(String month, {bool open = false, int? paise, String? email, String? seen}) async =>
       PayReply.fromJson(await _call('pay-checkout', {
         'purpose': 'rent',
         'action': open ? 'open' : 'status',
         'month': month,
         if (open) 'expected_paise': paise,
         'email': ?email,
+        'seen': ?seen,
       }));
 
   // ── Owner ──
 
-  /// The route the property's online rent takes, or null while it is off.
-  Future<RentRoute?> ownerRoute(String hostelId) => _run(
-    () async => RentRoute.of((await db.rpc<Map>('ow_online_status', params: {'p_hostel_id': hostelId}))['route']),
+  Future<OwnerRentSetup> ownerSetup(String hostelId) => _run(
+    () async => OwnerRentSetup.fromJson(await db.rpc<Map>('ow_online_status', params: {'p_hostel_id': hostelId})),
   );
 
   Future<List<OwnerOnlineRent>> ownerPayments(String hostelId) =>
-      _rows('ow_online_payments', OwnerOnlineRent.fromJson, {'p_hostel_id': hostelId});
+      _rows('ow_online_payments', OwnerOnlineRent.fromJson, {'p_hostel_id': hostelId, 'p_limit': 200});
+
+  /// Where the owner wants the rent sent that Apnivaas collects.
+  Future<void> saveSendTo(String hostelId, {required String upi, required String payee}) => _run(
+    () => db.rpc<dynamic>('ow_set_send_to', params: {
+      'p_hostel_id': hostelId,
+      'p_upi_id': upi.trim().toLowerCase(),
+      'p_payee_name': payee.trim(),
+    }),
+  );
+
+  Future<void> transferArrived(String payoutId) =>
+      _run(() => db.rpc<void>('ow_online_payout_received', params: {'p_payout_id': payoutId}));
 
   // ── Super Admin ──
 
   Future<PaySetup> setup() async => PaySetup.fromJson(await _call('pay-admin', {'action': 'setup'}));
+  Future<SaHome> home() => _run(() async => SaHome.fromJson(await db.rpc<Map>('sa_home')));
   Future<PayOverview> overview() => _run(() async => PayOverview.fromJson(await db.rpc<Map>('sa_online_overview')));
   Future<List<PropertyRoute>> routes() => _rows('sa_online_routes', PropertyRoute.fromJson);
   Future<List<AdminPayment>> payments(String view, {int limit = 50}) =>
@@ -72,6 +85,26 @@ class PaymentsRepository {
   Future<AdminPayment?> payment(String txnId) async =>
       (await _rows('sa_online_payments', AdminPayment.fromJson, {'p_txn_id': txnId})).firstOrNull;
 
+  Future<List<Payable>> payables() => _rows('sa_online_payables', Payable.fromJson);
+  Future<List<SentTransfer>> payouts({int limit = 50, int offset = 0}) =>
+      _rows('sa_online_payouts', SentTransfer.fromJson, {'p_limit': limit, 'p_offset': offset});
+
+  /// Writes down a bank transfer that was already made. It moves no money.
+  Future<void> recordTransfer(List<String> txnIds, {required String bankRef, required int paise, required DateTime on}) =>
+      _run(() => db.rpc<dynamic>('sa_record_online_payout', params: {
+        'p_txn_ids': txnIds,
+        'p_bank_ref': bankRef,
+        'p_amount_paise': paise,
+        'p_paid_on': on.toIso8601String().substring(0, 10),
+      }));
+
+  Future<void> undoTransfer(String payoutId) =>
+      _run(() => db.rpc<void>('sa_undo_online_payout', params: {'p_payout_id': payoutId}));
+
+  Future<void> setCollectForAll(bool on) =>
+      _run(() => db.rpc<void>('sa_set_collect_for_all', params: {'p_on': on}));
+
+  /// Null for [route]: the property follows the general setting again.
   Future<void> setRoute(String hostelId, RentRoute? route, {String? vendorId}) => _run(
     () => db.rpc<void>('sa_set_online_route', params: {
       'p_hostel_id': hostelId,
@@ -101,13 +134,19 @@ final myOnlinePaymentsProvider = FutureProvider.autoDispose<List<OnlinePayment>>
   holdForSession(ref);
   return ref.watch(paymentsRepositoryProvider).myPayments();
 });
-final ownerRentRouteProvider = FutureProvider.autoDispose
-    .family<RentRoute?, String>((ref, id) => ref.watch(paymentsRepositoryProvider).ownerRoute(id));
+final ownerRentSetupProvider = FutureProvider.autoDispose
+    .family<OwnerRentSetup, String>((ref, id) => ref.watch(paymentsRepositoryProvider).ownerSetup(id));
 final ownerOnlineRentProvider = FutureProvider.autoDispose
     .family<List<OwnerOnlineRent>, String>((ref, id) => ref.watch(paymentsRepositoryProvider).ownerPayments(id));
 
 final paySetupProvider =
     FutureProvider.autoDispose<PaySetup>((ref) => ref.watch(paymentsRepositoryProvider).setup(), retry: (_, _) => null);
+final saHomeProvider =
+    FutureProvider.autoDispose<SaHome>((ref) => ref.watch(paymentsRepositoryProvider).home());
+final payablesProvider =
+    FutureProvider.autoDispose<List<Payable>>((ref) => ref.watch(paymentsRepositoryProvider).payables());
+final payoutsProvider = FutureProvider.autoDispose
+    .family<List<SentTransfer>, int>((ref, limit) => ref.watch(paymentsRepositoryProvider).payouts(limit: limit));
 final payOverviewProvider =
     FutureProvider.autoDispose<PayOverview>((ref) => ref.watch(paymentsRepositoryProvider).overview());
 final propertyRoutesProvider =

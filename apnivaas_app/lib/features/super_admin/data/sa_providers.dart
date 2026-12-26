@@ -6,6 +6,7 @@ import '../../../core/auth/auth_controller.dart';
 import '../../../core/perf/session_keep_alive.dart';
 import '../../../data/models/models.dart';
 import '../../../data/providers.dart';
+import '../../../data/repositories/payments_repository.dart' show propertyRoutesProvider, saHomeProvider;
 import 'sa_models.dart';
 import 'sa_repository.dart';
 
@@ -34,7 +35,7 @@ final saPlatformWritesProvider = Provider<SaPlatformWrites>(
   (ref) => ref.watch(saRepositoryProvider),
 );
 
-/// The hostel screen's five controls, typed by the interface for the same reason as above.
+/// The property screen's controls, typed by the interface for the same reason as above.
 final saHostelControlsProvider = Provider<SaHostelControls>(
   (ref) => ref.watch(saRepositoryProvider),
 );
@@ -114,7 +115,13 @@ class SaHostelActionNotifier extends Notifier<SaHostelAction?> {
     ref.invalidate(saHostelListProvider);
     ref.invalidate(saHostelsProvider);
     ref.invalidate(hostelProvider(hostelId));
-    if (stats) ref.invalidate(saStatsProvider);
+    ref.invalidate(saHostelCountsProvider);
+    if (stats) {
+      ref.invalidate(saStatsProvider);
+      ref.invalidate(saHomeProvider);
+      // A suspended property leaves the list of rent routes.
+      ref.invalidate(propertyRoutesProvider);
+    }
   }
 
   Future<T> _run<T>(
@@ -125,7 +132,7 @@ class SaHostelActionNotifier extends Notifier<SaHostelAction?> {
     // Set before the first await, so a second tap in the same frame already sees it.
     if (state != null) {
       throw const ConflictFailure(
-        'Another change to this hostel is still being saved. Wait for it to finish.',
+        'Another change to this property is still being saved. Wait for it to finish.',
       );
     }
     // Held for the length of the request: the screen can be left mid-flight, and the refresh
@@ -147,114 +154,153 @@ class SaHostelActionNotifier extends Notifier<SaHostelAction?> {
 // NAVIGATION
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The four tabs, by index.
-///
-/// NAMED CONSTANTS RATHER THAN LITERALS, because three files agree about this order —
-/// features/shell/role_shell.dart (which owns the label and icon for every role's navigation),
-/// SaShell (which owns the IndexedStack), and the Overview (whose figures jump to the tab that
-/// lists them). `go(2)` in one of them and a reordered bar in another is a mis-routed tap that
-/// nothing catches.
+/// The five places in the bottom bar, by index. SaShell draws them in this order.
 abstract final class SaTabs {
-  static const overview = 0;
-  static const hostels = 1;
-  static const subscriptions = 2;
-  static const security = 3;
-  static const count = 4;
+  static const home = 0;
+  static const properties = 1;
+  static const money = 2;
+  static const requests = 3;
+  static const more = 4;
+  static const count = 5;
 }
 
-/// Which of the four tabs the console is on.
+abstract final class SaMoneyTabs {
+  static const payments = 0;
+  static const toSend = 1;
+  static const sent = 2;
+  static const plans = 3;
+}
+
+abstract final class SaRequestTabs {
+  static const signups = 0;
+  static const demos = 1;
+  static const deletions = 2;
+}
+
+/// Which place, or which tab inside a place, is open.
 ///
-/// A PROVIDER, NOT LOCAL STATE, for the same reason the warden's is: the Overview's figures are
-/// tappable. "3 expired" is a fact; "3 expired — tap to see which" is a tool, and landing on the
-/// Subscriptions tab already filtered to `expired` is what makes the number and the list agree.
+/// Providers and not local state, because a row on Home opens exactly the list it counted, and so
+/// does the link of a notification.
 class SaTab extends Notifier<int> {
   @override
   int build() {
-    // Rebuilt to Overview when the signed-in user changes. UI state is small, but "which tab
-    // was open" is still the previous admin's context and has no business greeting the next.
+    // Back to the first one when somebody else signs in.
     ref.watch(sessionProvider.select((s) => s?.userId));
     return 0;
   }
+
   void go(int index) => state = index;
 }
 
 final saTabProvider = NotifierProvider<SaTab, int>(SaTab.new);
+final saMoneyTabProvider = NotifierProvider<SaTab, int>(SaTab.new);
+final saRequestTabProvider = NotifierProvider<SaTab, int>(SaTab.new);
+
+/// Which payments the Money list shows: `all`, `attention` or `waiting`.
+class SaPaymentsView extends Notifier<String> {
+  @override
+  String build() {
+    ref.watch(sessionProvider.select((s) => s?.userId));
+    return 'all';
+  }
+
+  void set(String view) => state = view;
+}
+
+final saPaymentsViewProvider = NotifierProvider<SaPaymentsView, String>(SaPaymentsView.new);
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HOSTELS
+// PROPERTIES
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Which hostels to list. Value equality so two identical searches share one cache entry and
-/// one request — without it every keystroke that produced the same text would refetch.
+/// The states a property is listed under. [ending] and [ended] are counted by `sa_home` with the
+/// same rule, so a number on Home and the list it opens agree.
+enum SaPropertyFilter {
+  all('All'),
+  active('Active'),
+  ending('Plan ending'),
+  ended('Plan ended'),
+  readOnly('Read-only'),
+  suspended('Suspended');
+
+  const SaPropertyFilter(this.label);
+  final String label;
+
+  /// A plan "ends soon" from this many days before its last day.
+  static const soon = 14;
+
+  bool matches(HostelStatus status, int? daysLeft) {
+    final over = daysLeft == null || daysLeft < 0;
+    final suspended = status == HostelStatus.suspended;
+    return switch (this) {
+      all => true,
+      active => status == HostelStatus.active && !over,
+      ending => !suspended && !over && daysLeft <= soon,
+      ended => !suspended && over,
+      readOnly => !suspended && (over || status == HostelStatus.readonly),
+      SaPropertyFilter.suspended => suspended,
+    };
+  }
+}
+
+/// Which properties to list. Value equality, so two identical searches share one request.
 final class SaHostelQuery {
-  const SaHostelQuery({this.search, this.subState, this.hostelStatus, this.category});
+  const SaHostelQuery({this.search, this.filter = SaPropertyFilter.all, this.category});
 
-  /// Matched by Postgres against hostel name, owner name, owner email and address. Debouncing
-  /// keystrokes is the screen's job; each distinct value here is a distinct request.
+  /// Matched by Postgres against property name, owner name, owner email and address.
   final String? search;
   final String? category;
-  final SubscriptionState? subState;
-  final HostelStatus? hostelStatus;
+  final SaPropertyFilter filter;
 
-  bool get isFiltered =>
-      (search ?? '').trim().isNotEmpty || subState != null || hostelStatus != null || category != null;
-
-  SaHostelQuery copyWith({
-    String? search,
-    bool clearSearch = false,
-    SubscriptionState? subState,
-    bool clearSubState = false,
-    HostelStatus? hostelStatus,
-    bool clearHostelStatus = false,
-  }) {
-    return SaHostelQuery(
-      category: category,
-      search: clearSearch ? null : (search ?? this.search),
-      subState: clearSubState ? null : (subState ?? this.subState),
-      hostelStatus: clearHostelStatus ? null : (hostelStatus ?? this.hostelStatus),
-    );
-  }
+  bool get isFiltered => (search ?? '').trim().isNotEmpty || filter != SaPropertyFilter.all || category != null;
 
   @override
   bool operator ==(Object other) =>
-      other is SaHostelQuery &&
-      other.search == search && other.category == category &&
-      other.subState == subState &&
-      other.hostelStatus == hostelStatus;
+      other is SaHostelQuery && other.search == search && other.category == category && other.filter == filter;
 
   @override
-  int get hashCode => Object.hash(search, subState, hostelStatus, category);
+  int get hashCode => Object.hash(search, filter, category);
 }
 
-/// The Hostels tab's live query. Held apart from the list so changing a filter does not have to
-/// rebuild the list widget to be noticed.
+/// One list's live query: Properties and Money, Plans each have their own.
 class SaHostelFilter extends Notifier<SaHostelQuery> {
   @override
   SaHostelQuery build() {
-    // Reset on user change. The fetched DATA is already session-scoped (holdForSession), but a
-    // filter is UI state and used to survive sign-out — including the typed search string,
-    // which can contain an owner's name or email the previous admin was looking up. A filter
-    // outliving the person who typed it is a small leak; small leaks are still leaks.
+    // Reset when somebody else signs in: a typed search can hold an owner's name or email.
     ref.watch(sessionProvider.select((s) => s?.userId));
     return const SaHostelQuery();
   }
 
   void search(String? text) {
     final trimmed = (text ?? '').trim();
-    state = state.copyWith(search: trimmed.isEmpty ? null : trimmed, clearSearch: trimmed.isEmpty);
+    state = SaHostelQuery(search: trimmed.isEmpty ? null : trimmed, filter: state.filter, category: state.category);
   }
 
-  void subscription(SubscriptionState? value) =>
-      state = state.copyWith(subState: value, clearSubState: value == null);
+  void show(SaPropertyFilter filter) =>
+      state = SaHostelQuery(search: state.search, filter: filter, category: state.category);
 
-  void hostel(HostelStatus? value) =>
-      state = state.copyWith(hostelStatus: value, clearHostelStatus: value == null);
+  void category(String? value) =>
+      state = SaHostelQuery(search: state.search, filter: state.filter, category: value);
 
   void clear() => state = const SaHostelQuery();
 }
 
 final saHostelFilterProvider =
     NotifierProvider<SaHostelFilter, SaHostelQuery>(SaHostelFilter.new);
+final saPlanFilterProvider =
+    NotifierProvider<SaHostelFilter, SaHostelQuery>(SaHostelFilter.new);
+
+/// How many properties each filter lists.
+final saHostelCountsProvider = FutureProvider.autoDispose<Map<SaPropertyFilter, int>>((ref) {
+  holdForSession(ref);
+  return ref.watch(saRepositoryProvider).propertyCounts();
+});
+
+/// Managers and wardens who work in one property now.
+final saHostelStaffProvider =
+    FutureProvider.autoDispose.family<List<SaStaff>, String>((ref, hostelId) {
+  return ref.watch(saRepositoryProvider).staff(hostelId);
+});
 
 /// Hostels across the platform, paginated and filtered server-side. public.rpc_sa_hostels.
 ///
@@ -272,13 +318,8 @@ class SaHostelListNotifier extends PagedNotifier<SaHostelRow> {
 
   /// The lifetime policy at the top of lib/data/providers.dart, applied to this family.
   ///
-  /// The DEFAULT query backs two tabs at once (Hostels unfiltered, and Subscriptions with no
-  /// state picked narrows to the same value-equal key), and the enum-filtered variants are the
-  /// Overview's "3 expired — tap to see which" landing pages; all of those are bounded in
-  /// number and are held for the session so a revisit renders instantly. A LIVE SEARCH is not:
-  /// every distinct string is its own family member, and holding each one would pin a cache
-  /// entry per settled keystroke until sign-out. Search results therefore keep plain
-  /// autoDispose and die with their screen.
+  /// The filters are few and are held for the session, so a revisit shows at once. A live search is
+  /// not: every distinct string is its own family member, so results die with their screen.
   @override
   bool get holdWhileSignedIn => (query.search ?? '').trim().isEmpty;
 
@@ -288,8 +329,7 @@ class SaHostelListNotifier extends PagedNotifier<SaHostelRow> {
             page: page,
             search: query.search,
             category: query.category,
-            subState: query.subState,
-            hostelStatus: query.hostelStatus,
+            filter: query.filter,
           );
 }
 
@@ -298,38 +338,6 @@ final saHostelProvider =
     FutureProvider.autoDispose.family<SaHostelRow?, String>((ref, hostelId) {
   return ref.watch(saRepositoryProvider).hostel(hostelId);
 });
-
-/// Hostels onboarded per month, last twelve. public.rpc_sa_onboarding_series.
-///
-/// Backs the Overview — session-held per the lifetime policy, so a pull-to-refresh redraws the
-/// chart in place rather than blanking it, and the series is dropped the moment the admin
-/// signs out.
-final saOnboardingProvider = FutureProvider.autoDispose<List<OnboardingPoint>>((ref) {
-  holdForSession(ref);
-  return ref.watch(saRepositoryProvider).onboardingSeries();
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SUBSCRIPTIONS
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Which subscription states the Subscriptions tab is showing. Null is all of them.
-///
-/// SEPARATE FROM [saHostelFilterProvider] because the two tabs are two questions. The Hostels
-/// tab is "find me this hostel"; this one is "show me the ones about to lapse", and an admin who
-/// filtered one should not find the other silently narrowed underneath them.
-class SaSubscriptionFilter extends Notifier<SubscriptionState?> {
-  @override
-  SubscriptionState? build() {
-    // Reset on user change — same reasoning as SaHostelFilter.
-    ref.watch(sessionProvider.select((s) => s?.userId));
-    return null;
-  }
-  void set(SubscriptionState? value) => state = value;
-}
-
-final saSubscriptionFilterProvider =
-    NotifierProvider<SaSubscriptionFilter, SubscriptionState?>(SaSubscriptionFilter.new);
 
 /// Every paid period for one hostel, newest first. public.subscriptions.
 final saSubscriptionHistoryProvider =
@@ -361,7 +369,7 @@ final saOwnersProvider = FutureProvider.autoDispose<List<SaOwnerOption>>((ref) {
 
 /// Which alerts the console is showing.
 enum AlertFilter {
-  open('Unacknowledged'),
+  open('To check'),
   all('All');
 
   const AlertFilter(this.label);
@@ -432,8 +440,7 @@ class SaAlertsNotifier extends AsyncNotifier<List<SecurityAlert>> {
     // to stamp because the list is not loaded, which is a state worth saying out loud.
     if (current == null) {
       return const UnexpectedFailure(
-        'The alert list is not loaded, so nothing was acknowledged. Pull to refresh and try '
-        'again.',
+        'The alert list is not loaded, so nothing was marked. Pull to refresh and try again.',
       );
     }
     try {
@@ -442,8 +449,8 @@ class SaAlertsNotifier extends AsyncNotifier<List<SecurityAlert>> {
         for (final alert in current)
           if (alert.id == alertId && alert.isOpen) alert.acknowledgedNow(byUserId) else alert,
       ]);
-      // The Overview's badge counts open alerts and has just gone stale by one.
-      ref.invalidate(saOpenAlertCountProvider);
+      // Home counts open alerts and has just gone stale by one.
+      ref.invalidate(saHomeProvider);
       return null;
     } catch (error) {
       return AppFailure.from(error);
@@ -452,18 +459,3 @@ class SaAlertsNotifier extends AsyncNotifier<List<SecurityAlert>> {
 
   void refresh() => ref.invalidateSelf();
 }
-
-/// How many alerts are still unacknowledged — the number on the Overview.
-///
-/// Counted from the rows the console itself would show, capped the same way, so the badge and
-/// the list can never disagree. Zero is drawn as "nothing outstanding", never as an empty badge.
-///
-/// WAS A PLAIN, NEVER-DISPOSED FutureProvider, which meant the previous admin's count could
-/// survive a sign-out into the next login. Session-held instead: identical behaviour while
-/// signed in (the shell's badge watches it continuously anyway), dropped the moment the
-/// session ends.
-final saOpenAlertCountProvider = FutureProvider.autoDispose<int>((ref) async {
-  holdForSession(ref);
-  final alerts = await ref.watch(saRepositoryProvider).securityAlerts(openOnly: true);
-  return alerts.length;
-});

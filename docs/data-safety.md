@@ -78,7 +78,7 @@ what the library reports by itself is in §3.4.
 | Personal info › Political or religious beliefs | No | — | — | — | — | No such column exists |
 | Personal info › Sexual orientation | No | — | — | — | — | No such column exists |
 | **Financial info › Purchase history** | **Yes** | No | No | **Required** | App functionality, **Fraud prevention, security and compliance** | `fee_payments` (`amount_due`, `amount_paid`, `status`, `paid_on`, `mode`, `notes`), `students.monthly_fee`, and **all of `public.online_payments`** (rent and an owner’s plan: amount, method, references, status, refunds) — see §3.1. Fraud prevention is a genuine second purpose here: every payment is checked with Cashfree’s server, and one payment can be posted only once |
-| **Financial info › User payment info** | **Yes** | No | No | Optional | App functionality, **Fraud prevention, security and compliance** | The payer picks a payment app, or enters a UPI ID on Cashfree's page, which its library shows inside the app. None of it reaches Apnivaas's servers. Optional, because rent can always be paid in cash. See §3.2 |
+| **Financial info › User payment info** | **Yes** | No | No | Optional | App functionality, **Fraud prevention, security and compliance** | On Cashfree's own page, which its library shows inside the app, the payer picks a payment app or enters a UPI ID. None of it reaches Apnivaas's servers. Optional, because rent can always be paid in cash. See §3.2 |
 | Financial info › Credit score | No | — | — | — | — | No such column exists |
 | Financial info › Other financial info | No | — | — | — | — | Play defines this as salary, debts and similar. An outstanding rent balance is a transaction record and is disclosed under Purchase history |
 | **Photos and videos › Photos** | **Yes** | No | No | Optional | App functionality | `students.photo_url`, `students.id_proof_url` — in the Android app a warden adds a new resident's photo and ID proof at registration, from the camera or the photo picker (`apnivaas_app/lib/features/warden/actions/register_student_sheet.dart:116-117`, `:324-339`). `fee_payments`/`expenses` receipts. `complaints.photo_url` is not written by the Android app: the resident app has no complaint photo field (`apnivaas_app/lib/features/student/raise_complaint_sheet.dart:28-30`). Buckets `student-docs`, `complaint-photos`, `receipts` — all **private**. From 1.3.0: profile photos in the private `avatars` bucket (every role, `users.avatar_path`) and identity documents in the private `identity-documents` bucket (`user_documents`), uploaded by the person themselves — §3.7 |
@@ -104,8 +104,8 @@ what the library reports by itself is in §3.4.
 
 ## 3. Payments — the section to get exactly right
 
-Rent and plans are paid with Cashfree ([`payments.md`](./payments.md)). In the app, Cashfree's library opens the
-payment app the tenant picks, or Cashfree's own page. On the website, the browser goes to Cashfree's page and
+Rent and plans are paid with Cashfree ([`payments.md`](./payments.md)). In the app, Cashfree's library opens
+Cashfree's own page, where the tenant picks a payment app. On the website, the browser goes to Cashfree's page and
 comes back. Plans are paid on the website only.
 
 ### 3.1 What `public.online_payments` stores
@@ -338,9 +338,13 @@ its own business, so the answer stays **No**.
 
 ### 4.1 Where the rent goes
 
-A Super Admin sets one route for each property: the owner's own account, to which Cashfree Easy Split pays the full
-rent, or, for a property of the holder of the Cashfree account, that account. Without a route a property
-cannot take rent online. See [`payments.md`](./payments.md).
+From 1.12.0, until Cashfree Easy Split is active for a property, Cashfree pays its rent to ShaReshi Tech, which sends the
+full rent on to the UPI ID the owner gave. With Easy Split, Cashfree pays the owner's own account. For a property of
+the holder of the Cashfree account, the rent stays there. See [`payments.md`](./payments.md).
+
+The owner's UPI ID and the name on it (`online_send_to`), and each transfer (`online_payouts`), are kept on our server.
+So **User payment info** is also collected from owners by Apnivaas itself. The answers in the form stay the same:
+collected, not shared, optional.
 
 ## 5. Payments and the Play Payments policy
 
@@ -355,7 +359,7 @@ through Cashfree would break the Payments policy on the day it shipped.
 | Console question | Answer | Reason |
 |---|---|---|
 | **In-app purchases** | **No** | That label is about Google Play Billing products, and there are none |
-| **Financial features** | Say what the app does: residents pay rent for a real place through Cashfree. No loans, credit, banking, insurance, investments or crypto | The rent goes to the property owner's own account. Apnivaas does not hold it |
+| **Financial features** | Say what the app does: residents pay rent for a real place through Cashfree. No loans, credit, banking, insurance, investments or crypto | The rent goes to the property owner. Until Easy Split is active for a property, ShaReshi Tech receives it and sends all of it on. Say so if the form asks whether the app moves money for others |
 | **Content rating › "Can users purchase digital goods?"** | **No** | Rent is a real-world service. If the questionnaire asks about real-world purchases separately, answer that one Yes |
 ## 6. Government ID — no box exists, declare it anyway
 
@@ -394,7 +398,7 @@ The rent book keeps the month as it was paid. Cashfree and the banks keep record
 cannot delete, and the deletion page says so.
 ## 8. Checks before you submit
 
-1. `https://apnivaas.vercel.app/legal/privacy` opens signed out, is dated 25 December 2026, names Cashfree and
+1. `https://apnivaas.vercel.app/legal/privacy` opens signed out, is dated 27 December 2026, names Cashfree and
    lists twelve permissions.
 2. `test/legal_consent_test.dart` passes: the copy in the app has the same version and permissions.
 3. `https://apnivaas.vercel.app/legal/account-deletion` opens signed out.

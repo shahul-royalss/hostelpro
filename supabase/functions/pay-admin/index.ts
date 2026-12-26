@@ -9,7 +9,7 @@
  * Routes and lists are database functions (sa_*online_*), which check the same things.
  */
 import { accountDigest, accountWorks, askRefund, cashfreeAccount, splitNow } from "../_shared/cashfree.ts";
-import { type Payment, refresh, rpc } from "../_shared/payments.ts";
+import { checkSettlement, type Payment, refresh, rpc } from "../_shared/payments.ts";
 import { requireCaller } from "../_shared/caller.ts";
 import { HttpError, ok, preflight, readJsonBody, toResponse } from "../_shared/http.ts";
 import { consumeRateLimit, throttled } from "../_shared/ratelimit.ts";
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
 
     if (body.action === "check") {
       await refresh(db, account, p);
+      if (p.state === "captured" && p.route !== "owner" && !p.settled_on) await checkSettlement(db, account, p);
     } else if (body.action === "refund") {
       let started: Payment;
       try {

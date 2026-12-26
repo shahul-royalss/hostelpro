@@ -40,7 +40,6 @@ import 'package:mobile/data/models/models.dart';
 import 'package:mobile/data/providers.dart';
 import 'package:mobile/features/auth/login_screen.dart';
 import 'package:mobile/features/onboarding/onboarding_screen.dart';
-import 'package:mobile/features/owner/owner_insights.dart';
 import 'package:mobile/features/owner/owner_providers.dart';
 import 'package:mobile/features/shell/role_shell.dart';
 import 'package:mobile/shared/clay/nav_bar.dart';
@@ -97,8 +96,6 @@ Widget _wrap(Widget home, ThemeData theme, double scale, UserRole role) => Provi
         // Left pending on purpose: the skeleton state is the widest the layout ever gets,
         // because a skeleton bar has no text to shrink.
         hostelStatsProvider.overrideWith((ref, q) => Completer<HostelStats?>().future),
-        ownerActivityProvider
-            .overrideWith((ref, h) => const AsyncValue<List<ActivityItem>>.data([])),
       ],
       child: MaterialApp(
         theme: theme,

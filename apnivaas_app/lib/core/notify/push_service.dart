@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../data/providers.dart';
+import 'opened_link.dart';
 
 /// THE ANDROID CHANNEL EVERY APNIVAAS NOTIFICATION IS POSTED TO.
 ///
@@ -71,6 +72,7 @@ class PushService {
   String? _token;
   StreamSubscription<String>? _tokenRefresh;
   StreamSubscription<RemoteMessage>? _foreground;
+  StreamSubscription<RemoteMessage>? _opened;
 
   /// Whether the build has a Firebase project behind it. False on every checkout without
   /// android/app/google-services.json, which includes CI and anybody who cloned this repo.
@@ -131,6 +133,11 @@ class PushService {
       _foreground = FirebaseMessaging.onMessage.listen(_showForeground);
 
       FirebaseMessaging.onBackgroundMessage(apnivaasBackgroundMessage);
+
+      // A tap on a banner Android drew: while the app was in the background, or closed.
+      _opened = FirebaseMessaging.onMessageOpenedApp.listen(_openLink);
+      final first = await FirebaseMessaging.instance.getInitialMessage();
+      if (first != null) _openLink(first);
     } catch (e) {
       debugPrint('[apnivaas] push setup failed: $e');
     }
@@ -140,8 +147,10 @@ class PushService {
   Future<void> stop() async {
     await _tokenRefresh?.cancel();
     await _foreground?.cancel();
+    await _opened?.cancel();
     _tokenRefresh = null;
     _foreground = null;
+    _opened = null;
 
     final token = _token;
     _token = null;
@@ -243,9 +252,12 @@ class PushService {
     }
   }
 
-  /// Tapping one of OUR foreground banners. See the class note: it deliberately does not
-  /// navigate, because the paths these carry belong to the web app's URL space.
-  void _onTapped(NotificationResponse response) {}
+  /// The links belong to the web app's URL space. Only the Super Admin's have a place in this app;
+  /// see [OpenedLink], which drops the others.
+  void _onTapped(NotificationResponse response) => _ref.read(openedLinkProvider.notifier).open(response.payload);
+
+  void _openLink(RemoteMessage message) =>
+      _ref.read(openedLinkProvider.notifier).open(message.data['link'] as String?);
 }
 
 /// One per app, created lazily the first time the consent gate lets somebody through.

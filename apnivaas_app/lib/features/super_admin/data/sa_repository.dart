@@ -8,6 +8,7 @@ import '../../../data/models/models.dart';
 import '../../../data/models/parse.dart';
 import '../../../data/repositories/repository.dart';
 import 'sa_models.dart';
+import 'sa_providers.dart' show SaPropertyFilter;
 
 /// The two calls that CHANGE something on the platform, behind an interface.
 ///
@@ -63,7 +64,7 @@ abstract interface class SaHostelControls {
 /// Everything the platform console reads and writes.
 ///
 /// TABLES: public.users, public.hostels, public.subscriptions, public.security_alerts.
-/// RPCs:   public.rpc_sa_hostels(), public.rpc_sa_onboarding_series(),
+/// RPCs:   public.rpc_sa_hostels(),
 ///         public.ack_security_alert(bigint).
 /// EDGE:   sa-create-owner.
 ///
@@ -118,8 +119,7 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
     int page = 0,
     int pageSize = PagedResult.defaultPageSize,
     String? search,
-    SubscriptionState? subState,
-    HostelStatus? hostelStatus,
+    SaPropertyFilter filter = SaPropertyFilter.all,
     String? category,
   }) =>
       guard(() async {
@@ -136,8 +136,19 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
           );
         }
         if (category != null) query = query.eq('workspace_category', category);
-        if (subState != null) query = query.eq('sub_state', subState.wire);
-        if (hostelStatus != null) query = query.eq('hostel_status', hostelStatus.wire);
+        // The same rules as SaPropertyFilter.matches, run by Postgres.
+        query = switch (filter) {
+          SaPropertyFilter.all => query,
+          SaPropertyFilter.active => query.eq('hostel_status', 'active').gte('days_left', 0),
+          SaPropertyFilter.ending =>
+            query.neq('hostel_status', 'suspended').gte('days_left', 0).lte('days_left', SaPropertyFilter.soon),
+          SaPropertyFilter.ended =>
+            query.neq('hostel_status', 'suspended').or('days_left.is.null,days_left.lt.0'),
+          SaPropertyFilter.readOnly => query
+              .neq('hostel_status', 'suspended')
+              .or('hostel_status.eq.readonly,days_left.is.null,days_left.lt.0'),
+          SaPropertyFilter.suspended => query.eq('hostel_status', 'suspended'),
+        };
 
         final data = await query.order('created_at', ascending: false).order('hostel_id', ascending: false).range(bounds.from, bounds.to);
         return PagedResult.fromOverfetch(
@@ -147,6 +158,46 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
           page: page,
           pageSize: pageSize,
         );
+      });
+
+  /// How many properties each filter lists, from the same view. PostgREST sends at most 1,000 rows,
+  /// so on a larger platform there are no counts rather than wrong ones.
+  Future<Map<SaPropertyFilter, int>> propertyCounts() => guard(() async {
+        final rows = rpcRows(
+          await db.from('sa_workspace_subscriptions').select('hostel_status, days_left'),
+          'rpc_sa_hostels',
+        );
+        if (rows.length >= 1000) return const {};
+        return {
+          for (final f in SaPropertyFilter.values)
+            f: rows
+                .where((r) => f.matches(
+                      wireOrThrow(HostelStatus.values, r['hostel_status'], 'rpc_sa_hostels', 'hostel_status'),
+                      (r['days_left'] as num?)?.toInt(),
+                    ))
+                .length,
+        };
+      });
+
+  /// Managers and wardens whose current property this is.
+  Future<List<SaStaff>> staff(String hostelId) => guard(() async {
+        final rows = await db
+            .from('users')
+            .select('full_name, role, phone')
+            .eq('hostel_id', hostelId)
+            .inFilter('role', ['manager', 'warden'])
+            .eq('status', 'active')
+            .isFilter('deleted_at', null)
+            .order('role')
+            .order('full_name');
+        return [
+          for (final r in rows)
+            (
+              name: '${r['full_name']}',
+              role: r['role'] == 'manager' ? 'Manager' : 'Warden',
+              phone: (r['phone'] as String?)?.trim(),
+            ),
+        ];
       });
 
   /// The single row for one hostel, from the same function the list is built on.
@@ -174,17 +225,6 @@ final class SaRepository extends Repository implements SaPlatformWrites, SaHoste
             await db.rpc('rpc_sa_hostels', params: {'p_hostel_id': hostelId}).limit(1);
         final row = rpcRow(data, 'rpc_sa_hostels');
         return row == null ? null : SaHostelRow.fromJson(row);
-      });
-
-  /// Hostels onboarded per month for the last twelve. public.rpc_sa_onboarding_series().
-  ///
-  /// Always twelve rows — the function generates the months and counts into them, so a quiet
-  /// month is a zero rather than a gap the chart would have to invent.
-  Future<List<OnboardingPoint>> onboardingSeries() => guard(() async {
-        final data = await db.rpc('rpc_sa_onboarding_series');
-        return rpcRows(data, 'rpc_sa_onboarding_series')
-            .map(OnboardingPoint.fromJson)
-            .toList(growable: false);
       });
 
   // ───────────────────────────────────────────────────────────────────────────

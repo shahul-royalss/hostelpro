@@ -92,7 +92,7 @@ void main() {
       ];
 
   Future<void> pumpShell(WidgetTester tester) async {
-    // Tall, so every home section (including "Today's tasks", which shares the Tasks tab's query)
+    // Tall, so every home section 
     // is genuinely mounted in the first frame, the way it is on a phone that scrolls.
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1;
@@ -125,15 +125,14 @@ void main() {
     await pumpShell(tester);
 
     // FRAME ONE. Home and the shell's own chrome dispatch, and nothing else: the badge's
-    // count, the hostel status row, the finance window, and "Today's tasks" (the same
-    // TaskQuery the Tasks tab will watch). The skeletons here are the one legitimate loading
+    // count, the jobs and the hostel status row. The skeletons here are the one legitimate loading
     // face of the whole session: the genuinely cold first paint of home.
-    expect(log, ['taskLoad', 'hostel', 'finance', 'tasks(open) p0']);
+    expect(log, ['taskLoad', 'tasks(open) p0', 'hostel']);
     expect(find.byType(SkeletonPulse), findsWidgets);
 
     // Inside the head start (the first warmer fires at +150ms): still only home's requests.
     await tester.pump(const Duration(milliseconds: 100));
-    expect(log, ['taskLoad', 'hostel', 'finance', 'tasks(open) p0'],
+    expect(log, ['taskLoad', 'tasks(open) p0', 'hostel'],
         reason: 'warm-up must not contend with the first paint');
 
     // Let the stagger play out and every fake fetch land.
@@ -141,25 +140,23 @@ void main() {
     expect(
       log,
       [
-        'taskLoad', 'hostel', 'finance', 'tasks(open) p0',
-        // +150ms warms the Tasks tab's page — same family instance home already started, so
-        // no new dispatch appears for it. The next three are the reads nothing on home makes:
-        'expenses(all) p0', // +300ms — the Expenses tab's default list
+        'taskLoad', 'tasks(open) p0', 'hostel',
+        'expenses(all) p0', // +150ms — the Money tab's default list
+        'finance', // +300ms — the month's total above it
         'menu', // +450ms — the Menu tab's whole week
         'revenues p0', // +600ms — the "Money in" segment nothing builds until it is tapped
-        // +750ms and +900ms warm taskLoad and finance — both already live (the badge and home
-        // hold them), so the reads join the cache and dispatch nothing. Belt and braces.
       ],
       reason: 'one warmer per interval, in tap-likelihood order, home never re-fetched',
     );
 
     // Home is now fully drawn — and from here on, NOTHING may show a spinner.
-    expect(find.text('4'), findsWidgets, reason: 'the jobs-open figure');
+    expect(find.text('Buy vegetables for the week'), findsOneWidget);
+    expect(find.textContaining('jobs open'), findsOneWidget);
     expectNoSpinner();
 
-    // ── EXPENSES, one frame after the tap. The fetch takes 300ms, so this ledger row can
+    // ── MONEY, one frame after the tap. The fetch takes 300ms, so this ledger row can
     // only be here if the tap rendered from the warmed, session-held page.
-    await tester.tap(destination('Expenses'));
+    await tester.tap(destination('Money'));
     await tester.pump();
     expect(find.text('-₹2,450.50'), findsOneWidget,
         reason: 'arrival must render the data, not earn it');
@@ -172,22 +169,15 @@ void main() {
     expect(find.text('+₹6,000'), findsOneWidget);
     expectNoSpinner();
 
-    // ── TASKS, one frame after the tap: the page home started, the counts the badge holds.
-    await tester.tap(destination('Tasks'));
-    await tester.pump();
-    expect(find.text('Buy vegetables for the week'), findsWidgets);
-    expect(find.textContaining('jobs open'), findsOneWidget);
-    expectNoSpinner();
-
     // ── MENU, one frame after the tap.
     await tester.tap(destination('Menu'));
     await tester.pump();
     expect(find.text('Idli, sambar, coconut chutney'), findsOneWidget);
     expectNoSpinner();
 
-    // ── REVISIT. Back to Expenses: instant, from the kept widget and the held pages. The
+    // ── REVISIT. Back to Money: instant, from the kept widget and the held pages. The
     // segmented control still says Money in — the tab kept its state too.
-    await tester.tap(destination('Expenses'));
+    await tester.tap(destination('Money'));
     await tester.pump();
     expect(find.text('+₹6,000'), findsOneWidget);
     expectNoSpinner();
@@ -205,7 +195,7 @@ void main() {
     await pumpShell(tester);
     await tester.pump(const Duration(milliseconds: 1500)); // warm everything
 
-    await tester.tap(destination('Expenses'));
+    await tester.tap(destination('Money'));
     await tester.pump();
     expect(find.text('-₹2,450.50'), findsOneWidget);
 

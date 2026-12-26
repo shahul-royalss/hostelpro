@@ -41,12 +41,12 @@ final RegExp _emailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 String? validateHostelName(String raw, {String? current}) {
   final value = raw.trim();
   if (value.length < hostelNameMin) {
-    return 'A hostel name needs at least $hostelNameMin characters.';
+    return 'A property name needs at least $hostelNameMin characters.';
   }
   if (value.length > hostelNameMax) {
     return 'Keep the name to $hostelNameMax characters or fewer.';
   }
-  if (current != null && value == current.trim()) return 'That is already the hostel\'s name.';
+  if (current != null && value == current.trim()) return 'That is already the property\'s name.';
   return null;
 }
 
@@ -129,23 +129,37 @@ class SaOwnerControls extends ConsumerWidget {
   }
 }
 
-/// "Suspend hostel" or "Reactivate hostel", and "Cancel plan", for the Subscription card.
-class SaSubscriptionControls extends ConsumerWidget {
-  const SaSubscriptionControls({super.key, required this.hostel});
+/// "Extend plan", for the Plan section.
+class SaPlanControls extends ConsumerWidget {
+  const SaPlanControls({super.key, required this.hostel});
+  final SaHostelRow hostel;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _ControlButton(
+    label: 'Extend plan',
+    icon: Icons.event_available_rounded,
+    action: SaHostelAction.grantAccess,
+    inFlight: ref.watch(saHostelActionProvider(hostel.hostelId)),
+    onPressed: () => _grantAccess(context, hostel),
+  );
+}
+
+/// "Suspend property" or "Reactivate property", and "Cancel plan": what stops a property.
+class SaDangerControls extends ConsumerWidget {
+  const SaDangerControls({super.key, required this.hostel});
   final SaHostelRow hostel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inFlight = ref.watch(saHostelActionProvider(hostel.hostelId));
-    final suspended = hostel.hostelStatus == HostelStatus.suspended;
     // rpc_sa_hostels already ignores cancelled periods, so a plan with days left is a plan
     // sa_cancel_subscription would find. An expired one it would refuse, so it is not offered.
     final hasCurrentPlan = hostel.subEnd != null && (hostel.daysLeft ?? -1) >= 0;
 
     return _ControlWrap(children: [
-      if (suspended)
+      if (hostel.suspended)
         _ControlButton(
-          label: 'Reactivate hostel',
+          label: 'Reactivate property',
           icon: Icons.play_circle_outline_rounded,
           action: SaHostelAction.reactivate,
           inFlight: inFlight,
@@ -153,16 +167,13 @@ class SaSubscriptionControls extends ConsumerWidget {
         )
       else
         _ControlButton(
-          label: 'Suspend hostel',
+          label: 'Suspend property',
           icon: Icons.pause_circle_outline_rounded,
           action: SaHostelAction.suspend,
           inFlight: inFlight,
           destructive: true,
           onPressed: () => _setStatus(context, hostel, HostelStatus.suspended),
         ),
-      _ControlButton(label: 'Grant subscription access', icon: Icons.event_available_rounded,
-        action: SaHostelAction.grantAccess, inFlight: inFlight,
-        onPressed: () => _grantAccess(context, hostel)),
       if (hasCurrentPlan)
         _ControlButton(
           label: 'Cancel plan',
@@ -207,7 +218,7 @@ class _ControlButton extends StatelessWidget {
     return OutlinedButton.icon(
       // Off while ANY change to this hostel is on the wire, not only this one.
       onPressed: inFlight == null ? onPressed : null,
-      style: destructive ? OutlinedButton.styleFrom(foregroundColor: context.tones.error) : null,
+      style: saSmallButton(context, ink: destructive && inFlight == null ? context.tones.error : null),
       icon: inFlight == action ? const _Working() : Icon(icon, size: IconSize.sm),
       label: Text(label),
     );
@@ -251,7 +262,7 @@ Future<void> _resetPassword(BuildContext context, SaHostelRow hostel) async {
         'Apnivaas issues a new temporary password for $login. It is shown to you once and stored '
             'nowhere, so be ready to pass it on.',
         '${hostel.ownerName} must choose their own password when they sign in with it, and is '
-            'signed out on every device now. It is their login for every hostel they own.',
+            'signed out on every device now. It is their login for every property they own.',
       ],
       confirmLabel: 'Reset and show password',
       run: (actions) => actions.resetOwnerPassword(),
@@ -305,14 +316,14 @@ Future<void> _setStatus(BuildContext context, SaHostelRow hostel, HostelStatus t
       title: suspending ? 'Suspend ${hostel.hostelName}?' : 'Reactivate ${hostel.hostelName}?',
       body: suspending
           ? [
-              'Suspended means every write in this PG is blocked until you reactivate it. No '
-                  'resident can be registered, no payment recorded and no complaint resolved.',
-              'Staff and residents can still sign in and read. ${hostel.ownerName} is notified.',
+              'Nothing can be recorded there until you reactivate it: no tenant, no payment, no '
+                  'complaint. Online rent stops too.',
+              'Staff and tenants can still sign in and read. ${hostel.ownerName} is told.',
             ]
           : [
-              'Writes are allowed again as soon as this is saved.',
-              'If the plan has expired or was cancelled, the hostel stays read-only until it is '
-                  'renewed. ${hostel.ownerName} is notified.',
+              'Staff can record things again at once.',
+              'If the plan has ended, the property stays read-only until you extend it. '
+                  '${hostel.ownerName} is told.',
             ],
       confirmLabel: suspending ? 'Suspend' : 'Reactivate',
       destructive: suspending,
@@ -322,10 +333,10 @@ Future<void> _setStatus(BuildContext context, SaHostelRow hostel, HostelStatus t
   if (result == null) return;
   _announce(messenger, switch (result) {
     HostelStatus.suspended =>
-      '${hostel.hostelName} is suspended. Every write is blocked until you reactivate it.',
+      '${hostel.hostelName} is suspended. Nothing can be recorded until you reactivate it.',
     HostelStatus.active => '${hostel.hostelName} is active again.',
-    HostelStatus.readonly => '${hostel.hostelName} is reactivated, but its plan has lapsed, so it '
-        'stays read-only until renewed.',
+    HostelStatus.readonly => '${hostel.hostelName} is reactivated, but its plan has ended, so it '
+        'stays read-only until you extend it.',
   });
 }
 
@@ -334,17 +345,17 @@ Future<void> _grantAccess(BuildContext context, SaHostelRow hostel) async {
   final previous = hostel.subEnd;
   final start = previous != null && previous.isAfter(today) ? previous : today;
   final first = DateTime(start.year, start.month, start.day + 1);
-  final end = await showDatePicker(context: context, helpText: 'Grant access through',
+  final end = await showDatePicker(context: context, helpText: 'Extend the plan until',
     firstDate: first, initialDate: DateTime(start.year, start.month + 1, start.day),
     lastDate: DateTime(first.year + 10, 12, 31));
   if (end == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final granted = await showDialog<String>(context: context, builder: (_) => _WorkingDialog<String>(
-    hostelId: hostel.hostelId, title: 'Grant subscription access?',
-    body: ['${hostel.hostelName} will have a subscription through ${dateLabel(end)} at no charge.',
-      if (hostel.hostelStatus == HostelStatus.suspended) 'Reactivate this workspace separately to allow changes.'],
-    confirmLabel: 'Grant access', run: (actions) => actions.grantAccess(end)));
-  if (granted != null) messenger?.showSnackBar(SnackBar(content: Text('Subscription granted through ${dateLabel(end)}.')));
+    hostelId: hostel.hostelId, title: 'Extend the plan?',
+    body: ['${hostel.hostelName} gets a plan until ${dateLabel(end)}, free of charge.',
+      if (hostel.hostelStatus == HostelStatus.suspended) 'The property is suspended. Reactivate it as well, so that staff can work.'],
+    confirmLabel: 'Extend plan', run: (actions) => actions.grantAccess(end)));
+  if (granted != null) messenger?.showSnackBar(SnackBar(content: Text('The plan runs until ${dateLabel(end)}.')));
 }
 
 Future<void> _cancelPlan(BuildContext context, SaHostelRow hostel) {
@@ -358,10 +369,9 @@ Future<void> _cancelPlan(BuildContext context, SaHostelRow hostel) {
       actionLabel: 'Cancel plan',
       title: 'Cancel the current plan',
       body: [
-        'The plan ends now$ends. ${hostel.hostelName} becomes read-only immediately: nothing '
-            'can be recorded there until a plan is renewed.',
-        'A renewal starts a new period from the day it is recorded, rather than resuming this '
-            'one. ${hostel.ownerName} is notified with your reason.',
+        'The plan ends now$ends. ${hostel.hostelName} becomes read-only at once: nothing can be '
+            'recorded there until there is a new plan.',
+        '${hostel.ownerName} is told, with your reason.',
       ],
       fieldLabel: 'Reason',
       helper: 'The owner is shown this. $cancelReasonMin to $cancelReasonMax characters.',
@@ -374,7 +384,7 @@ Future<void> _cancelPlan(BuildContext context, SaHostelRow hostel) {
       submit: (actions, value) async =>
           (result: await actions.cancelPlan(value), fieldError: null),
       announce: (_) =>
-          'Plan cancelled. ${hostel.hostelName} is read-only until a new period is recorded.',
+          'Plan cancelled. ${hostel.hostelName} is read-only until there is a new plan.',
     ),
   );
 }
@@ -387,12 +397,12 @@ Future<void> _rename(BuildContext context, SaHostelRow hostel) {
       hostelId: hostel.hostelId,
       messenger: messenger,
       actionLabel: 'Edit name',
-      title: 'Edit hostel name',
+      title: 'Edit property name',
       body: [
-        'The new name shows everywhere this PG appears, to its owner, staff and residents. '
-            '${hostel.ownerName} is notified.',
+        'The new name shows everywhere, to the owner, staff and tenants. '
+            '${hostel.ownerName} is told.',
       ],
-      fieldLabel: 'Hostel name',
+      fieldLabel: 'Property name',
       initialValue: hostel.hostelName,
       maxLength: hostelNameMax,
       capitalization: TextCapitalization.words,

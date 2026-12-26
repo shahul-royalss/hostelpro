@@ -11,10 +11,10 @@ import 'data/manager_providers.dart';
 import 'expenses/manager_expenses_screen.dart';
 import 'home/manager_home_screen.dart';
 import 'menu/manager_menu_screen.dart';
-import 'tasks/manager_tasks_screen.dart';
 import '../../shared/motion/tab_swap.dart';
 
-/// The manager's four tabs — three where nobody is cooked for: the Menu belongs to a PG.
+/// The manager's three tabs — two where nobody is cooked for: the Menu belongs to a PG. The jobs
+/// are Home itself.
 ///
 /// AN IndexedStack, NOT A PageView OR A REBUILD PER TAB. Each screen keeps its scroll position,
 /// its filter chips and its loaded pages while the manager is on another one. Coming back from
@@ -22,8 +22,8 @@ import '../../shared/motion/tab_swap.dart';
 /// the kind of small betrayal that makes people stop using a tool — and re-fetching three pages
 /// of expenses to undo it costs the hostel's data allowance as well as the manager's patience.
 ///
-/// A TAB IS BUILT ON FIRST VISIT, BUT ITS DATA IS ALREADY THERE. The old shell built all four
-/// screens in the mount frame, which put six requests on the wire at once — the home screen's
+/// A TAB IS BUILT ON FIRST VISIT, BUT ITS DATA IS ALREADY THERE. The old shell built every
+/// screen in the mount frame, which put six requests on the wire at once — the home screen's
 /// own reads queueing behind the menu's on a phone radio. Now the mount frame builds home
 /// alone (plus the badge's count), and a [TabWarmer] starts every other tab's first-page read
 /// in the background, staggered, once home has had its head start. The warmed providers call
@@ -31,9 +31,6 @@ import '../../shared/motion/tab_swap.dart';
 /// sitting in the cache and the first build renders it synchronously — no skeleton, no
 /// spinner. A skeleton on a tab tap after the shell has been up for a moment is a bug, and
 /// test/manager_warmup_test.dart pins exactly that.
-///
-/// THE SELECTED TAB IS A PROVIDER, not local state, so the home screen's counts can open the
-/// list they counted. See managerTabProvider.
 ///
 /// The labels and their ORDER match features/shell/role_shell.dart exactly. That file is where
 /// a reader goes to learn what a role's navigation is, and two files disagreeing about which
@@ -50,7 +47,6 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
   static const _screens = <Widget>[
     ManagerHomeScreen(),
     ManagerExpensesScreen(),
-    ManagerTasksScreen(),
     ManagerMenuScreen(),
   ];
 
@@ -62,12 +58,8 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
   static const _art = [
     ClayIcons.navHome,
     ClayIcons.navMoney,
-    _tasksArt,
     ClayIcons.food,
   ];
-
-  /// Named on its own because the Tasks destination is built in [_tasksTab], with its badge.
-  static const _tasksArt = ClayIcons.tasks;
 
   /// Tabs that have been shown at least once, and are kept built (state, scroll, filters)
   /// from then on. Home is born visited.
@@ -80,23 +72,16 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
     super.initState();
     // Order = tap likelihood. HOME IS NOT IN THE LIST: its screen is built in this same
     // frame and its watches dispatch before the first warmer fires (TabWarmer gives it a
-    // full interval's head start). The last two are belt and braces — the badge below and
-    // the home screen already hold those exact family instances live, so warming them is a
-    // join on the in-flight fetch, never a second request.
+    // full interval's head start).
     _warmer = TabWarmer([
-      // Tasks tab: the badge sends people here. Same TaskQuery the home screen's "Today's tasks"
-      // uses, but on a short viewport that section can sit below the fold and never mount,
-      // so the tab cannot lean on it having fetched.
-      _warm((id) => ref.read(tasksProvider(TaskQuery(hostelId: id, openOnly: true)).future)),
-      // Expenses tab, default view: money out, all categories.
+      // Money tab, default view: money out, all categories, and the month's total above it.
       _warm((id) => ref.read(managerExpensesProvider(ExpenseQuery(hostelId: id)).future)),
+      _warm((id) => ref.read(managerFinanceProvider(id).future)),
       // Menu tab: the whole week in one request.
       if (ref.read(workspaceProvider).isPg) _warm((id) => ref.read(weeklyMenuProvider(id).future)),
-      // The "Money in" segment of the Expenses tab — not built until the segment is tapped,
+      // The "Money in" segment of the Money tab — not built until the segment is tapped,
       // so nothing else ever fetches it.
       _warm((id) => ref.read(managerRevenuesProvider(id).future)),
-      _warm((id) => ref.read(taskLoadProvider(id).future)),
-      _warm((id) => ref.read(managerFinanceProvider(id).future)),
     ])..start();
   }
 
@@ -156,10 +141,9 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
         selectedIndex: index,
         onDestinationSelected: (i) => ref.read(managerTabProvider.notifier).go(i),
         destinations: [
-          ClayNavDestination(icon: _art[0], label: 'Home'),
-          ClayNavDestination(icon: _art[1], label: 'Expenses'),
-          _tasksTab(load),
-          if (tabs == _screens.length) ClayNavDestination(icon: _art[3], label: 'Menu'),
+          _homeTab(load),
+          ClayNavDestination(icon: _art[1], label: 'Money'),
+          if (tabs == _screens.length) ClayNavDestination(icon: _art[2], label: 'Menu'),
         ],
       ),
     );
@@ -177,19 +161,19 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
 /// those two are safe to share, because a badge that appears a moment late costs nothing and
 /// "0" is noise. A count that FAILED draws the bar's plain red dot instead: not a number, so it
 /// cannot be read as one, and a screen reader hears "overdue count unavailable" after the tab's
-/// name. Tapping through lands on a Tasks header that names the failure too.
+/// name. Home itself names the failure too.
 ///
 /// [load] is null when there is no hostel on the account, so there is nothing to count in the
 /// first place — distinct from a count that failed.
-ClayNavDestination _tasksTab(AsyncValue<TaskLoad>? load) {
-  const art = _ManagerShellState._tasksArt;
+ClayNavDestination _homeTab(AsyncValue<TaskLoad>? load) {
+  const art = ClayIcons.navHome;
   // hasValue first, so a failed refresh does not replace a count that is already correct.
   if (load != null && load.hasValue) {
     final overdue = load.requireValue.overdue;
     if (overdue > 0) {
       return ClayNavDestination(
         icon: art,
-        label: 'Tasks',
+        label: 'Home',
         badgeCount: overdue,
         badgeLabel: '$overdue overdue',
       );
@@ -197,10 +181,10 @@ ClayNavDestination _tasksTab(AsyncValue<TaskLoad>? load) {
   } else if (load != null && load.hasError) {
     return const ClayNavDestination(
       icon: art,
-      label: 'Tasks',
+      label: 'Home',
       hasBadge: true,
       badgeLabel: 'overdue count unavailable',
     );
   }
-  return const ClayNavDestination(icon: art, label: 'Tasks'); // clear, still counting, or no PG
+  return const ClayNavDestination(icon: art, label: 'Home'); // clear, still counting, or no PG
 }

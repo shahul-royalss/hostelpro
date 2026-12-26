@@ -153,23 +153,22 @@ Future<void> _pump(
 
 void main() {
   group('the PG list', () {
-    testWidgets('each PG carries its own occupancy and collections', (tester) async {
+    testWidgets('each PG carries its own occupancy, and its rooms, page and plan', (tester) async {
       await _pump(tester, const Scaffold(body: OwnerPgListScreen()));
 
       expect(find.text('Sunrise Residency'), findsOneWidget);
       expect(find.text('12 MG Road, Pune'), findsOneWidget);
-      // Figma 4:536's card puts each figure on a labelled row with the value hard right,
-      // rather than in a paragraph of sentences. Same two rpc_hostel_stats fields.
       expect(find.text('Beds occupied'), findsOneWidget);
       expect(find.text('4/8'), findsOneWidget);
-      expect(find.text('Collected in August'), findsOneWidget);
-      expect(find.text('₹21,000'), findsOneWidget);
-      expect(find.text('2 complaints still open.'), findsOneWidget);
+      // The money and the complaints have places of their own.
+      expect(find.textContaining('₹'), findsNothing);
+      for (final row in ['Rooms & beds', 'Profile & photos', 'Plan & billing']) {
+        expect(find.text(row), findsOneWidget);
+      }
       // Every card is badged with its status, not only the ones in trouble.
       expect(find.text('Active'), findsOneWidget);
-      // The PG the dashboard is currently showing is marked, so the switcher and this list
-      // never disagree about which one is which.
-      expect(find.text('On your dashboard'), findsOneWidget);
+      // Which one Home shows is a question only for an owner of several.
+      expect(find.text('On your dashboard'), findsNothing);
     });
 
     testWidgets('an owner with no PG is told who sets one up', (tester) async {

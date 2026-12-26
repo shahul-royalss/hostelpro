@@ -58,7 +58,7 @@ class WardenFeesScreen extends ConsumerWidget {
     final pushed = this.hostelId != null;
     if (hostelId == null) {
       return const WardenScreen(
-        title: 'Collections',
+        title: 'Payments',
         child: WardenEmptyState(
           icon: Icons.payments_rounded,
           title: 'No hostel on this account',
@@ -88,7 +88,7 @@ class WardenFeesScreen extends ConsumerWidget {
     final canGoForward = month.compareTo(_next(current)) < 0;
 
     return WardenScreen(
-      title: pushed ? 'Rent this month' : 'Collections',
+      title: pushed ? 'Who has paid' : 'Payments',
       leading: pushed
           ? IconButton(
               tooltip: 'Back',

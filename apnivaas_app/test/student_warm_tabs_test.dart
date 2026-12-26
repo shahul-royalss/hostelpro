@@ -235,7 +235,7 @@ void main() {
     await _letWarmupRun(tester);
 
     // Home settled from its own reads.
-    expect(find.text('Room 101'), findsOneWidget);
+    expect(find.text('Room 101 · Bed 3'), findsOneWidget);
     _expectNoPlaceholders('Home');
 
     // The home tab's own requests went out first and won the network: the resident row is the
@@ -245,6 +245,7 @@ void main() {
     expect(log.first, 'me');
     expect(log, contains('history'));
     expect(log, contains('complaints-all'));
+    expect(log, contains('roommates'));
     expect(log.indexOf('ledger'), lessThan(log.indexOf('history')),
         reason: 'warm-up must not contend with what the user is looking at');
 
@@ -265,7 +266,6 @@ void main() {
 
     await _tapTab(tester, 'Profile');
     expect(find.text('My details'), findsOneWidget);
-    expect(find.text('Ishaan Verma'), findsOneWidget);
     _expectNoPlaceholders('Profile');
   });
 

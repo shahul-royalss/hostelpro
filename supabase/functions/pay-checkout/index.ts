@@ -50,6 +50,12 @@ function accountFor(userId: string) {
 const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 
+/** What Cashfree's page told the app, for the log: words and codes only, no address and no long number. */
+const seenBy = (v: unknown) =>
+  typeof v === "string"
+    ? v.replace(/\S*@\S*/g, "").replace(/\d{5,}/g, "").replace(/[^A-Za-z0-9 .,:_-]+/g, " ").replace(/ +/g, " ").trim().slice(0, 160)
+    : "";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return preflight();
   try {
@@ -65,6 +71,8 @@ Deno.serve(async (req) => {
     const caller = await requireCaller(req, rent ? "student" : "owner");
     const wait = await consumeRateLimit(`pay:${caller.id}`, { max: 40, windowSeconds: 300 });
     if (wait > 0) throw throttled("Too many tries. Please wait a moment.", wait);
+    const seen = open ? "" : seenBy(body.seen);
+    if (seen) console.warn("[pay-checkout] Cashfree's page said:", seen);
 
     const db = serviceClient();
     const account = accountFor(caller.id);

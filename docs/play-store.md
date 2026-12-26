@@ -61,8 +61,8 @@ The policy has to name what the Data safety form declares:
 - names, phone numbers, addresses, ID-proof images, photographs and payment records of residents;
   that they are stored in Supabase (Postgres + private object storage) and served from Vercel; that
   hostel staff of the same tenant can see them; and retention
-- **Cashfree Payments India Private Limited**: its library opens the tenant's payment app or its own page inside
-  the app. Payment details go to Cashfree, never to Apnivaas
+- **Cashfree Payments India Private Limited**: its library opens its own page inside the app, where the tenant picks a
+  payment app. Payment details go to Cashfree, never to Apnivaas
 - **Google**, through Firebase Cloud Messaging, which delivers push: it receives the device's
   registration token and each notification's title and body (`:444-447`)
 - the twelve Android permissions (`:259-269`)

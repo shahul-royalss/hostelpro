@@ -16,7 +16,7 @@ export default function RefundsPage() {
       <DocHeader
         title="Cancellation and refund policy"
         summary={`Your property owner handles rent and deposit refunds. ${LEGAL.operatorName} operates ${LEGAL.productName} and can help you trace an online payment or resolve a subscription issue.`}
-        updated="2026-12-25"
+        updated="2026-12-27"
       />
       <DocBody>
         <Callout title="Debited but still showing unpaid?">
@@ -41,6 +41,10 @@ export default function RefundsPage() {
             A second payment for a month that is already settled is not kept as rent. It is returned
             in full through Cashfree to the account it came from. Once a refund is with the bank, it can
             take 5 to 7 working days to show in your account.
+          </p>
+          <p>
+            This is the same whether or not the rent has already been sent on to the owner. If it
+            had been, {LEGAL.operatorName} settles that with the owner.
           </p>
           <p>
             If you see two debits for the same rent month or a payment you made online is

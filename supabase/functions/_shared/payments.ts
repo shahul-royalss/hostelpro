@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { type Account, askRefunds, type Found, lookUp, readRefunds, splitArrived } from "./cashfree.ts";
+import { type Account, askRefunds, askSettlement, type Found, lookUp, readRefunds, splitArrived } from "./cashfree.ts";
 
 /** The columns of public.online_payments that these functions use. app.online_json() has the same names. */
 export interface Payment {
@@ -7,7 +7,8 @@ export interface Payment {
   purpose: "rent" | "plan";
   amount_paise: number;
   state: "open" | "captured" | "closed" | "review";
-  route: "owner" | "own";
+  /** platform: collected for the owner, and sent on by hand. */
+  route: "owner" | "own" | "platform";
   vendor_id: string | null;
   opened_at: string;
   captured_at: string | null;
@@ -18,6 +19,8 @@ export interface Payment {
   refund_token: string | null;
   refund_at?: string | null;
   refunded_paise?: number;
+  /** Only on a row read from the table. */
+  settled_on?: string | null;
 }
 
 const MINUTE = 60_000;
@@ -95,4 +98,17 @@ export async function checkRefund(db: SupabaseClient, account: Account, p: Payme
       p_note: r.failed ? "Cashfree could not return the money." : "Cashfree has no record of this refund. Try again.",
     });
   }
+}
+
+/** Records when Cashfree paid a payment into the bank. False while it has not. */
+export async function checkSettlement(db: SupabaseClient, account: Account, p: Payment): Promise<boolean> {
+  if (!p.cf_payment_id) return false;
+  const s = await askSettlement(account, p.txn_id, p.cf_payment_id);
+  return s !== null && await rpc<boolean>(db, "online_settled", {
+    p_cf_payment_id: p.cf_payment_id,
+    p_net_paise: s.netPaise,
+    p_fee_paise: s.feePaise,
+    p_ref: s.ref,
+    p_on: s.on,
+  });
 }

@@ -278,23 +278,6 @@ class SecurityAlert {
 // ONBOARDING SERIES
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// One month of public.rpc_sa_onboarding_series() — hostels that joined the platform.
-class OnboardingPoint {
-  const OnboardingPoint({required this.month, required this.hostels});
-
-  /// 'YYYY-MM', straight from `to_char(m, 'YYYY-MM')`.
-  final String month;
-  final int hostels;
-
-  factory OnboardingPoint.fromJson(Map<String, dynamic> row) {
-    const src = 'rpc_sa_onboarding_series';
-    return OnboardingPoint(
-      month: reqString(row, src, 'month'),
-      hostels: reqInt(row, src, 'hostels'),
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // THE CREATE WIZARD'S PAYLOAD
 // ─────────────────────────────────────────────────────────────────────────────
@@ -502,3 +485,6 @@ class CreatedHostel {
     );
   }
 }
+
+/// A manager or warden, as the property page lists them.
+typedef SaStaff = ({String name, String role, String? phone});

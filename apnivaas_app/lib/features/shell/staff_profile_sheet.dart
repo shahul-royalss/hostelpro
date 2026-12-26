@@ -15,12 +15,9 @@ import '../../shared/clay/list_row.dart';
 import '../../shared/person_avatar.dart';
 import '../../shared/clay/status_chip.dart';
 import '../../shared/glass/glass.dart';
-import '../common/staff_hostel_switcher.dart';
 import '../legal/account_deletion.dart';
 import '../onboarding/language_screen.dart' show LanguageRow;
 import '../settings/security_screen.dart';
-import '../student/profile_screen.dart';
-import '../student/widgets/common.dart' show StudentPushPage;
 import 'change_photo.dart';
 import '../../core/i18n/i18n.dart';
 
@@ -114,8 +111,7 @@ class _StaffProfileSheet extends ConsumerWidget {
 
     // THE PG, FOR THE TWO ROLES THAT WORK IN ONE. A warden or manager may now hold access to
     // several PGs and work in one at a time, so "which PG am I in" belongs next to who they are.
-    // The switch action is offered only for two or more: the list is empty for every other
-    // role without a round trip, and a single PG has nowhere to switch to.
+    // Switching is on Home, where they see which PG they are in.
     final staffRole = session.role == UserRole.warden || session.role == UserRole.manager;
     final hostels = staffRole
         ? ref.watch(myStaffHostelsProvider).value ?? const <StaffHostel>[]
@@ -127,7 +123,6 @@ class _StaffProfileSheet extends ConsumerWidget {
     if (staffRole && pgName == null && session.hostelId != null) {
       pgName = ref.watch(hostelProvider(session.hostelId!)).value?.name;
     }
-    final canSwitch = hostels.length >= 2;
 
     return Semantics(
       scopesRoute: true,
@@ -185,47 +180,6 @@ class _StaffProfileSheet extends ConsumerWidget {
                 ],
               ),
             ),
-            if (canSwitch) ...[
-              const SizedBox(height: Space.lg),
-              ListGroup(
-                children: [
-                  _Action(
-                    icon: ClayIcons.navProperty,
-                    label: 'Switch PG',
-                    caption:
-                        'You have access to ${hostels.length} PGs. Choose the one you are '
-                        'working in.',
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      openStaffHostelSwitcher(context);
-                    },
-                  ),
-                ],
-              ),
-            ],
-
-            if (session.role == UserRole.student) ...[
-              const SizedBox(height: Space.lg),
-              ListGroup(
-                children: [
-                  _Action(
-                    icon: ClayIcons.roleTenant,
-                    label: 'My profile',
-                    caption: 'Your room, roommates, stay, rating your PG and more.',
-                    onTap: () {
-                      final nav = Navigator.of(context);
-                      nav.pop();
-                      nav.push(MaterialPageRoute<void>(
-                        builder: (_) => const StudentPushPage(
-                          title: 'Profile',
-                          child: StudentProfileScreen(),
-                        ),
-                      ));
-                    },
-                  ),
-                ],
-              ),
-            ],
             const SizedBox(height: Space.lg),
             // The resident's Account card, row for row: the same clay art for the same action,
             // so "my account" reads the same whoever is signed in.

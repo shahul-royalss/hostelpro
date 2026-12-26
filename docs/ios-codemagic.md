@@ -442,7 +442,7 @@ Everything above was concluded from source. These confirm it on a device.
    **Don't Allow** once: the message must name Settings, Apps, Apnivaas, Camera.
 3. As a resident, open a receipt, **Share**, **Save Image**. A Photos permission prompt appears
    and the app stays open.
-4. On a property with online rent switched on, tap **Pay rent**: the list of payment apps or Cashfree's page opens inside the app.
+4. On a property with online rent switched on, tap **Pay** with the amount: Cashfree's page opens inside the app.
 5. Tap an email verification link in Mail. Apnivaas opens, and it does not show "That page has
    moved".
 6. On an iPad, share a receipt: the share sheet opens as a popover.

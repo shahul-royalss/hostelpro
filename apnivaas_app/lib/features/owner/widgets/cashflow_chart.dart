@@ -214,6 +214,7 @@ class _LegendMark extends StatelessWidget {
           height: Strokes.glyph,
           child: dashed
               ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: ColoredBox(color: color)),
                     const SizedBox(width: Strokes.glyph),

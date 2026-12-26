@@ -142,6 +142,7 @@ class CountBadge extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.xxs + 1),
             child: Align(
+              widthFactor: 1,
               child: MediaQuery.withNoTextScaling(
                 child: Text(
                   text,

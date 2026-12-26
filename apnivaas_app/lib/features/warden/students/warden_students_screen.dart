@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../data/models/models.dart';
 import '../../../data/providers.dart';
@@ -12,12 +13,9 @@ import '../../common/refresh.dart';
 import '../../../shared/clay/clay.dart' show ListRowCard;
 import '../../../shared/illustrations.dart';
 import '../actions/register_student_sheet.dart';
-import '../data/warden_providers.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/warden_ui.dart';
 import 'student_sheet.dart';
-import '../../shell/join_requests.dart';
-import '../checkout/warden_checkouts_screen.dart';
 import '../../../shared/person_avatar.dart';
 
 /// Everyone living here.
@@ -58,7 +56,6 @@ class WardenStudentsScreen extends ConsumerStatefulWidget {
 
 class _WardenStudentsScreenState extends ConsumerState<WardenStudentsScreen> {
   final _controller = TextEditingController();
-  final _searchFocus = FocusNode();
   Timer? _debounce;
 
   /// The term actually sent to Postgres. Lags the text field by [_settle].
@@ -68,28 +65,10 @@ class _WardenStudentsScreenState extends ConsumerState<WardenStudentsScreen> {
   static const _settle = Duration(milliseconds: 350);
 
   @override
-  void initState() {
-    super.initState();
-    // The home header's search pill may have asked before this tab existed — the shell builds a
-    // tab the first time it is warmed or shown — so the request is read once here as well as
-    // listened for in build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(wardenSearchRequestProvider)) _focusSearch();
-    });
-  }
-
-  @override
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
-    _searchFocus.dispose();
     super.dispose();
-  }
-
-  /// Puts the cursor in the search field and clears the request.
-  void _focusSearch() {
-    ref.read(wardenSearchRequestProvider.notifier).consume();
-    _searchFocus.requestFocus();
   }
 
   void _onSearchChanged(String value) {
@@ -106,14 +85,6 @@ class _WardenStudentsScreenState extends ConsumerState<WardenStudentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // After the frame, not inside the notification: by then the shell has switched to this tab,
-    // and a tab that is not showing cannot take focus.
-    ref.listen<bool>(wardenSearchRequestProvider, (_, asked) {
-      if (!asked) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusSearch();
-      });
-    });
     final hostelId = ref.watch(currentHostelIdProvider);
     if (hostelId == null) {
       return const WardenScreen(
@@ -144,13 +115,6 @@ class _WardenStudentsScreenState extends ConsumerState<WardenStudentsScreen> {
     return WardenScreen(
       title: 'Residents',
       subtitle: _term.isEmpty ? null : 'Matching "$_term"',
-      actions: [
-        HeaderAction(
-          tooltip: 'Register a resident',
-          icon: Icons.person_add_alt_1_rounded,
-          onPressed: () => showRegisterStudentSheet(context, hostelId: hostelId),
-        ),
-      ],
       child: PagedList<Student>(
         value: students,
         // See features/common/refresh.dart. The roster is kept on screen through a failed
@@ -165,11 +129,14 @@ class _WardenStudentsScreenState extends ConsumerState<WardenStudentsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const JoinRequestsEntry(padding: EdgeInsets.only(bottom: Space.sm)),
-              const CheckoutRequestsEntry(padding: EdgeInsets.only(bottom: Space.sm)),
+              FilledButton.icon(
+                onPressed: () => showRegisterStudentSheet(context, hostelId: hostelId),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: IconSize.md),
+                label: Text(context.tr(ref.watch(workspaceProvider).isPg ? 'Add resident' : 'Add person')),
+              ),
+              const SizedBox(height: Space.md),
               TextField(
                 controller: _controller,
-                focusNode: _searchFocus,
                 onChanged: _onSearchChanged,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
@@ -216,7 +183,7 @@ class _WardenStudentsScreenState extends ConsumerState<WardenStudentsScreen> {
           icon: _term.isEmpty ? Icons.people_outline_rounded : Icons.search_off_rounded,
           title: _term.isEmpty ? 'Nobody on this list yet' : 'No match for "$_term"',
           detail: _term.isEmpty
-              ? 'Register the first resident with the button at the top right.'
+              ? 'Register the first resident with the button above.'
               : 'Search covers full name and phone number.',
         ),
         itemBuilder: (context, student) => _StudentRow(student: student),

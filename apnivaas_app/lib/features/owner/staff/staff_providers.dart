@@ -28,7 +28,7 @@ final ownerStaffWritesProvider = Provider<OwnerStaffWrites>(
 /// rather than the one PG on screen.
 ///
 /// TAB-BACKING, SO SESSION-HELD — the lifetime policy at the top of lib/data/providers.dart.
-/// This list is what the owner's More tab renders, and it is in the shell's warm-up list
+/// This list is behind the owner's People tab, and it is in the shell's warm-up list
 /// (see OwnerSection in owner_tabs.dart), so it calls `holdForSession`: a revisit renders
 /// instantly from the held roster, and a refresh updates it in place instead of blanking to a
 /// skeleton. The hold cannot show one PG's staff under another's name even for a frame: the

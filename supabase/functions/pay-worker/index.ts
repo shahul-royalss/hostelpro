@@ -1,12 +1,13 @@
 /**
- * Asks Cashfree about payments that are due for a check. app.online_tick() calls it every five minutes,
+ * Asks Cashfree about payments that are due for a check, and whether it has paid earlier ones into the
+ * bank. app.online_tick() calls it every five minutes,
  * and only when something is due.
  *
  * Anyone holding the app's public key can call it, so it takes no input, does only idempotent work,
  * is limited to a few runs a minute and answers with counts.
  */
 import { accountDigest, cashfreeAccount } from "../_shared/cashfree.ts";
-import { checkRefund, checkSplit, type Payment, refresh, rpc } from "../_shared/payments.ts";
+import { checkRefund, checkSettlement, checkSplit, type Payment, refresh, rpc } from "../_shared/payments.ts";
 import { ok, preflight, toResponse } from "../_shared/http.ts";
 import { consumeRateLimit } from "../_shared/ratelimit.ts";
 import { serviceClient } from "../_shared/supabase.ts";
@@ -43,7 +44,23 @@ Deno.serve(async (req) => {
     };
     // Five at a time: quick enough for a full list, and gentle on Cashfree's rate limit.
     for (let i = 0; i < claimed.length; i += 5) await Promise.all(claimed.slice(i, i + 5).map(check));
-    return ok({ checked, failed });
+
+    let settled = 0;
+    // A problem here must not hide the work above.
+    const unsettled = await rpc<Payment[]>(db, "online_claim_unsettled", { p_limit: 5 }).catch((e) => {
+      failed++;
+      console.error("[pay-worker]", e instanceof Error ? e.message : "failed");
+      return [];
+    });
+    await Promise.all((unsettled ?? []).filter((p) => p.merchant_digest === mine).map(async (p) => {
+      try {
+        if (await checkSettlement(db, account, p)) settled++;
+      } catch (e) {
+        failed++;
+        console.error("[pay-worker]", p.txn_id, e instanceof Error ? e.message : "failed");
+      }
+    }));
+    return ok({ checked, settled, failed });
   } catch (e) {
     return toResponse(e);
   }

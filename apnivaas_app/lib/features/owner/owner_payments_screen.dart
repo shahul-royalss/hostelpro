@@ -12,6 +12,12 @@ import 'owner_format.dart';
 import 'owner_providers.dart';
 import 'widgets/owner_header.dart';
 import 'widgets/states.dart' show ErrorNote, whenAsync;
+import '../../shared/finance/expense_stats_screen.dart';
+import '../warden/data/warden_providers.dart' show feeFilterProvider, selectedMonthProvider;
+import '../warden/fees/warden_fees_screen.dart' show WardenFeesScreen;
+import 'owner_insights.dart';
+import 'payments/cashflow_screen.dart';
+import 'payments/online_rent_screen.dart' show OnlineRentScreen;
 
 /// WHO PAID.
 ///
@@ -41,8 +47,7 @@ import 'widgets/states.dart' show ErrorNote, whenAsync;
 /// A row recorded at the desk names the person who took the money. Rent paid online was written by
 /// the server, so it has no person and says so.
 ///
-/// THE MONEY TAB. The shell draws the forest header above it ("Payments", and the PG); this is
-/// the list under it.
+/// THE MONEY TAB: the month's rent, then the ways into every other money page, then this list.
 class OwnerPaymentsScreen extends ConsumerWidget {
   const OwnerPaymentsScreen({super.key});
 
@@ -74,6 +79,7 @@ class OwnerPaymentsScreen extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(recentPaymentsProvider(hostelId));
+        ref.invalidate(hostelStatsProvider);
         // Same gesture, both reads. The spinner still waits only on the payments — a refund
         // annotation is not worth holding a refresh open for.
         ref.invalidate(hostelRefundsProvider);
@@ -87,16 +93,19 @@ class OwnerPaymentsScreen extends ConsumerWidget {
       },
       child: whenAsync(
         payments,
-        loading: () => const _Page(child: _PaymentsSkeleton()),
+        loading: () => _Page(hostelId: hostelId, child: const _PaymentsSkeleton()),
         error: (error) => _Page(
+          hostelId: hostelId,
           child: ErrorNote(
             error: error,
             onRetry: () => ref.invalidate(recentPaymentsProvider(hostelId)),
           ),
         ),
         data: (page) => page.isEmpty
-            ? const _Page(
-                child: EmptyState(
+            ? _Page(
+                hostelId: hostelId,
+                child: const EmptyState(
+                  compact: true,
                   icon: ClayIcons.collectPayment,
                   title: 'No payments recorded yet',
                   body: 'Rent recorded at the desk and rent paid online appear here, newest first.',
@@ -111,15 +120,98 @@ class OwnerPaymentsScreen extends ConsumerWidget {
 /// One scrollable page with a single thing on it. Scrollable even when it holds one card, or
 /// pull-to-refresh is the one gesture that cannot rescue a screen that failed to load.
 class _Page extends StatelessWidget {
-  const _Page({required this.child});
+  const _Page({required this.child, this.hostelId});
   final Widget child;
+
+  /// Null while there is no PG to show the month of.
+  final String? hostelId;
 
   @override
   Widget build(BuildContext context) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: OwnerRhythm.pagePadding,
-        children: [child],
+        children: [if (hostelId case final id?) _Month(hostelId: id), child],
       );
+}
+
+/// This month's rent, and one row for each money page.
+class _Month extends ConsumerWidget {
+  const _Month({required this.hostelId});
+  final String hostelId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final period = ref.watch(currentPeriodMonthProvider);
+    final stats = ref.watch(hostelStatsProvider(StatsQuery(hostelId: hostelId, periodMonth: period)));
+    final s = stats.value;
+    void push(Route<void> route) => Navigator.of(context).push(route);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        whenAsync(
+          stats,
+          loading: () => const TileSkeleton(semanticLabel: 'Loading the month'),
+          error: (error) => ErrorNote(
+            error: error,
+            compact: true,
+            onRetry: () => ref.invalidate(hostelStatsProvider),
+          ),
+          data: (s) {
+            if (s == null) return const SizedBox.shrink();
+            final share = collectedShare(s);
+            return StatTile(
+              style: StatTileStyle.hero,
+              icon: ClayIcons.money,
+              label: 'Collected in ${monthNameOnly(period)}',
+              value: money(s.feesCollected),
+              caption: share == null
+                  ? collectionsCaption(s)
+                  : 'of ${money(s.feesCollected + s.feesPending)} billed · ${percentLabel(share)}',
+              progress: share,
+            );
+          },
+        ),
+        const SizedBox(height: Space.sm),
+        ListGroup(
+          children: [
+            ListRow(
+              icon: ClayIcons.collectPayment,
+              title: 'Who has paid',
+              subtitle: s == null || collectedShare(s) == null
+                  ? 'This month, resident by resident'
+                  : collectionsCaption(s),
+              onTap: () {
+                ref.read(feeFilterProvider.notifier).set(null);
+                ref.read(selectedMonthProvider.notifier).set(period);
+                push(WardenFeesScreen.ownerRoute(hostelId));
+              },
+            ),
+            ListRow(
+              key: const Key('owner-online-rent'),
+              icon: ClayIcons.routePayment,
+              title: 'Online rent',
+              subtitle: 'Rent paid in the app',
+              onTap: () => push(OnlineRentScreen.route(hostelId)),
+            ),
+            ListRow(
+              icon: ClayIcons.analytics,
+              title: 'Money in and out',
+              subtitle: 'Today, this month and the last 30 days',
+              onTap: () => push(OwnerCashflowScreen.route(hostelId)),
+            ),
+            ListRow(
+              icon: ClayIcons.expense,
+              title: 'Expenses month by month',
+              subtitle: 'What you spend, beside the months before',
+              onTap: () => push(ExpenseStatsScreen.route(hostelId)),
+            ),
+          ],
+        ),
+        const SizedBox(height: OwnerRhythm.sectionGap),
+      ],
+    );
+  }
 }
 
 class _PaymentRows extends ConsumerStatefulWidget {
@@ -173,6 +265,7 @@ class _PaymentRowsState extends ConsumerState<_PaymentRows> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: OwnerRhythm.pagePadding,
       children: [
+        _Month(hostelId: widget.hostelId),
         const SectionHeader(title: 'Recent payments', size: SectionHeaderSize.card),
         const SizedBox(height: Space.xxs),
         Text(

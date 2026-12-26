@@ -38,10 +38,30 @@ import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../../shared/clay/clay_icons.dart';
 import '../../shared/clay/empty_state.dart';
+import '../../shared/clay/list_row.dart';
 import '../../shared/clay/status_chip.dart';
 import '../../shared/glass/glass.dart';
-import '../../shared/illustrations.dart';
 import 'form_parts.dart';
+
+/// The one way to the noticeboard from Home: the newest notice's title, so it can be read without
+/// opening anything.
+class NoticesRow extends ConsumerWidget {
+  const NoticesRow({super.key, required this.hostelId, required this.onTap});
+  final String hostelId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListRow(
+        icon: ClayIcons.announcement,
+        title: 'Notices',
+        subtitle: switch (ref.watch(noticesProvider(hostelId)).value?.items) {
+          null => 'Everything that was posted',
+          [] => 'Nothing posted yet',
+          [final latest, ...] => '${latest.title} · ${noticePostedLabel(latest.createdAt)}',
+        },
+        onTap: onTap,
+      );
+}
 
 /// When a notice was posted, in the shortest form that is still exact.
 ///
@@ -163,8 +183,6 @@ class StaffNoticeList extends ConsumerWidget {
     required this.hostelId,
     required this.page,
     required this.viewerRole,
-    this.limit,
-    this.scrollable = true,
     this.emptyMessage,
   });
 
@@ -172,9 +190,6 @@ class StaffNoticeList extends ConsumerWidget {
   final PagedResult<Notice> page;
   final UserRole viewerRole;
 
-  /// Draw at most this many rows — the home screen's peek. Null draws the whole page.
-  final int? limit;
-  final bool scrollable;
   final String? emptyMessage;
 
   @override
@@ -182,48 +197,26 @@ class StaffNoticeList extends ConsumerWidget {
     if (page.isEmpty) {
       final message =
           emptyMessage ?? 'Anything the owner posts to this hostel appears here.';
-      // The full noticeboard gets the first-run art; the home screen's peek gets the compact
-      // card, so an empty peek does not take over a dashboard.
       return Padding(
-        padding: EdgeInsets.all(scrollable ? Space.md : 0),
-        child: scrollable
-            ? EmptyState(
-                icon: ClayIcons.announcement,
-                title: 'No notices yet',
-                body: message,
-              )
-            : StateCard(
-                child: StateBody(
-                  illustration: EmptyArt.notices,
-                  icon: Icons.campaign_rounded,
-                  title: 'No notices yet',
-                  message: message,
-                ),
-              ),
+        padding: const EdgeInsets.all(Space.md),
+        child: EmptyState(icon: ClayIcons.announcement, title: 'No notices yet', body: message),
       );
     }
 
-    final items = limit == null || limit! >= page.items.length
-        ? page.items
-        : page.items.take(limit!).toList(growable: false);
-
     final rows = <Widget>[
-      for (var i = 0; i < items.length; i++) ...[
+      for (var i = 0; i < page.items.length; i++) ...[
         if (i > 0) const SizedBox(height: Space.sm),
-        StaffNoticeCard(notice: items[i], viewerRole: viewerRole),
+        StaffNoticeCard(notice: page.items[i], viewerRole: viewerRole),
       ],
-      // Only on the full screen, and only when the SERVER said there was more — never derived
+      // Only when the SERVER said there was more — never derived
       // from the row count, which would offer "older notices" on a hostel that has twenty and
       // no more.
-      if (scrollable && page.hasMore) ...[
+      if (page.hasMore) ...[
         const SizedBox(height: Space.sm),
         _LoadMore(hostelId: hostelId),
       ],
     ];
 
-    if (!scrollable) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
-    }
     return ListView(
       padding: const EdgeInsets.all(Space.md),
       physics: const AlwaysScrollableScrollPhysics(),

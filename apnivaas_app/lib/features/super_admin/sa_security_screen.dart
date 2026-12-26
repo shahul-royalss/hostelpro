@@ -35,6 +35,8 @@ import 'widgets/sa_ui.dart';
 class SaSecurityScreen extends ConsumerWidget {
   const SaSecurityScreen({super.key});
 
+  static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const SaSecurityScreen());
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(saAlertFilterProvider);
@@ -46,13 +48,17 @@ class SaSecurityScreen extends ConsumerWidget {
     // put in front of a platform administrator, so the dashboard corroborates here too.
     final verdict = saEmptyVerdict(ref.watch(saStatsProvider));
 
-    return SaScreen(
-      title: 'Security',
-      subtitle: 'Patterns the audit trail flagged',
+    return SaPage(
+      title: 'Security alerts',
       scrollable: false,
       child: Column(
         children: [
-          _Filters(selected: filter),
+          SaChips(
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, Space.xs),
+            options: [for (final f in AlertFilter.values) (f, f.label)],
+            selected: filter,
+            onSelected: ref.read(saAlertFilterProvider.notifier).set,
+          ),
           Expanded(
             child: saAsync<List<SecurityAlert>>(
               alerts,
@@ -92,32 +98,6 @@ class SaSecurityScreen extends ConsumerWidget {
   }
 }
 
-class _Filters extends ConsumerWidget {
-  const _Filters({required this.selected});
-  final AlertFilter selected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return SizedBox(
-      height: 52,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.xs),
-        children: [
-          for (final option in AlertFilter.values) ...[
-            ChoiceChip(
-              label: Text(option.label),
-              selected: selected == option,
-              onSelected: (_) => ref.read(saAlertFilterProvider.notifier).set(option),
-            ),
-            const SizedBox(width: Space.xs),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _AlertList extends ConsumerWidget {
   const _AlertList({
     required this.alerts,
@@ -150,17 +130,15 @@ class _AlertList extends ConsumerWidget {
             SaEmptyVerdict.pending => const SaSkeletonCard(lines: 2, height: 130),
 
             SaEmptyVerdict.unverified => SaUnverified(
-                title: 'The alert log came back empty, and we cannot say why',
-                message: 'No alerts were returned, and the dashboard read this console checks '
-                    'that against could not be read either. A quiet week and a log this '
-                    'account cannot see look the same from here, so neither is being claimed.',
+                title: 'The alerts did not load',
+                message: 'Apnivaas could not check whether there really are none. Try again.',
                 onRetry: onRecheck,
                 action: filter.openOnly
                     ? OutlinedButton.icon(
                         onPressed: () =>
                             ref.read(saAlertFilterProvider.notifier).set(AlertFilter.all),
                         icon: const Icon(Icons.history_rounded, size: IconSize.sm),
-                        label: const Text('Read the history'),
+                        label: const Text('Show all'),
                       )
                     : null,
               ),
@@ -175,12 +153,10 @@ class _AlertList extends ConsumerWidget {
             SaEmptyVerdict.confirmed => SaEmpty(
                 icon: Icons.shield_outlined,
                 tone: ApnivaasDomain.security.tone,
-                title: filter.openOnly ? 'Nothing outstanding' : 'No alerts on record',
+                title: filter.openOnly ? 'Nothing to check' : 'No alerts yet',
                 message: filter.openOnly
-                    ? 'Every alert the detector has raised has been acknowledged. Switch to All '
-                        'to read the history.'
-                    : 'The detector has not recognised a suspicious pattern yet. This stays '
-                        'empty while nothing unusual is happening, which is the point of it.',
+                    ? 'You have seen every alert. Older ones are under All.'
+                    : 'Unusual activity, such as many wrong passwords, shows here.',
               ),
           },
         ],
@@ -287,14 +263,6 @@ class _SaAlertCardState extends ConsumerState<SaAlertCard> {
         children: [
           Row(
             children: [
-              // NO SHIELD PLATE HERE. Every row on this console is a security alert, on the
-              // tab whose own destination is a gold shield — so a gold shield at the head of
-              // each of them identified nothing the tab and the row had not already said, and
-              // it sat 8dp from a severity-toned pill, which is the one mark on this row that
-              // actually varies. The identifying glyph that EARNS its colour is the pill's:
-              // gpp_maybe for an urgent alert, an info circle for the rest, in the severity's
-              // own tone. Domain colour still opens this screen — on the tab, and on the
-              // section heading over on the Overview.
               SaPill(
                 label: alert.severity.label,
                 tone: tone,
@@ -311,13 +279,12 @@ class _SaAlertCardState extends ConsumerState<SaAlertCard> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(relativeTime(alert.at), style: t.textTheme.bodySmall),
             ],
           ),
           const SizedBox(height: Space.xs),
           Text(alert.summary, style: t.textTheme.bodyLarge),
           const SizedBox(height: Space.xs),
-          Text(stampLabel(alert.at), style: t.textTheme.bodySmall),
+          Text('${stampLabel(alert.at)} · ${relativeTime(alert.at)}', style: t.textTheme.bodySmall),
 
           if (alert.ip != null || alert.hostelId != null || alert.details.isNotEmpty) ...[
             const SizedBox(height: Space.xs),
@@ -339,33 +306,16 @@ class _SaAlertCardState extends ConsumerState<SaAlertCard> {
           const SizedBox(height: Space.xs),
           Divider(height: Space.md, color: t.colorScheme.outlineVariant),
           if (alert.isOpen)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Acknowledging records that you have seen this. It cannot be edited or '
-                    'deleted — by anyone.',
-                    style: t.textTheme.bodySmall,
-                  ),
-                ),
-                const SizedBox(width: Space.xs),
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _acknowledge,
-                  // The app theme's FilledButton minimum is Size.fromHeight(48) — full width,
-                  // right for a form's primary action, but INFINITE inside this Row, whose
-                  // unbounded width made the first real alert row ever rendered crash the
-                  // console. Bounded here; the 48dp tap height is kept.
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  icon: _busy
-                      ? const SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_rounded, size: IconSize.sm),
-                  label: const Text('Acknowledge'),
-                ),
-              ],
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _acknowledge,
+              style: saSmallButton(context),
+              icon: _busy
+                  ? const SizedBox.square(
+                      dimension: IconSize.sm,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check_rounded, size: IconSize.sm),
+              label: const Text('Mark as seen'),
             )
           else
             Row(
@@ -376,8 +326,8 @@ class _SaAlertCardState extends ConsumerState<SaAlertCard> {
                 Expanded(
                   child: Text(
                     alert.acknowledgedAt == null
-                        ? 'Acknowledged'
-                        : 'Acknowledged ${relativeTime(alert.acknowledgedAt!)}',
+                        ? 'Seen'
+                        : 'Seen ${relativeTime(alert.acknowledgedAt!)}',
                     style: t.textTheme.bodySmall,
                   ),
                 ),
@@ -428,8 +378,8 @@ class _Evidence extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (alert.ip != null) _Line(label: 'IP', value: alert.ip!),
-          if (alert.actorUserId != null) _Line(label: 'Actor', value: alert.actorUserId!),
-          if (alert.hostelId != null) _Line(label: 'Hostel', value: alert.hostelId!),
+          if (alert.actorUserId != null) _Line(label: 'Account', value: alert.actorUserId!),
+          if (alert.hostelId != null) _Line(label: 'Property', value: alert.hostelId!),
           for (final entry in entries)
             _Line(label: entry.key, value: '${entry.value}'),
         ],
@@ -453,7 +403,7 @@ class _Line extends StatelessWidget {
         children: [
           SizedBox(
             width: 92,
-            child: Text(label.toUpperCase(), style: t.textTheme.labelSmall),
+            child: Text(label, style: t.textTheme.labelSmall),
           ),
           const SizedBox(width: Space.xs),
           Expanded(child: SelectableText(value, style: t.textTheme.bodySmall)),
